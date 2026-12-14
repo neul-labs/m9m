@@ -58,17 +58,14 @@ type ValidationResult struct {
 func runValidate(cmd *cobra.Command, args []string) {
 	filePath := args[0]
 
-	// Read file
-	data, err := os.ReadFile(filePath)
-	if err != nil {
-		fmt.Printf("Error: Cannot read file: %v\n", err)
-		os.Exit(1)
-	}
-
-	// Parse JSON
-	var workflow map[string]interface{}
-	if err := json.Unmarshal(data, &workflow); err != nil {
-		fmt.Printf("Error: Invalid JSON: %v\n", err)
+	workflow, loadResult := loadWorkflowFile(filePath)
+	if loadResult != nil {
+		if outputFlag == "json" {
+			data, _ := json.MarshalIndent(loadResult, "", "  ")
+			fmt.Println(string(data))
+		} else {
+			fmt.Fprintf(os.Stderr, "Error: %s\n", loadResult.Errors[0].Message)
+		}
 		os.Exit(1)
 	}
 
@@ -111,6 +108,31 @@ func runValidate(cmd *cobra.Command, args []string) {
 	if !result.Valid {
 		os.Exit(1)
 	}
+}
+
+// loadWorkflowFile reads and parses a workflow file. If the file cannot be
+// read or is not valid JSON, it returns a failed ValidationResult with one
+// error whose field is "file" or "json".
+func loadWorkflowFile(filePath string) (map[string]interface{}, *ValidationResult) {
+	result := &ValidationResult{
+		Valid:    true,
+		Errors:   []ValidationError{},
+		Warnings: []ValidationError{},
+	}
+
+	data, err := os.ReadFile(filePath)
+	if err != nil {
+		result.addError("file", fmt.Sprintf("Cannot read file: %v", err))
+		return nil, result
+	}
+
+	var workflow map[string]interface{}
+	if err := json.Unmarshal(data, &workflow); err != nil {
+		result.addError("json", fmt.Sprintf("Invalid JSON: %v", err))
+		return nil, result
+	}
+
+	return workflow, nil
 }
 
 func validateWorkflow(workflow map[string]interface{}) *ValidationResult {
