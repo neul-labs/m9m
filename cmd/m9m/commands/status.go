@@ -5,14 +5,22 @@ import (
 	"fmt"
 	"os"
 
-	"github.com/spf13/cobra"
+	"github.com/neul-labs/m9m/internal/service"
 	"github.com/neul-labs/m9m/internal/workspace"
+	"github.com/spf13/cobra"
 )
 
 var statusCmd = &cobra.Command{
 	Use:   "status",
 	Short: "Show workspace and service status",
 	Run:   runStatus,
+}
+
+// serviceRunning reports whether the background service is reachable, using
+// the same check as "m9m service status". It only connects to the socket and
+// never starts the service.
+func serviceRunning() bool {
+	return service.NewClient(nil).IsRunning()
 }
 
 func runStatus(cmd *cobra.Command, args []string) {
@@ -27,7 +35,7 @@ func runStatus(cmd *cobra.Command, args []string) {
 	status := map[string]interface{}{
 		"currentWorkspace": current,
 		"m9mDir":           mgr.GetBaseDir(),
-		"serviceRunning":   false, // TODO: check daemon status
+		"serviceRunning":   serviceRunning(),
 	}
 
 	if current != "" {
