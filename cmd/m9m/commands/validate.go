@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
+	"sort"
 	"strings"
 
 	"github.com/spf13/cobra"
@@ -24,7 +25,8 @@ Checks include:
 - Required fields (name, nodes, connections)
 - Node type existence
 - Connection validity
-- Circular dependency detection
+- Circular dependency detection (reported as a warning, since n8n
+  workflows may loop on purpose)
 
 Examples:
   m9m validate workflow.json
@@ -141,9 +143,104 @@ func validateWorkflow(workflow map[string]interface{}) *ValidationResult {
 	// Check connections (optional but validate if present)
 	if connections, ok := workflow["connections"]; ok {
 		validateConnections(connections, workflow, result)
+		if connMap, ok := connections.(map[string]interface{}); ok {
+			detectConnectionCycles(connMap, result)
+		}
 	}
 
 	return result
+}
+
+// connectionGraph builds a directed graph from connections.*.main, mapping
+// each source node to the target nodes of its main outputs. Malformed entries
+// are skipped; validateConnections reports them.
+func connectionGraph(connMap map[string]interface{}) map[string][]string {
+	graph := make(map[string][]string)
+	for sourceName, connData := range connMap {
+		connObj, ok := connData.(map[string]interface{})
+		if !ok {
+			continue
+		}
+		mainArr, ok := connObj["main"].([]interface{})
+		if !ok {
+			continue
+		}
+		for _, outputConns := range mainArr {
+			connArr, ok := outputConns.([]interface{})
+			if !ok {
+				continue
+			}
+			for _, conn := range connArr {
+				connObj, ok := conn.(map[string]interface{})
+				if !ok {
+					continue
+				}
+				if target, ok := connObj["node"].(string); ok && target != "" {
+					graph[sourceName] = append(graph[sourceName], target)
+				}
+			}
+		}
+	}
+	return graph
+}
+
+// detectConnectionCycles adds a warning for each cycle found in the main
+// connections. n8n allows deliberate loops (for example a "Loop Over Items"
+// node feeding back into itself through other nodes), so a cycle is a warning
+// rather than an error. Nodes are visited in sorted order so the output is
+// deterministic.
+func detectConnectionCycles(connMap map[string]interface{}, result *ValidationResult) {
+	graph := connectionGraph(connMap)
+
+	const (
+		unvisited = iota
+		inProgress
+		done
+	)
+	state := make(map[string]int)
+	var stack []string
+
+	var visit func(node string)
+	visit = func(node string) {
+		state[node] = inProgress
+		stack = append(stack, node)
+
+		targets := append([]string(nil), graph[node]...)
+		sort.Strings(targets)
+		for _, target := range targets {
+			switch state[target] {
+			case inProgress:
+				start := 0
+				for i, n := range stack {
+					if n == target {
+						start = i
+						break
+					}
+				}
+				cycle := append(append([]string(nil), stack[start:]...), target)
+				result.addWarning(
+					fmt.Sprintf("connections.%s", target),
+					fmt.Sprintf("Circular dependency: %s", strings.Join(cycle, " -> ")),
+				)
+			case unvisited:
+				visit(target)
+			}
+		}
+
+		stack = stack[:len(stack)-1]
+		state[node] = done
+	}
+
+	sources := make([]string, 0, len(graph))
+	for source := range graph {
+		sources = append(sources, source)
+	}
+	sort.Strings(sources)
+	for _, source := range sources {
+		if state[source] == unvisited {
+			visit(source)
+		}
+	}
 }
 
 func validateNodes(nodes []interface{}, result *ValidationResult) {
