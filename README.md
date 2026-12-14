@@ -2,7 +2,7 @@
 
 > **The n8n alternative without the bugs — faster, more reliable workflow automation.**
 
-m9m is an open-source workflow automation platform written in Go. It runs n8n workflow JSON unchanged, executes 5–10× faster, uses 70% less memory, and ships as a single 30 MB binary with zero runtime dependencies. No Node.js, no npm tree, no event-loop stalls.
+m9m is an open-source workflow automation platform written in Go. It runs n8n workflow JSON unchanged, executes workflows 1.3–2.4× faster in our [performance report](docs/performance-report.md), starts in under 50 ms, and ships as a single ~55 MB binary with zero runtime dependencies. No Node.js, no npm tree, no event-loop stalls.
 
 [![Build Status](https://img.shields.io/github/actions/workflow/status/neul-labs/m9m/ci.yml?branch=main&style=flat-square&logo=github)](https://github.com/neul-labs/m9m/actions)
 [![Go Report Card](https://goreportcard.com/badge/github.com/neul-labs/m9m?style=flat-square)](https://goreportcard.com/report/github.com/neul-labs/m9m)
@@ -38,7 +38,7 @@ m9m demo
 
 m9m is a cloud-native workflow automation engine — a faster, more reliable drop-in alternative to [n8n](https://n8n.io). You give it a workflow (a directed graph of nodes that fetch data, transform it, call APIs, run AI agents, or wait on schedules), and it executes that workflow with the same JSON format, expression syntax, and credentials that n8n uses.
 
-The difference is the runtime. n8n is a Node.js application; m9m is a single statically-linked Go binary. That swap eliminates an entire class of production issues — JavaScript heap leaks, npm supply-chain risk, event-loop pauses under load, slow cold starts — while delivering 5–10× faster workflow execution on the same hardware.
+The difference is the runtime. n8n is a Node.js application; m9m is a single statically-linked Go binary. That swap eliminates an entire class of production issues — JavaScript heap leaks, npm supply-chain risk, event-loop pauses under load, slow cold starts — while running workflows 1.3–2.4× faster in our benchmarks.
 
 m9m is open source under the MIT license, ships for macOS, Linux, and Windows on both AMD64 and ARM64, and integrates natively with Claude Code and other AI coding agents via the Model Context Protocol (MCP).
 
@@ -48,11 +48,10 @@ m9m is open source under the MIT license, ships for macOS, Linux, and Windows on
 
 | | m9m | n8n |
 |---|---|---|
-| **Cold start** | ~500 ms | ~3 s |
-| **Memory (idle)** | ~150 MB | ~512 MB |
-| **Container size** | ~300 MB | ~1.2 GB |
-| **Workflow execution** | Baseline | 5–10× slower |
-| **Concurrent workflows** | 500 | 50 |
+| **Cold start** | < 50 ms | ~1 s |
+| **Memory (baseline)** | ~30 MB | ~125 MB |
+| **Binary size** | ~55 MB, single file | ~200 MB+ |
+| **Workflow execution** | 1.3–2.4× faster | Baseline |
 | **Runtime** | Single static Go binary | Node.js + ~1,000 npm packages |
 | **Deterministic execution** | Yes | No (event-loop ordering) |
 | **n8n workflow JSON** | Runs unchanged | Native |
@@ -67,7 +66,7 @@ Not a marketing line — three specific reliability properties that fall out of 
 2. **Deterministic execution.** Same input, same output, every time — no event-loop ordering surprises or async timing edge cases. Workflows behave the same in test, staging, and prod.
 3. **Smaller attack surface.** Single static binary with no transitive npm dependencies in the runtime path. CVEs in n8n's ~1,000-package dependency tree don't apply.
 
-Performance numbers are reproducible on your hardware with `m9m benchmark`. The full methodology is in [docs/performance-report.md](docs/performance-report.md).
+Performance figures come from [docs/performance-report.md](docs/performance-report.md); binary size is from the v0.2.1 release assets. The n8n figures are reference values rather than a same-machine run. `m9m benchmark` measures m9m on your hardware and compares it with those reference values; a side-by-side benchmark against a pinned n8n version is tracked in [#5](https://github.com/neul-labs/m9m/issues/5).
 
 ---
 
@@ -118,10 +117,9 @@ Results: 6/6 demos passed
 | **Homebrew (macOS / Linux)** | `brew tap neul-labs/tap && brew install m9m` |
 | **Installer script (any platform)** | `curl -fsSL https://raw.githubusercontent.com/neul-labs/m9m/main/install.sh \| bash` |
 | **Go** | `go install github.com/neul-labs/m9m/cmd/m9m@latest` |
-| **Docker (GHCR)** | `docker run -p 8080:8080 ghcr.io/neul-labs/m9m:latest` |
-| **Docker (Docker Hub)** | `docker run -p 8080:8080 neul-labs/m9m:latest` |
-| **Python SDK** | `pip install m9m-cli` |
-| **Node.js SDK** | `npm install m9m-cli` |
+| **Docker** | Coming soon ([#2](https://github.com/neul-labs/m9m/issues/2)); build locally with the included `Dockerfile` |
+| **Python SDK** | Coming soon to PyPI as `m9m-cli` ([#3](https://github.com/neul-labs/m9m/issues/3)) |
+| **Node.js SDK** | Coming soon to npm as `m9m-cli` ([#3](https://github.com/neul-labs/m9m/issues/3)) |
 | **GitHub Releases** | [Download prebuilt binaries](https://github.com/neul-labs/m9m/releases) |
 
 Supported platforms: macOS (Intel + Apple Silicon), Linux (AMD64 + ARM64), Windows (AMD64).
@@ -197,10 +195,10 @@ Run `m9m node list` for the full catalog. Custom logic in JavaScript or Python w
 
 - **CLI** — `m9m` binary, the primary surface. Serve, exec, schedule, MCP.
 - **Go SDK** — embed the engine directly in a Go application. [Reference](https://pkg.go.dev/github.com/neul-labs/m9m).
-- **Node.js SDK** — [`m9m-cli`](https://www.npmjs.com/package/m9m-cli) on npm. TypeScript-first.
-- **Python SDK** — [`m9m-cli`](https://pypi.org/project/m9m-cli/) on PyPI. Full type hints, context-manager API.
+- **Node.js SDK** — `m9m-cli` for npm, coming soon ([#3](https://github.com/neul-labs/m9m/issues/3)). TypeScript-first. Source in [packages/m9m-cli/nodejs](packages/m9m-cli/nodejs).
+- **Python SDK** — `m9m-cli` for PyPI, coming soon ([#3](https://github.com/neul-labs/m9m/issues/3)). Full type hints, context-manager API. Source in [packages/m9m-cli/python](packages/m9m-cli/python).
 - **MCP server** — 37 tools for Claude Code / Cursor / other MCP clients. [docs/mcp/README.md](docs/mcp/README.md).
-- **Docker** — `ghcr.io/neul-labs/m9m` (releases) and `neul-labs/m9m` (Docker Hub).
+- **Docker** — published images coming soon ([#2](https://github.com/neul-labs/m9m/issues/2)); build locally with the included `Dockerfile`.
 - **Kubernetes** — Helm chart and example manifests in [deploy/](deploy/).
 
 ---
@@ -211,7 +209,7 @@ Run `m9m node list` for the full catalog. Custom logic in JavaScript or Python w
 For workflow execution: yes. m9m runs n8n workflow JSON, expression syntax, and credentials unchanged across 40+ built-in node types. Community nodes published as `n8n-nodes-*` npm packages and n8n Cloud–specific features are not yet supported. See the [migration guide](docs/migration/from-n8n.md).
 
 ### How much faster is m9m than n8n?
-On the same hardware: 5–10× faster workflow execution, ~6× faster cold start (~500 ms vs ~3 s), 70% lower memory (~150 MB vs ~512 MB), 75% smaller container (~300 MB vs ~1.2 GB). Reproducible with `m9m benchmark`. Full numbers and methodology in [docs/performance-report.md](docs/performance-report.md).
+In our [performance report](docs/performance-report.md): 1.3–2.4× faster workflow execution (2.4× for a single HTTP request, 1.3× at 10 concurrent requests), startup under 50 ms vs ~1 s, and ~30 MB baseline memory vs ~125 MB. The n8n figures are reference values rather than a same-machine run; `m9m benchmark` measures m9m on your hardware against those values. A side-by-side benchmark against a pinned n8n version is tracked in [#5](https://github.com/neul-labs/m9m/issues/5).
 
 ### Why is m9m more reliable than n8n?
 m9m is a single statically-linked Go binary. Three concrete consequences: no long-running Node.js heap growth (no scheduled restarts), deterministic execution (no event-loop ordering surprises), and no npm transitive-dependency CVEs in the runtime path. The trade-off is that custom logic is sandboxed JavaScript (via Goja) or Python rather than arbitrary npm imports.
@@ -232,7 +230,7 @@ Yes. Single static binary, Prometheus metrics, OpenTelemetry tracing, Git-based 
 Yes. MIT-licensed. No "fair-use" clauses, no source-available restrictions, no commercial-use carveouts.
 
 ### How does m9m compare to Zapier or Make?
-Zapier and Make are hosted SaaS platforms; m9m is self-hosted open-source software you run on your own infrastructure. The right comparison is to n8n, Airflow, or Temporal — and m9m is faster than all three for the integration-automation use case.
+Zapier and Make are hosted SaaS platforms; m9m is self-hosted open-source software you run on your own infrastructure. The right comparison is to n8n, Airflow, or Temporal — self-hosted engines for the integration-automation use case.
 
 ---
 
@@ -288,4 +286,4 @@ Learn more at [neullabs.com](https://www.neullabs.com).
 
 ---
 
-[Documentation](https://docs.neullabs.com/m9m) · [GitHub](https://github.com/neul-labs/m9m) · [npm](https://www.npmjs.com/package/m9m-cli) · [PyPI](https://pypi.org/project/m9m-cli/) · [Docker](https://github.com/neul-labs/m9m/pkgs/container/m9m)
+[Documentation](https://docs.neullabs.com/m9m) · [GitHub](https://github.com/neul-labs/m9m) · [Releases](https://github.com/neul-labs/m9m/releases)

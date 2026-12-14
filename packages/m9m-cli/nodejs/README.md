@@ -2,7 +2,7 @@
 
 > **The n8n alternative without the bugs — faster, more reliable workflow automation.**
 
-Node.js / TypeScript bindings for [m9m](https://github.com/neul-labs/m9m), a drop-in n8n alternative written in Go. 5–10× faster execution, 70% lower memory, deterministic runs, single static binary. No Node.js runtime overhead on the server — the engine is a Go binary that this package downloads on install and calls natively.
+Node.js / TypeScript bindings for [m9m](https://github.com/neul-labs/m9m), a drop-in n8n alternative written in Go. 1.3–2.4× faster workflow execution in our performance report, lower memory, deterministic runs, single static binary. No Node.js runtime overhead on the server — the engine is a Go binary that this package downloads on install and calls natively.
 
 [![npm version](https://img.shields.io/npm/v/m9m-cli.svg?style=flat-square)](https://www.npmjs.com/package/m9m-cli)
 [![npm downloads](https://img.shields.io/npm/dm/m9m-cli.svg?style=flat-square)](https://www.npmjs.com/package/m9m-cli)
@@ -133,7 +133,7 @@ The correct binary is selected automatically by `process.platform` and `process.
 
 ## Why m9m? (the short version)
 
-- **Faster** — sub-second cold start, 5–10× workflow execution, 75% smaller container than n8n.
+- **Faster** — sub-second cold start and 1.3–2.4× faster workflow execution than n8n in our [performance report](https://github.com/neul-labs/m9m/blob/main/docs/performance-report.md).
 - **More reliable** — single static binary, no Node.js heap leaks, deterministic execution, no npm transitive-dep CVEs in the runtime path.
 - **Drop-in compatible** — n8n workflow JSON, expressions, and credentials run unchanged.
 

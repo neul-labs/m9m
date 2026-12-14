@@ -1,6 +1,6 @@
 # m9m Example Workflows
 
-A collection of example workflows for **m9m — the n8n alternative without the bugs**. Every example here also runs unchanged on n8n; they're the integration patterns common to both platforms, executing 5–10× faster on m9m.
+A collection of example workflows for **m9m — the n8n alternative without the bugs**. Every example here also runs unchanged on n8n; they're the integration patterns common to both platforms, and they run faster on m9m (1.3–2.4× in our [performance report](../docs/performance-report.md)).
 
 ## Workflow Categories
 

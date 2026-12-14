@@ -1,6 +1,6 @@
 # m9m Documentation
 
-Internal engineering reference for **m9m — the n8n alternative without the bugs**. m9m is a drop-in n8n alternative in Go: 5–10× faster, 70% lower memory, deterministic execution, zero npm dependencies.
+Internal engineering reference for **m9m — the n8n alternative without the bugs**. m9m is a drop-in n8n alternative in Go: 1.3–2.4× faster workflow execution and ~75% lower baseline memory in our [performance report](performance-report.md), deterministic execution, zero npm dependencies.
 
 For the public documentation site (installation, tutorials, node reference, API), see [docs.neullabs.com/m9m](https://docs.neullabs.com/m9m) — source under [`documentation/`](../documentation/).
 
@@ -65,10 +65,11 @@ Official launch path: single binary distribution via package managers and releas
 ## Key Advantages
 
 ### Performance
-- **Startup Time**: < 500ms vs 3s for n8n
-- **Memory Usage**: 150MB vs 512MB for n8n
-- **Execution Speed**: 5-10x faster workflow execution
-- **Container Size**: 300MB vs 1.2GB for n8n
+- **Startup Time**: < 50ms vs ~1s for n8n
+- **Memory Usage**: ~30MB vs ~125MB for n8n
+- **Execution Speed**: 1.3-2.4x faster workflow execution
+
+Figures are from [performance-report.md](performance-report.md); the n8n side uses reference values rather than a same-machine run ([#5](https://github.com/neul-labs/m9m/issues/5)).
 
 ### Enterprise Features
 - Built-in Prometheus metrics
