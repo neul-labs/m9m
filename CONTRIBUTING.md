@@ -65,3 +65,13 @@ Open an issue tagged `question` if you're unsure about:
 - Whether a feature is planned
 
 Reaching the maintainer privately: **me@dipankar.name**.
+
+## Roadmap, labels and mentorship
+
+- All open work for this project is on the Neul Labs roadmap board: https://github.com/orgs/neul-labs/projects/1
+- `good first issue` marks small, self-contained tasks; `help wanted` marks work the maintainers would welcome; `agent-ready` marks issues that name the files involved and have "Done when" criteria, so a coding agent can pick them up.
+- Comment on an issue to claim it before you start.
+- `CLAUDE.md` in this repository lists the build, test and lint commands and the project layout.
+- Ask questions in this repository's Discussions (Q&A category).
+- If you'd like ongoing guidance while contributing, see the [Open Source Mentorship Programme](https://github.com/orgs/neul-labs/discussions/1).
+- The organization-wide guide is at https://github.com/neul-labs/.github/blob/main/CONTRIBUTING.md and the code of conduct at https://github.com/neul-labs/.github/blob/main/CODE_OF_CONDUCT.md.
