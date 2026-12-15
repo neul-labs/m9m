@@ -120,7 +120,7 @@ func loadWorkflowFile(filePath string) (map[string]interface{}, *ValidationResul
 		Warnings: []ValidationError{},
 	}
 
-	data, err := os.ReadFile(filePath)
+	data, err := os.ReadFile(filePath) // #nosec G304 -- the user names the workflow file to validate
 	if err != nil {
 		result.addError("file", fmt.Sprintf("Cannot read file: %v", err))
 		return nil, result
