@@ -3,6 +3,7 @@ package transport
 
 import (
 	"bufio"
+	"bytes"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -26,19 +27,27 @@ func NewStdioTransport(reader io.Reader, writer io.Writer) *StdioTransport {
 	}
 }
 
-// ReadRequest reads a JSON-RPC request from stdin
+// ReadRequest reads the next JSON-RPC request from stdin, skipping blank
+// lines. The last request may end at EOF without a newline.
 func (t *StdioTransport) ReadRequest() (*mcp.Request, error) {
-	line, err := t.reader.ReadBytes('\n')
-	if err != nil {
-		return nil, err
-	}
+	for {
+		line, err := t.reader.ReadBytes('\n')
+		if len(bytes.TrimSpace(line)) == 0 {
+			if err != nil {
+				return nil, err
+			}
+			continue
+		}
+		if err != nil && err != io.EOF {
+			return nil, err
+		}
 
-	var req mcp.Request
-	if err := json.Unmarshal(line, &req); err != nil {
-		return nil, fmt.Errorf("failed to parse request: %w", err)
+		var req mcp.Request
+		if err := json.Unmarshal(line, &req); err != nil {
+			return nil, fmt.Errorf("failed to parse request: %w", err)
+		}
+		return &req, nil
 	}
-
-	return &req, nil
 }
 
 // WriteResponse writes a JSON-RPC response to stdout
