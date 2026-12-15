@@ -223,6 +223,20 @@ You: "Create a custom node that formats phone numbers"
 Claude: [Uses plugin_create_js with formatting logic]
 ```
 
+## Resources
+
+Besides tools, the server exposes read-only MCP resources. They return JSON (`application/json`) from the same storage the workflow and execution tools use.
+
+| URI | Content |
+|-----|---------|
+| `m9m://workflows` | Summaries of up to 100 workflows (`id`, `name`, `description`, `active`, `nodeCount`, `tags`, timestamps) and `total` |
+| `m9m://workflows/{id}` | The full workflow definition |
+| `m9m://executions` | Up to 50 recent executions and `total` |
+| `m9m://executions/{id}` | A single execution |
+| `m9m://executions/{id}/logs` | Execution logs, as `debug_execution_logs` returns them with `level: "detailed"` |
+
+`resources/list` returns the two concrete resources (`m9m://workflows`, `m9m://executions`); `resources/templates/list` returns all five templates. Reading an unknown ID returns a resource-not-found error (code `-32006`). For filtering and paging, use the `workflow_list` and `execution_list` tools.
+
 ## Custom Node Development
 
 ### JavaScript Plugins

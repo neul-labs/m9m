@@ -54,6 +54,14 @@ func (t *DebugExecutionLogsTool) Execute(ctx context.Context, args map[string]in
 		return mcp.ErrorContent(fmt.Sprintf("Execution not found: %s", executionId)), nil
 	}
 
+	return mcp.SuccessJSON(buildExecutionLogs(execution, level, nodeFilter)), nil
+}
+
+// buildExecutionLogs assembles the log view of an execution shared by the
+// debug_execution_logs tool and the m9m://executions/{id}/logs resource.
+// level is "summary", "detailed" or "verbose"; nodeFilter, when set, keeps
+// only that node's entries.
+func buildExecutionLogs(execution *model.WorkflowExecution, level, nodeFilter string) map[string]interface{} {
 	// Build log entries
 	logs := make([]map[string]interface{}, 0)
 
@@ -125,8 +133,8 @@ func (t *DebugExecutionLogsTool) Execute(ctx context.Context, args map[string]in
 
 	logs = append(logs, endLog)
 
-	return mcp.SuccessJSON(map[string]interface{}{
-		"executionId": executionId,
+	return map[string]interface{}{
+		"executionId": execution.ID,
 		"workflowId":  execution.WorkflowID,
 		"status":      execution.Status,
 		"level":       level,
@@ -137,7 +145,7 @@ func (t *DebugExecutionLogsTool) Execute(ctx context.Context, args map[string]in
 			"duration":   duration.String(),
 			"nodeCount":  len(execution.NodeData),
 		},
-	}), nil
+	}
 }
 
 // DebugNodeOutputTool gets output from a specific node

@@ -79,16 +79,7 @@ func (t *WorkflowListTool) Execute(ctx context.Context, args map[string]interfac
 	// Create summaries without full node details
 	summaries := make([]map[string]interface{}, 0, len(workflows))
 	for _, wf := range workflows {
-		summaries = append(summaries, map[string]interface{}{
-			"id":          wf.ID,
-			"name":        wf.Name,
-			"description": wf.Description,
-			"active":      wf.Active,
-			"nodeCount":   len(wf.Nodes),
-			"tags":        wf.Tags,
-			"createdAt":   wf.CreatedAt,
-			"updatedAt":   wf.UpdatedAt,
-		})
+		summaries = append(summaries, workflowSummary(wf))
 	}
 
 	return mcp.SuccessJSON(map[string]interface{}{
@@ -635,4 +626,19 @@ func RegisterWorkflowTools(registry *Registry, store storage.WorkflowStorage) {
 	registry.Register(NewWorkflowDeactivateTool(store))
 	registry.Register(NewWorkflowDuplicateTool(store))
 	registry.Register(NewWorkflowValidateTool())
+}
+
+// workflowSummary is the short form of a workflow used in listings: no node
+// or connection details.
+func workflowSummary(wf *model.Workflow) map[string]interface{} {
+	return map[string]interface{}{
+		"id":          wf.ID,
+		"name":        wf.Name,
+		"description": wf.Description,
+		"active":      wf.Active,
+		"nodeCount":   len(wf.Nodes),
+		"tags":        wf.Tags,
+		"createdAt":   wf.CreatedAt,
+		"updatedAt":   wf.UpdatedAt,
+	}
 }

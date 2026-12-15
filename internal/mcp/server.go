@@ -3,9 +3,12 @@ package mcp
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"log"
+	"sort"
+	"strings"
 	"sync"
 
 	"github.com/neul-labs/m9m/internal/credentials"
@@ -27,6 +30,9 @@ type Server struct {
 	// MCP components
 	tools     map[string]ToolHandler
 	resources map[string]ResourceHandler
+	// templates holds the advertised metadata for patterns registered with
+	// RegisterResourceTemplate, keyed by URI template.
+	templates map[string]ResourceTemplate
 
 	// Server info
 	name    string
@@ -72,6 +78,7 @@ func NewServer(opts ...ServerOption) *Server {
 	s := &Server{
 		tools:     make(map[string]ToolHandler),
 		resources: make(map[string]ResourceHandler),
+		templates: make(map[string]ResourceTemplate),
 		name:      "m9m-mcp-server",
 		version:   "1.0.0",
 		logger:    log.Default(),
@@ -109,11 +116,22 @@ func (s *Server) RegisterTool(name string, handler ToolHandler) {
 	s.tools[name] = handler
 }
 
-// RegisterResource registers a resource handler
+// RegisterResource registers a resource handler for a URI pattern. The
+// pattern may contain {var} path segments; see MatchResourceTemplate.
 func (s *Server) RegisterResource(pattern string, handler ResourceHandler) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.resources[pattern] = handler
+}
+
+// RegisterResourceTemplate registers a handler for template.URITemplate and
+// advertises it in resources/templates/list. Templates without {var}
+// segments are also returned by resources/list as concrete resources.
+func (s *Server) RegisterResourceTemplate(template ResourceTemplate, handler ResourceHandler) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.resources[template.URITemplate] = handler
+	s.templates[template.URITemplate] = template
 }
 
 // Engine returns the workflow engine
@@ -288,7 +306,17 @@ func (s *Server) handleListResources(ctx context.Context, req *Request) *Respons
 	defer s.mu.RUnlock()
 
 	resources := make([]Resource, 0)
-	// Resources will be populated by resource handlers
+	for _, t := range s.sortedTemplates() {
+		if strings.Contains(t.URITemplate, "{") {
+			continue
+		}
+		resources = append(resources, Resource{
+			URI:         t.URITemplate,
+			Name:        t.Name,
+			Description: t.Description,
+			MimeType:    t.MimeType,
+		})
+	}
 
 	return &Response{
 		JSONRPC: JSONRPCVersion,
@@ -307,14 +335,11 @@ func (s *Server) handleReadResource(ctx context.Context, req *Request) *Response
 		}
 	}
 
-	// Find matching resource handler
+	// Find the most specific matching resource handler
 	s.mu.RLock()
 	var handler ResourceHandler
-	for pattern, h := range s.resources {
-		if matchResourcePattern(pattern, params.URI) {
-			handler = h
-			break
-		}
+	if pattern, ok := bestResourcePattern(s.resources, params.URI); ok {
+		handler = s.resources[pattern]
 	}
 	s.mu.RUnlock()
 
@@ -327,6 +352,13 @@ func (s *Server) handleReadResource(ctx context.Context, req *Request) *Response
 	}
 
 	result, err := handler(ctx, params.URI)
+	if errors.Is(err, ErrResourceNotFound) {
+		return &Response{
+			JSONRPC: JSONRPCVersion,
+			ID:      req.ID,
+			Error:   ResourceNotFoundError(params.URI),
+		}
+	}
 	if err != nil {
 		return &Response{
 			JSONRPC: JSONRPCVersion,
@@ -343,74 +375,28 @@ func (s *Server) handleReadResource(ctx context.Context, req *Request) *Response
 }
 
 func (s *Server) handleListResourceTemplates(ctx context.Context, req *Request) *Response {
-	templates := []ResourceTemplate{
-		{
-			URITemplate: "m9m://workflows",
-			Name:        "Workflows",
-			Description: "List of all workflows",
-			MimeType:    "application/json",
-		},
-		{
-			URITemplate: "m9m://workflows/{id}",
-			Name:        "Workflow",
-			Description: "Single workflow by ID",
-			MimeType:    "application/json",
-		},
-		{
-			URITemplate: "m9m://executions",
-			Name:        "Executions",
-			Description: "Recent workflow executions",
-			MimeType:    "application/json",
-		},
-		{
-			URITemplate: "m9m://executions/{id}",
-			Name:        "Execution",
-			Description: "Single execution by ID",
-			MimeType:    "application/json",
-		},
-		{
-			URITemplate: "m9m://executions/{id}/logs",
-			Name:        "Execution Logs",
-			Description: "Detailed logs for an execution",
-			MimeType:    "application/json",
-		},
-		{
-			URITemplate: "m9m://node-types",
-			Name:        "Node Types",
-			Description: "All available node types",
-			MimeType:    "application/json",
-		},
-		{
-			URITemplate: "m9m://node-types/{type}",
-			Name:        "Node Type",
-			Description: "Detailed node type schema",
-			MimeType:    "application/json",
-		},
-		{
-			URITemplate: "m9m://schedules",
-			Name:        "Schedules",
-			Description: "All workflow schedules",
-			MimeType:    "application/json",
-		},
-		{
-			URITemplate: "m9m://plugins",
-			Name:        "Plugins",
-			Description: "All custom plugins",
-			MimeType:    "application/json",
-		},
-		{
-			URITemplate: "m9m://plugins/{name}",
-			Name:        "Plugin",
-			Description: "Plugin source code",
-			MimeType:    "application/json",
-		},
-	}
+	s.mu.RLock()
+	templates := s.sortedTemplates()
+	s.mu.RUnlock()
 
 	return &Response{
 		JSONRPC: JSONRPCVersion,
 		ID:      req.ID,
 		Result:  ListResourceTemplatesResult{ResourceTemplates: templates},
 	}
+}
+
+// sortedTemplates returns the registered templates ordered by URI template.
+// The caller must hold s.mu.
+func (s *Server) sortedTemplates() []ResourceTemplate {
+	templates := make([]ResourceTemplate, 0, len(s.templates))
+	for _, t := range s.templates {
+		templates = append(templates, t)
+	}
+	sort.Slice(templates, func(i, j int) bool {
+		return templates[i].URITemplate < templates[j].URITemplate
+	})
+	return templates
 }
 
 // getToolDefinition returns the tool definition for a given tool name
@@ -427,11 +413,69 @@ func (s *Server) getToolDefinition(name string) *Tool {
 	}
 }
 
+// ErrResourceNotFound is returned (possibly wrapped) by a ResourceHandler
+// when the requested resource does not exist; resources/read then answers
+// with a resource-not-found error instead of an internal error.
+var ErrResourceNotFound = errors.New("resource not found")
+
+// MatchResourceTemplate matches uri against a pattern such as
+// "m9m://executions/{id}/logs". Path segments must match one for one: a
+// {name} segment matches any single non-empty segment and is returned in
+// vars, every other segment must be equal. A trailing slash is ignored.
+func MatchResourceTemplate(pattern, uri string) (vars map[string]string, ok bool) {
+	ps := splitResourcePath(pattern)
+	us := splitResourcePath(uri)
+	if len(ps) != len(us) {
+		return nil, false
+	}
+	vars = make(map[string]string)
+	for i, p := range ps {
+		if name, isVar := templateVar(p); isVar {
+			if us[i] == "" {
+				return nil, false
+			}
+			vars[name] = us[i]
+			continue
+		}
+		if p != us[i] {
+			return nil, false
+		}
+	}
+	return vars, true
+}
+
 // matchResourcePattern checks if a URI matches a resource pattern
 func matchResourcePattern(pattern, uri string) bool {
-	// Simple prefix match for now
-	// TODO: Implement proper URI template matching
-	return len(uri) >= len(pattern) && uri[:len(pattern)] == pattern
+	_, ok := MatchResourceTemplate(pattern, uri)
+	return ok
+}
+
+// bestResourcePattern returns the most specific pattern that matches uri:
+// the one with the fewest {var} segments, ties broken by the pattern string
+// so the result does not depend on map order.
+func bestResourcePattern(handlers map[string]ResourceHandler, uri string) (string, bool) {
+	best, bestVars, found := "", 0, false
+	for pattern := range handlers {
+		if !matchResourcePattern(pattern, uri) {
+			continue
+		}
+		n := strings.Count(pattern, "{")
+		if !found || n < bestVars || (n == bestVars && pattern < best) {
+			best, bestVars, found = pattern, n, true
+		}
+	}
+	return best, found
+}
+
+func splitResourcePath(s string) []string {
+	return strings.Split(strings.TrimSuffix(s, "/"), "/")
+}
+
+func templateVar(segment string) (string, bool) {
+	if len(segment) > 2 && strings.HasPrefix(segment, "{") && strings.HasSuffix(segment, "}") {
+		return segment[1 : len(segment)-1], true
+	}
+	return "", false
 }
 
 // Transport is the interface for MCP communication

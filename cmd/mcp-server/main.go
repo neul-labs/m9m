@@ -147,6 +147,9 @@ func main() {
 	// Register all tools with MCP server
 	toolRegistry.RegisterAll(server)
 
+	// Register the workflow/execution resources advertised to MCP clients
+	tools.RegisterWorkflowResources(server, store)
+
 	// Log registered tools
 	toolDefs := toolRegistry.ListDefinitions()
 	logger.Printf("Registered %d MCP tools", len(toolDefs))
