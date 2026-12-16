@@ -2,7 +2,12 @@ package credentials
 
 import (
 	"os"
+	"path/filepath"
+	"strings"
 	"testing"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 // setupTestEnv sets up the test environment for credentials tests
@@ -25,6 +30,27 @@ func TestCredentialStoreCreation(t *testing.T) {
 	if store == nil {
 		t.Fatal("Expected credential store to be created, got nil")
 	}
+}
+
+func TestEncryptionKeyFromFile(t *testing.T) {
+	const key = "0123456789abcdef0123456789abcdef"
+	t.Setenv("N8N_ENCRYPTION_SALT", strings.Repeat("ab", 16))
+	path := filepath.Join(t.TempDir(), "encryption_key")
+
+	t.Setenv("N8N_ENCRYPTION_KEY", key)
+	fromEnv, err := NewCredentialStore()
+	require.NoError(t, err)
+
+	require.NoError(t, os.WriteFile(path, []byte(key+"\n"), 0600))
+	t.Setenv("N8N_ENCRYPTION_KEY", "")
+	t.Setenv("N8N_ENCRYPTION_KEY_FILE", path)
+	fromFile, err := NewCredentialStore()
+	require.NoError(t, err)
+	assert.Equal(t, fromEnv.encryptionKey, fromFile.encryptionKey)
+
+	require.NoError(t, os.WriteFile(path, []byte("short\n"), 0600))
+	_, err = NewCredentialStore()
+	require.ErrorContains(t, err, "too short")
 }
 
 func TestCredentialStorageAndRetrieval(t *testing.T) {
@@ -204,6 +230,20 @@ func TestEnvironmentVariableResolution(t *testing.T) {
 	if numValue != "42" {
 		t.Errorf("Expected '42', got '%s'", numValue)
 	}
+}
+
+func TestEnvironmentVariableResolutionFromFile(t *testing.T) {
+	setupTestEnv(t)
+	store, err := NewCredentialStore()
+	require.NoError(t, err)
+
+	path := filepath.Join(t.TempDir(), "api_key")
+	require.NoError(t, os.WriteFile(path, []byte("file-api-key-789\n"), 0600))
+	t.Setenv("TEST_API_KEY_FILE", path)
+
+	value, err := store.ResolveCredentialValue("${TEST_API_KEY}")
+	require.NoError(t, err)
+	assert.Equal(t, "file-api-key-789", value)
 }
 
 func TestCredentialEncryption(t *testing.T) {
