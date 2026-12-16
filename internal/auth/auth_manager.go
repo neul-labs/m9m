@@ -5,6 +5,8 @@ import (
 	"fmt"
 	"log"
 	"time"
+
+	"github.com/neul-labs/m9m/internal/ids"
 )
 
 // AuthManager handles authentication and user management
@@ -56,7 +58,7 @@ func (m *AuthManager) Login(credentials *UserCredentials) (string, *User, error)
 
 	// Create session
 	session := &Session{
-		ID:        generateID("sess"),
+		ID:        ids.New("sess"),
 		UserID:    user.ID,
 		Token:     token,
 		ExpiresAt: time.Now().Add(24 * time.Hour),
@@ -106,7 +108,7 @@ func (m *AuthManager) Register(registration *UserRegistration) (*User, error) {
 
 	// Create user
 	user := &User{
-		ID:        generateID("user"),
+		ID:        ids.New("user"),
 		Email:     registration.Email,
 		Password:  hashedPassword,
 		FirstName: registration.FirstName,
@@ -240,7 +242,7 @@ func (m *AuthManager) CreateAPIKey(userID, name string, expiresAt *time.Time) (*
 	}
 
 	apiKey := &APIKey{
-		ID:        generateID("apik"),
+		ID:        ids.New("apik"),
 		UserID:    userID,
 		Name:      name,
 		Key:       hashedKey,
@@ -337,7 +339,7 @@ func (m *AuthManager) InviteUser(email, role, invitedBy string) (*InviteToken, e
 	}
 
 	invite := &InviteToken{
-		ID:        generateID("inv"),
+		ID:        ids.New("inv"),
 		Email:     email,
 		Token:     token,
 		Role:      role,
@@ -391,9 +393,4 @@ func (m *AuthManager) AcceptInvite(token, password string) (*User, error) {
 	}
 
 	return user, nil
-}
-
-// Helper function to generate IDs
-func generateID(prefix string) string {
-	return fmt.Sprintf("%s_%d", prefix, time.Now().UnixNano())
 }

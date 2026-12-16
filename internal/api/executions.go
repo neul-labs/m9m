@@ -4,13 +4,13 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"net/http"
 	"strconv"
 	"time"
 
 	"github.com/gorilla/mux"
 	"github.com/neul-labs/m9m/internal/engine"
+	"github.com/neul-labs/m9m/internal/ids"
 	"github.com/neul-labs/m9m/internal/model"
 	"github.com/neul-labs/m9m/internal/queue"
 	"github.com/neul-labs/m9m/internal/storage"
@@ -33,7 +33,7 @@ func (s *APIServer) ExecuteWorkflow(w http.ResponseWriter, r *http.Request) {
 
 	startTime := time.Now()
 	execution := &model.WorkflowExecution{
-		ID:         fmt.Sprintf("exec_%d", startTime.UnixNano()),
+		ID:         ids.New("exec"),
 		WorkflowID: id,
 		StartedAt:  startTime,
 		Mode:       "manual",
@@ -137,7 +137,7 @@ func (s *APIServer) ExecuteWorkflowAsync(w http.ResponseWriter, r *http.Request)
 		return
 	}
 
-	jobID := fmt.Sprintf("job_%d", time.Now().UnixNano())
+	jobID := ids.New("job")
 	job := &queue.Job{
 		ID:         jobID,
 		WorkflowID: id,
@@ -305,7 +305,7 @@ func (s *APIServer) RetryExecution(w http.ResponseWriter, r *http.Request) {
 
 	startTime := time.Now()
 	newExecution := &model.WorkflowExecution{
-		ID:         fmt.Sprintf("exec_%d", startTime.UnixNano()),
+		ID:         ids.New("exec"),
 		WorkflowID: execution.WorkflowID,
 		StartedAt:  startTime,
 		Mode:       "retry",

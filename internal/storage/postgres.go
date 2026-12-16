@@ -8,6 +8,7 @@ import (
 	"time"
 
 	_ "github.com/lib/pq"
+	"github.com/neul-labs/m9m/internal/ids"
 	"github.com/neul-labs/m9m/internal/model"
 	"github.com/neul-labs/m9m/internal/tenancy"
 )
@@ -126,7 +127,7 @@ func (s *PostgresStorage) initSchema() error {
 
 func (s *PostgresStorage) SaveWorkflow(workflow *model.Workflow) error {
 	if workflow.ID == "" {
-		workflow.ID = generateID("workflow")
+		workflow.ID = ids.New("workflow")
 	}
 	workflow.WorkspaceID = resolveWorkspaceID(workflow.WorkspaceID)
 
@@ -325,7 +326,7 @@ func (s *PostgresStorage) DeactivateWorkflow(id string) error {
 
 func (s *PostgresStorage) SaveExecution(execution *model.WorkflowExecution) error {
 	if execution.ID == "" {
-		execution.ID = generateID("exec")
+		execution.ID = ids.New("exec")
 	}
 	execution.WorkspaceID = resolveWorkspaceID(execution.WorkspaceID)
 	if execution.StartedAt.IsZero() {
@@ -497,7 +498,7 @@ func (s *PostgresStorage) DeleteExecution(id string) error {
 
 func (s *PostgresStorage) SaveCredential(credential *Credential) error {
 	if credential.ID == "" {
-		credential.ID = generateID("cred")
+		credential.ID = ids.New("cred")
 	}
 
 	now := time.Now()
@@ -601,7 +602,7 @@ func (s *PostgresStorage) DeleteCredential(id string) error {
 
 func (s *PostgresStorage) SaveTag(tag *Tag) error {
 	if tag.ID == "" {
-		tag.ID = generateID("tag")
+		tag.ID = ids.New("tag")
 	}
 
 	now := time.Now()

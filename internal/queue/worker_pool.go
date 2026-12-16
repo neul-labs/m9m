@@ -2,12 +2,12 @@ package queue
 
 import (
 	"context"
-	"fmt"
 	"log"
 	"sync"
 	"time"
 
 	"github.com/neul-labs/m9m/internal/engine"
+	"github.com/neul-labs/m9m/internal/ids"
 	"github.com/neul-labs/m9m/internal/model"
 )
 
@@ -150,7 +150,7 @@ func (p *WorkerPool) GetStats() map[string]interface{} {
 
 // EnqueueWorkflow is a helper to enqueue a workflow execution
 func (p *WorkerPool) EnqueueWorkflow(workflow *model.Workflow, inputData []model.DataItem) (string, error) {
-	jobID := fmt.Sprintf("job_%d", time.Now().UnixNano())
+	jobID := ids.New("job")
 
 	job := &Job{
 		ID:         jobID,

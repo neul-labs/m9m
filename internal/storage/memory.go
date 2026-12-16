@@ -4,9 +4,9 @@ import (
 	"fmt"
 	"strings"
 	"sync"
-	"sync/atomic"
 	"time"
 
+	"github.com/neul-labs/m9m/internal/ids"
 	"github.com/neul-labs/m9m/internal/model"
 	"github.com/neul-labs/m9m/internal/tenancy"
 )
@@ -45,7 +45,7 @@ func (s *MemoryStorage) SaveWorkflow(workflow *model.Workflow) error {
 	defer s.mu.Unlock()
 
 	if workflow.ID == "" {
-		workflow.ID = generateID("workflow")
+		workflow.ID = ids.New("workflow")
 	}
 	workflow.WorkspaceID = resolveWorkspaceID(workflow.WorkspaceID)
 
@@ -200,7 +200,7 @@ func (s *MemoryStorage) SaveExecution(execution *model.WorkflowExecution) error 
 	defer s.mu.Unlock()
 
 	if execution.ID == "" {
-		execution.ID = generateID("exec")
+		execution.ID = ids.New("exec")
 	}
 	execution.WorkspaceID = resolveWorkspaceID(execution.WorkspaceID)
 
@@ -282,7 +282,7 @@ func (s *MemoryStorage) SaveCredential(credential *Credential) error {
 	defer s.mu.Unlock()
 
 	if credential.ID == "" {
-		credential.ID = generateID("cred")
+		credential.ID = ids.New("cred")
 	}
 
 	now := time.Now()
@@ -353,7 +353,7 @@ func (s *MemoryStorage) SaveTag(tag *Tag) error {
 	defer s.mu.Unlock()
 
 	if tag.ID == "" {
-		tag.ID = generateID("tag")
+		tag.ID = ids.New("tag")
 	}
 
 	now := time.Now()
@@ -531,18 +531,4 @@ func (s *MemoryStorage) DeleteRaw(key string) error {
 func (s *MemoryStorage) Close() error {
 	return nil
 }
-
-// Helper function to generate unique IDs.
-//
-// We combine a UnixNano timestamp with an atomic counter to remain unique
-// under rapid successive calls (e.g. bulk imports, tightly-looped test
-// fixtures). The previous implementation used time.Now().UnixNano() alone
-// and collided when called twice within the same nanosecond — observable
-// on macOS where time resolution is coarser than a nanosecond.
-func generateID(prefix string) string {
-	n := atomic.AddUint64(&idCounter, 1)
-	return fmt.Sprintf("%s_%d_%d", prefix, time.Now().UnixNano(), n)
-}
-
-var idCounter uint64
 

@@ -2,18 +2,18 @@ package scheduler
 
 import (
 	"encoding/json"
-	"fmt"
-	"time"
+
+	"github.com/neul-labs/m9m/internal/ids"
 )
 
 // generateScheduleID generates a unique schedule ID
 func generateScheduleID() string {
-	return fmt.Sprintf("sched_%d", time.Now().UnixNano())
+	return ids.New("sched")
 }
 
 // generateExecutionID generates a unique execution ID
 func generateExecutionID() string {
-	return fmt.Sprintf("exec_%d", time.Now().UnixNano())
+	return ids.New("exec")
 }
 
 // ToJSON converts schedule config to JSON
