@@ -33,6 +33,7 @@ Official launch path: single binary distribution via package managers and releas
 - [Deployment Guide](deployment/DEPLOYMENT_GUIDE.md) - Getting started with deployment
 - [Production Guide](deployment/production.md) - Production-ready configuration
 - [Deployment Overview](deployment/README.md) - Deployment strategies
+- [Proxies and Private Certificates](deployment/proxy-and-certificates.md) - Running behind a corporate proxy or with a private CA
 
 ### SDK & Language Bindings
 - [SDK Overview](sdk/README.md) - Embedding m9m in your applications

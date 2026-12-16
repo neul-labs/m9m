@@ -27,6 +27,8 @@ m9m is designed for cloud-native deployments with multiple deployment options:
 - **Optional**: Prometheus (for metrics)
 - **Optional**: Jaeger (for tracing)
 
+For networks with an HTTP proxy or a private CA, see [HTTP Proxies and Private Certificates](proxy-and-certificates.md).
+
 ## Docker Deployment
 
 ### Quick Start
