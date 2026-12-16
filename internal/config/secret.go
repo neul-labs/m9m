@@ -22,7 +22,7 @@ func SecretFromEnv(name string) (string, error) {
 		return "", fmt.Errorf("both %s and %s are set, use only one", name, fileVar)
 	}
 
-	data, err := os.ReadFile(path)
+	data, err := os.ReadFile(path) // #nosec G304 G703 -- the operator names the secret file in the environment
 	if err != nil {
 		return "", fmt.Errorf("failed to read %s: %w", fileVar, err)
 	}
