@@ -13,23 +13,7 @@ import (
 
 	"github.com/neul-labs/m9m/internal/engine"
 	"github.com/neul-labs/m9m/internal/model"
-	"github.com/neul-labs/m9m/internal/nodes/ai"
-	"github.com/neul-labs/m9m/internal/nodes/cli"
-	"github.com/neul-labs/m9m/internal/nodes/cloud/aws"
-	"github.com/neul-labs/m9m/internal/nodes/cloud/azure"
-	"github.com/neul-labs/m9m/internal/nodes/cloud/gcp"
-	"github.com/neul-labs/m9m/internal/nodes/code"
-	"github.com/neul-labs/m9m/internal/nodes/core"
-	"github.com/neul-labs/m9m/internal/nodes/database"
-	"github.com/neul-labs/m9m/internal/nodes/email"
-	"github.com/neul-labs/m9m/internal/nodes/file"
-	httpnode "github.com/neul-labs/m9m/internal/nodes/http"
-	"github.com/neul-labs/m9m/internal/nodes/messaging"
-	"github.com/neul-labs/m9m/internal/nodes/productivity"
-	"github.com/neul-labs/m9m/internal/nodes/timer"
-	"github.com/neul-labs/m9m/internal/nodes/transform"
-	"github.com/neul-labs/m9m/internal/nodes/trigger"
-	"github.com/neul-labs/m9m/internal/nodes/vcs"
+	"github.com/neul-labs/m9m/internal/nodes"
 )
 
 var (
@@ -119,7 +103,7 @@ func runExec(cmd *cobra.Command, args []string) {
 
 	// Create engine and register nodes
 	eng := engine.NewWorkflowEngine()
-	RegisterAllNodes(eng)
+	nodes.RegisterAll(eng)
 
 	// Dry-run mode: validate and show plan
 	if execDryRun {
@@ -259,109 +243,4 @@ func outputJSON(v interface{}) {
 	}
 
 	fmt.Println(string(output))
-}
-
-// RegisterAllNodes registers all available node types on an engine.
-// This is the shared registration function used by exec, benchmark, and demo.
-func RegisterAllNodes(eng engine.WorkflowEngine) {
-	// Transform nodes
-	eng.RegisterNodeExecutor("n8n-nodes-base.set", transform.NewSetNode())
-	eng.RegisterNodeExecutor("n8n-nodes-base.filter", transform.NewFilterNode())
-	eng.RegisterNodeExecutor("n8n-nodes-base.code", transform.NewCodeNode())
-	eng.RegisterNodeExecutor("n8n-nodes-base.merge", transform.NewMergeNode())
-	eng.RegisterNodeExecutor("n8n-nodes-base.splitInBatches", transform.NewSplitInBatchesNode())
-	eng.RegisterNodeExecutor("n8n-nodes-base.itemLists", transform.NewItemListsNode())
-	eng.RegisterNodeExecutor("n8n-nodes-base.switch", transform.NewSwitchNode())
-	eng.RegisterNodeExecutor("n8n-nodes-base.function", transform.NewFunctionNode())
-	eng.RegisterNodeExecutor("n8n-nodes-base.json", transform.NewJSONNode())
-
-	// HTTP nodes
-	eng.RegisterNodeExecutor("n8n-nodes-base.httpRequest", httpnode.NewHTTPRequestNode())
-
-	// Trigger nodes
-	eng.RegisterNodeExecutor("n8n-nodes-base.webhook", trigger.NewWebhookNode())
-
-	// Timer/Schedule nodes
-	eng.RegisterNodeExecutor("n8n-nodes-base.cron", timer.NewCronNode())
-
-	// Code execution nodes
-	eng.RegisterNodeExecutor("n8n-nodes-base.executeCommand", cli.NewExecuteNode())
-	eng.RegisterNodeExecutor("n8n-nodes-base.pythonCode", code.NewPythonCodeNode())
-
-	// File nodes
-	eng.RegisterNodeExecutor("n8n-nodes-base.readBinaryFile", file.NewReadBinaryFileNode())
-	eng.RegisterNodeExecutor("n8n-nodes-base.writeBinaryFile", file.NewWriteBinaryFileNode())
-
-	// Database nodes
-	eng.RegisterNodeExecutor("n8n-nodes-base.postgres", database.NewPostgresNode())
-	eng.RegisterNodeExecutor("n8n-nodes-base.mySql", database.NewMySQLNode())
-	eng.RegisterNodeExecutor("n8n-nodes-base.sqlite", database.NewSQLiteNode())
-
-	// Messaging nodes
-	eng.RegisterNodeExecutor("n8n-nodes-base.slack", messaging.NewSlackNode())
-	eng.RegisterNodeExecutor("n8n-nodes-base.discord", messaging.NewDiscordNode())
-
-	// AI nodes
-	eng.RegisterNodeExecutor("@n8n/n8n-nodes-langchain.openAi", ai.NewOpenAINode())
-	eng.RegisterNodeExecutor("@n8n/n8n-nodes-langchain.anthropic", ai.NewAnthropicNode())
-
-	// Core nodes
-	eng.RegisterNodeExecutor("n8n-nodes-base.start", core.NewStartNode())
-
-	// Cloud nodes
-	eng.RegisterNodeExecutor("n8n-nodes-base.awsLambda", aws.NewLambdaOperationsNode())
-	eng.RegisterNodeExecutor("n8n-nodes-base.s3", aws.NewS3OperationsNode())
-	eng.RegisterNodeExecutor("n8n-nodes-base.azureBlobStorage", azure.NewBlobStorageNode())
-	eng.RegisterNodeExecutor("n8n-nodes-base.gcpCloudStorage", gcp.NewCloudStorageNode())
-
-	// VCS nodes
-	eng.RegisterNodeExecutor("n8n-nodes-base.github", vcs.NewGitHubNode())
-	eng.RegisterNodeExecutor("n8n-nodes-base.gitlab", vcs.NewGitLabNode())
-
-	// Productivity nodes
-	eng.RegisterNodeExecutor("n8n-nodes-base.googleSheets", productivity.NewGoogleSheetsNode())
-
-	// Email nodes
-	eng.RegisterNodeExecutor("n8n-nodes-base.sendEmail", email.NewSendEmailNode())
-
-	// Additional database nodes
-	eng.RegisterNodeExecutor("n8n-nodes-base.elasticsearch", database.NewElasticsearchNode())
-	eng.RegisterNodeExecutor("n8n-nodes-base.redis", database.NewRedisNode())
-	eng.RegisterNodeExecutor("n8n-nodes-base.mongoDb", database.NewMongoDBNode())
-
-	// Additional core nodes
-	eng.RegisterNodeExecutor("n8n-nodes-base.noOp", core.NewNoOpNode())
-	eng.RegisterNodeExecutor("n8n-nodes-base.wait", core.NewWaitNode())
-	eng.RegisterNodeExecutor("n8n-nodes-base.executeWorkflow", core.NewExecuteWorkflowNode(
-		&core.EngineAdapter{
-			ExecuteFn: func(wf *model.Workflow, input []model.DataItem) ([]model.DataItem, error) {
-				result, err := eng.ExecuteWorkflow(wf, input)
-				if err != nil {
-					return nil, err
-				}
-				if result.Error != nil {
-					return nil, result.Error
-				}
-				return result.Data, nil
-			},
-		},
-	))
-
-	// Additional transform nodes
-	eng.RegisterNodeExecutor("n8n-nodes-base.if", transform.NewIfNode())
-	eng.RegisterNodeExecutor("n8n-nodes-base.loop", transform.NewLoopNode())
-
-	// Additional trigger nodes
-	eng.RegisterNodeExecutor("n8n-nodes-base.errorTrigger", trigger.NewErrorTriggerNode())
-
-	// Additional messaging nodes
-	eng.RegisterNodeExecutor("n8n-nodes-base.twilio", messaging.NewTwilioNode())
-	eng.RegisterNodeExecutor("n8n-nodes-base.microsoftTeams", messaging.NewTeamsNode())
-
-	// Additional email nodes
-	eng.RegisterNodeExecutor("n8n-nodes-base.sendGrid", email.NewSendGridNode())
-
-	// Productivity nodes (additional)
-	eng.RegisterNodeExecutor("n8n-nodes-base.notion", productivity.NewNotionNode())
-	eng.RegisterNodeExecutor("n8n-nodes-base.stripe", productivity.NewStripeNode())
 }

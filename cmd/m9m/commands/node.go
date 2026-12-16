@@ -12,6 +12,7 @@ import (
 
 	"github.com/neul-labs/m9m/internal/engine"
 	"github.com/neul-labs/m9m/internal/model"
+	"github.com/neul-labs/m9m/internal/nodes"
 )
 
 // NodeTypeInfo describes a node type
@@ -34,7 +35,7 @@ type NodeCategory struct {
 // getNodeCatalog returns the live node catalog from the engine registry.
 func getNodeCatalog() []NodeTypeInfo {
 	eng := engine.NewWorkflowEngine()
-	RegisterAllNodes(eng)
+	nodes.RegisterAll(eng)
 
 	registered := eng.GetRegisteredNodeTypes()
 	catalog := make([]NodeTypeInfo, 0, len(registered))
@@ -374,7 +375,7 @@ func runNodeTest(cmd *cobra.Command, args []string) {
 
 	// Create engine and register nodes
 	eng := engine.NewWorkflowEngine()
-	RegisterAllNodes(eng)
+	nodes.RegisterAll(eng)
 
 	// Verify node exists in registry
 	executor, err := eng.GetNodeExecutor(nodeType)
