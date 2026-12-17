@@ -81,6 +81,8 @@ This comprehensive guide covers deploying m9m in production environments, includ
 6379/tcp  # Redis (internal)
 ```
 
+Behind a corporate proxy or with a private CA, see [HTTP Proxies and Private Certificates](proxy-and-certificates.md).
+
 ## Installation Methods
 
 ### Method 1: Binary Installation
