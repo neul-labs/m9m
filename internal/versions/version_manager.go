@@ -5,6 +5,7 @@ import (
 	"log"
 	"time"
 
+	"github.com/neul-labs/m9m/internal/ids"
 	"github.com/neul-labs/m9m/internal/model"
 	"github.com/neul-labs/m9m/internal/storage"
 )
@@ -54,7 +55,7 @@ func (m *VersionManager) CreateVersion(workflowID, author string, request *Versi
 
 	// Create version
 	version := &WorkflowVersion{
-		ID:          generateID("ver"),
+		ID:          ids.New("ver"),
 		WorkflowID:  workflowID,
 		VersionTag:  versionTag,
 		VersionNum:  versionNum,
@@ -343,9 +344,4 @@ func compareParameters(old, new map[string]interface{}) bool {
 	}
 
 	return true
-}
-
-// generateID generates a unique ID
-func generateID(prefix string) string {
-	return fmt.Sprintf("%s_%d", prefix, time.Now().UnixNano())
 }

@@ -8,6 +8,7 @@ import (
 	"time"
 
 	_ "github.com/mattn/go-sqlite3"
+	"github.com/neul-labs/m9m/internal/ids"
 	"github.com/neul-labs/m9m/internal/model"
 	"github.com/neul-labs/m9m/internal/tenancy"
 )
@@ -128,7 +129,7 @@ func (s *SQLiteStorage) initSchema() error {
 
 func (s *SQLiteStorage) SaveWorkflow(workflow *model.Workflow) error {
 	if workflow.ID == "" {
-		workflow.ID = generateID("workflow")
+		workflow.ID = ids.New("workflow")
 	}
 	workflow.WorkspaceID = resolveWorkspaceID(workflow.WorkspaceID)
 
@@ -329,7 +330,7 @@ func (s *SQLiteStorage) DeactivateWorkflow(id string) error {
 
 func (s *SQLiteStorage) SaveExecution(execution *model.WorkflowExecution) error {
 	if execution.ID == "" {
-		execution.ID = generateID("exec")
+		execution.ID = ids.New("exec")
 	}
 	execution.WorkspaceID = resolveWorkspaceID(execution.WorkspaceID)
 	if execution.StartedAt.IsZero() {
@@ -497,7 +498,7 @@ func (s *SQLiteStorage) DeleteExecution(id string) error {
 
 func (s *SQLiteStorage) SaveCredential(credential *Credential) error {
 	if credential.ID == "" {
-		credential.ID = generateID("cred")
+		credential.ID = ids.New("cred")
 	}
 
 	now := time.Now()
@@ -596,7 +597,7 @@ func (s *SQLiteStorage) DeleteCredential(id string) error {
 
 func (s *SQLiteStorage) SaveTag(tag *Tag) error {
 	if tag.ID == "" {
-		tag.ID = generateID("tag")
+		tag.ID = ids.New("tag")
 	}
 
 	now := time.Now()

@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/neul-labs/m9m/internal/engine"
+	"github.com/neul-labs/m9m/internal/ids"
 	"github.com/neul-labs/m9m/internal/model"
 	"github.com/neul-labs/m9m/internal/storage"
 )
@@ -43,7 +44,7 @@ func (m *WebhookManager) RegisterWebhook(webhook *Webhook) error {
 
 	// Generate ID if not provided
 	if webhook.ID == "" {
-		webhook.ID = generateWebhookID()
+		webhook.ID = ids.New("webhook")
 	}
 
 	// Normalize path (ensure leading slash)
@@ -170,13 +171,13 @@ func (m *WebhookManager) ExecuteWebhook(webhook *Webhook, request *WebhookReques
 	inputData := m.prepareInputData(request)
 
 	// Execute workflow
-	executionID := generateExecutionID()
+	executionID := ids.New("exec")
 	result, err := m.engine.ExecuteWorkflow(workflow, inputData)
 	executionErr := engine.ResolveExecutionError(result, err)
 
 	// Create execution record
 	execution := &WebhookExecution{
-		ID:          generateWebhookExecutionID(),
+		ID:          ids.New("wh_exec"),
 		WebhookID:   webhook.ID,
 		ExecutionID: executionID,
 		Request:     request,
@@ -345,16 +346,4 @@ func getStringParam(params map[string]interface{}, key, defaultValue string) str
 		}
 	}
 	return defaultValue
-}
-
-func generateWebhookID() string {
-	return fmt.Sprintf("webhook_%d", time.Now().UnixNano())
-}
-
-func generateExecutionID() string {
-	return fmt.Sprintf("exec_%d", time.Now().UnixNano())
-}
-
-func generateWebhookExecutionID() string {
-	return fmt.Sprintf("wh_exec_%d", time.Now().UnixNano())
 }
