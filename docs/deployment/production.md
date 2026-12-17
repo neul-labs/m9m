@@ -178,14 +178,11 @@ services:
       - ./logs:/logs:rw
     environment:
       - NODE_ENV=production
-      - DB_TYPE=postgres
-      - DB_HOST=postgres
-      - DB_DATABASE=n8n
-      - DB_USERNAME=n8n
-      - DB_PASSWORD_FILE=/run/secrets/db_password
+      - N8N_ENCRYPTION_KEY_FILE=/run/secrets/encryption_key
+      - M9M_DB_POSTGRES_URL_FILE=/run/secrets/postgres_url
     secrets:
-      - db_password
       - encryption_key
+      - postgres_url
     depends_on:
       postgres:
         condition: service_healthy
@@ -285,6 +282,8 @@ secrets:
     external: true
   encryption_key:
     external: true
+  postgres_url:
+    external: true
   grafana_password:
     external: true
 
@@ -307,11 +306,24 @@ networks:
 # Create secrets
 echo "your-secure-db-password" | docker secret create db_password -
 echo "$(openssl rand -hex 32)" | docker secret create encryption_key -
+echo "postgres://n8n:your-secure-db-password@postgres:5432/n8n?sslmode=disable" | docker secret create postgres_url -
 echo "your-grafana-admin-password" | docker secret create grafana_password -
 
 # Deploy stack
 docker-compose -f docker-compose.prod.yml up -d
 ```
+
+#### Secrets from Files
+
+Docker secrets, Kubernetes secret volumes and Vault Agent deliver secrets as files. These variables accept a `_FILE` form that holds the path of such a file:
+
+| Variable | File form | Used for |
+|----------|-----------|----------|
+| `N8N_ENCRYPTION_KEY` | `N8N_ENCRYPTION_KEY_FILE` | Encrypting stored credentials (at least 32 characters) |
+| `M9M_DB_POSTGRES_URL` | `M9M_DB_POSTGRES_URL_FILE` | PostgreSQL storage, unless `--postgres`, `--db` or `--workspace` is given |
+| `NAME`, for a credential value of `${NAME}` | `NAME_FILE` | Provider API keys, such as `OPENAI_API_KEY_FILE` for `${OPENAI_API_KEY}` |
+
+A newline at the end of the file is ignored. Setting both forms of a variable is an error, and so is a file that is empty or can't be read.
 
 ### Method 3: Kubernetes Deployment (Experimental)
 

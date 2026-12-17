@@ -18,6 +18,8 @@ import (
 	"sync"
 
 	"golang.org/x/crypto/scrypt"
+
+	"github.com/neul-labs/m9m/internal/config"
 )
 
 // Credential represents a stored credential
@@ -152,8 +154,10 @@ const MinEncryptionKeyLength = 32
 // generateEncryptionKey generates an encryption key from environment or defaults
 // SECURITY: In production mode, this REQUIRES the N8N_ENCRYPTION_KEY environment variable
 func (cs *CredentialStore) generateEncryptionKey() ([]byte, error) {
-	// Try to get key from environment variable
-	envKey := os.Getenv("N8N_ENCRYPTION_KEY")
+	envKey, err := config.SecretFromEnv("N8N_ENCRYPTION_KEY")
+	if err != nil {
+		return nil, err
+	}
 	if envKey != "" {
 		// SECURITY: Enforce minimum key length
 		if len(envKey) < MinEncryptionKeyLength {
@@ -188,7 +192,7 @@ func (cs *CredentialStore) generateEncryptionKey() ([]byte, error) {
 	// SECURITY: In production mode, REQUIRE explicit encryption key
 	// This prevents credential loss on restart and ensures proper security
 	if !cs.devMode {
-		return nil, fmt.Errorf("SECURITY ERROR: N8N_ENCRYPTION_KEY environment variable is required in production mode. " +
+		return nil, fmt.Errorf("SECURITY ERROR: N8N_ENCRYPTION_KEY or N8N_ENCRYPTION_KEY_FILE is required in production mode. " +
 			"Without this key, credentials cannot be encrypted/decrypted consistently across restarts. " +
 			"Generate a secure key using: openssl rand -hex 32")
 	}
@@ -478,7 +482,10 @@ func (cs *CredentialStore) ResolveCredentialValue(value interface{}) (string, er
 			envVar := strValue[2 : len(strValue)-1]
 
 			// Get value from environment
-			envValue := os.Getenv(envVar)
+			envValue, err := config.SecretFromEnv(envVar)
+			if err != nil {
+				return "", err
+			}
 			if envValue == "" {
 				return "", fmt.Errorf("environment variable %s is not set", envVar)
 			}

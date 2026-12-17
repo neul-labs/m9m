@@ -76,6 +76,8 @@ helm install m9m m9m/m9m
 | `M9M_COPILOT_API_KEY` | AI API key | - |
 | `M9M_COPILOT_MODEL` | AI model name | `gpt-4` |
 
+`N8N_ENCRYPTION_KEY` and `M9M_DB_POSTGRES_URL` can also be read from a mounted file, see [Secrets from files](../docs/deployment/production.md#secrets-from-files).
+
 ## Architecture
 
 ```

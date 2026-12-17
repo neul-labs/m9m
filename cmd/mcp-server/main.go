@@ -17,6 +17,7 @@ import (
 	"path/filepath"
 	"syscall"
 
+	"github.com/neul-labs/m9m/internal/config"
 	"github.com/neul-labs/m9m/internal/credentials"
 	"github.com/neul-labs/m9m/internal/engine"
 	"github.com/neul-labs/m9m/internal/mcp"
@@ -68,6 +69,12 @@ func main() {
 	} else {
 		// Local mode - use local storage and engine
 		logger.Println("Running in LOCAL mode")
+		if *postgresURL == "" && *dbPath == "" {
+			*postgresURL, err = config.SecretFromEnv("M9M_DB_POSTGRES_URL")
+			if err != nil {
+				logger.Fatalf("Failed to read the PostgreSQL URL: %v", err)
+			}
+		}
 		store, eng, err = initLocalMode(*dbPath, *postgresURL, *dataDir)
 		if err != nil {
 			logger.Fatalf("Failed to initialize local mode: %v", err)

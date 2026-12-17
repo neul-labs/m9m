@@ -15,6 +15,7 @@ import (
 	"github.com/spf13/cobra"
 
 	"github.com/neul-labs/m9m/internal/api"
+	"github.com/neul-labs/m9m/internal/config"
 	"github.com/neul-labs/m9m/internal/credentials"
 	"github.com/neul-labs/m9m/internal/engine"
 	"github.com/neul-labs/m9m/internal/nodes"
@@ -68,6 +69,15 @@ func init() {
 	serveCmd.Flags().IntVar(&serveWorkers, "workers", 4, "Number of worker threads for job processing")
 }
 
+// servePostgresURL returns the --postgres flag, or the URL from the environment
+// when no other flag chooses the database.
+func servePostgresURL() (string, error) {
+	if servePostgres != "" || serveDB != "" || workspaceFlag != "" {
+		return servePostgres, nil
+	}
+	return config.SecretFromEnv("M9M_DB_POSTGRES_URL")
+}
+
 func runServe(cmd *cobra.Command, args []string) {
 	logger := log.New(os.Stderr, "[m9m] ", log.LstdFlags)
 
@@ -75,11 +85,14 @@ func runServe(cmd *cobra.Command, args []string) {
 
 	// Initialize storage
 	var store storage.WorkflowStorage
-	var err error
+	postgresURL, err := servePostgresURL()
+	if err != nil {
+		logger.Fatalf("Failed to read the PostgreSQL URL: %v", err)
+	}
 
-	if servePostgres != "" {
+	if postgresURL != "" {
 		logger.Printf("Using PostgreSQL storage")
-		store, err = storage.NewPostgresStorage(servePostgres)
+		store, err = storage.NewPostgresStorage(postgresURL)
 	} else {
 		// Use SQLite
 		dbPath := serveDB
