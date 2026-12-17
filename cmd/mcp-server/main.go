@@ -22,22 +22,10 @@ import (
 	"github.com/neul-labs/m9m/internal/mcp"
 	"github.com/neul-labs/m9m/internal/mcp/tools"
 	"github.com/neul-labs/m9m/internal/mcp/transport"
+	"github.com/neul-labs/m9m/internal/nodes"
 	"github.com/neul-labs/m9m/internal/plugins"
 	"github.com/neul-labs/m9m/internal/scheduler"
 	"github.com/neul-labs/m9m/internal/storage"
-
-	// Import node packages to register them
-	"github.com/neul-labs/m9m/internal/nodes/ai"
-	"github.com/neul-labs/m9m/internal/nodes/cli"
-	"github.com/neul-labs/m9m/internal/nodes/core"
-	"github.com/neul-labs/m9m/internal/nodes/database"
-	"github.com/neul-labs/m9m/internal/nodes/email"
-	"github.com/neul-labs/m9m/internal/nodes/http"
-	"github.com/neul-labs/m9m/internal/nodes/messaging"
-	"github.com/neul-labs/m9m/internal/nodes/timer"
-	"github.com/neul-labs/m9m/internal/nodes/transform"
-	"github.com/neul-labs/m9m/internal/nodes/trigger"
-	"github.com/neul-labs/m9m/internal/nodes/vcs"
 )
 
 // Version information
@@ -208,7 +196,7 @@ func initLocalMode(dbPath, postgresURL, dataDir string) (storage.WorkflowStorage
 
 	// Create and configure engine
 	eng := engine.NewEnhancedWorkflowEngine()
-	registerNodes(eng)
+	nodes.RegisterAll(eng)
 
 	return store, eng, nil
 }
@@ -222,48 +210,4 @@ func initCloudMode(apiURL string) (storage.WorkflowStorage, engine.WorkflowEngin
 	}
 
 	return client, client, nil
-}
-
-func registerNodes(eng engine.WorkflowEngine) {
-	// Core nodes
-	eng.RegisterNodeExecutor("n8n-nodes-base.start", core.NewStartNode())
-
-	// Transform nodes
-	eng.RegisterNodeExecutor("n8n-nodes-base.set", transform.NewSetNode())
-	eng.RegisterNodeExecutor("n8n-nodes-base.filter", transform.NewFilterNode())
-	eng.RegisterNodeExecutor("n8n-nodes-base.code", transform.NewCodeNode())
-	eng.RegisterNodeExecutor("n8n-nodes-base.function", transform.NewFunctionNode())
-	eng.RegisterNodeExecutor("n8n-nodes-base.merge", transform.NewMergeNode())
-	eng.RegisterNodeExecutor("n8n-nodes-base.json", transform.NewJSONNode())
-
-	// HTTP nodes
-	eng.RegisterNodeExecutor("n8n-nodes-base.httpRequest", http.NewHTTPRequestNode())
-
-	// Trigger nodes
-	eng.RegisterNodeExecutor("n8n-nodes-base.webhook", trigger.NewWebhookNode())
-
-	// Timer nodes
-	eng.RegisterNodeExecutor("n8n-nodes-base.cron", timer.NewCronNode())
-
-	// Messaging nodes
-	eng.RegisterNodeExecutor("n8n-nodes-base.slack", messaging.NewSlackNode())
-	eng.RegisterNodeExecutor("n8n-nodes-base.discord", messaging.NewDiscordNode())
-
-	// Database nodes
-	eng.RegisterNodeExecutor("n8n-nodes-base.postgres", database.NewPostgresNode())
-	eng.RegisterNodeExecutor("n8n-nodes-base.mysql", database.NewMySQLNode())
-
-	// Email nodes
-	eng.RegisterNodeExecutor("n8n-nodes-base.emailSend", email.NewSendEmailNode())
-
-	// AI nodes
-	eng.RegisterNodeExecutor("n8n-nodes-base.openAi", ai.NewOpenAINode())
-	eng.RegisterNodeExecutor("n8n-nodes-base.anthropic", ai.NewAnthropicNode())
-
-	// VCS nodes
-	eng.RegisterNodeExecutor("n8n-nodes-base.github", vcs.NewGitHubNode())
-	eng.RegisterNodeExecutor("n8n-nodes-base.gitlab", vcs.NewGitLabNode())
-
-	// CLI nodes
-	eng.RegisterNodeExecutor("n8n-nodes-base.cliExecute", cli.NewExecuteNode())
 }
