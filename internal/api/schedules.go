@@ -2,11 +2,11 @@ package api
 
 import (
 	"encoding/json"
-	"fmt"
 	"net/http"
 	"time"
 
 	"github.com/gorilla/mux"
+	"github.com/neul-labs/m9m/internal/ids"
 	"github.com/neul-labs/m9m/internal/scheduler"
 )
 
@@ -35,7 +35,7 @@ func (s *APIServer) CreateSchedule(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if config.ID == "" {
-		config.ID = fmt.Sprintf("schedule_%d", time.Now().UnixNano())
+		config.ID = ids.New("schedule")
 	}
 	if config.Timezone == "" {
 		config.Timezone = "UTC"

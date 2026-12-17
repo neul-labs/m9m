@@ -11,6 +11,7 @@ import (
 	"github.com/spf13/cobra"
 
 	"github.com/neul-labs/m9m/internal/engine"
+	"github.com/neul-labs/m9m/internal/nodes"
 )
 
 var healthJSON bool
@@ -51,7 +52,7 @@ func runHealth(cmd *cobra.Command, args []string) {
 
 	// 2. Node registration
 	eng := engine.NewWorkflowEngine()
-	RegisterAllNodes(eng)
+	nodes.RegisterAll(eng)
 	nodeTypes := eng.GetRegisteredNodeTypes()
 	checks = append(checks, healthCheck{
 		Name:   "Node Registry",

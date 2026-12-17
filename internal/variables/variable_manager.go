@@ -9,6 +9,8 @@ import (
 	"io"
 	"log"
 	"time"
+
+	"github.com/neul-labs/m9m/internal/ids"
 )
 
 // VariableManager manages variables and environments
@@ -68,7 +70,7 @@ func (m *VariableManager) CreateVariable(request *VariableCreateRequest) (*Varia
 	}
 
 	variable := &Variable{
-		ID:          generateID("var"),
+		ID:          ids.New("var"),
 		Key:         request.Key,
 		Value:       value,
 		Type:        request.Type,
@@ -204,7 +206,7 @@ func (m *VariableManager) CreateEnvironment(request *EnvironmentCreateRequest) (
 	}
 
 	environment := &Environment{
-		ID:          generateID("env"),
+		ID:          ids.New("env"),
 		Name:        request.Name,
 		Key:         request.Key,
 		Description: request.Description,
@@ -393,9 +395,4 @@ func (m *VariableManager) decrypt(ciphertext string) (string, error) {
 	}
 
 	return string(plaintext), nil
-}
-
-// generateID generates a unique ID
-func generateID(prefix string) string {
-	return fmt.Sprintf("%s_%d", prefix, time.Now().UnixNano())
 }

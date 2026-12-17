@@ -18,6 +18,7 @@ import (
 	"github.com/neul-labs/m9m/internal/config"
 	"github.com/neul-labs/m9m/internal/credentials"
 	"github.com/neul-labs/m9m/internal/engine"
+	"github.com/neul-labs/m9m/internal/nodes"
 	"github.com/neul-labs/m9m/internal/queue"
 	"github.com/neul-labs/m9m/internal/scheduler"
 	"github.com/neul-labs/m9m/internal/storage"
@@ -122,7 +123,7 @@ func runServe(cmd *cobra.Command, args []string) {
 
 	// Initialize engine
 	eng := engine.NewWorkflowEngine()
-	RegisterAllNodes(eng)
+	nodes.RegisterAll(eng)
 
 	// Initialize credential manager
 	credMgr, err := credentials.NewCredentialManager()
