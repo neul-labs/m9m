@@ -7,7 +7,8 @@ import (
 	"github.com/neul-labs/m9m/internal/nodes/base"
 )
 
-// IfNode routes items based on conditions, tagging each with the evaluation result.
+// IfNode routes items based on conditions. Output 0 receives the items that
+// pass, output 1 the items that do not, as in n8n.
 type IfNode struct {
 	*base.BaseNode
 }
@@ -23,39 +24,43 @@ func NewIfNode() *IfNode {
 	}
 }
 
-// Execute evaluates conditions for each input item.
-// Items that pass conditions are returned. If returnBothBranches is true,
-// all items are returned with an _ifResult metadata field.
-func (n *IfNode) Execute(inputData []model.DataItem, nodeParams map[string]interface{}) ([]model.DataItem, error) {
+// ExecuteOutputs splits the input into [true items, false items].
+func (n *IfNode) ExecuteOutputs(inputData []model.DataItem, nodeParams map[string]interface{}) ([][]model.DataItem, error) {
+	trueItems := []model.DataItem{}
+	falseItems := []model.DataItem{}
 	if len(inputData) == 0 {
-		return []model.DataItem{}, nil
+		return [][]model.DataItem{trueItems, falseItems}, nil
 	}
 
-	conditions, ok := nodeParams["conditions"]
-	if !ok {
-		return nil, n.CreateError("conditions parameter is required", nil)
+	set, err := parseConditionSet(nodeParams)
+	if err != nil {
+		return nil, n.CreateError(err.Error(), nil)
 	}
 
-	conditionsArr, ok := conditions.([]interface{})
-	if !ok {
-		return nil, n.CreateError("conditions must be an array", nil)
-	}
-
-	combiner := n.GetStringParameter(nodeParams, "combiner", "and")
-	returnBoth := n.GetBoolParameter(nodeParams, "returnBothBranches", false)
-
-	var trueItems, falseItems []model.DataItem
-
-	for _, item := range inputData {
-		passes := EvaluateConditions(item, conditionsArr, combiner)
+	for i, item := range inputData {
+		passes, err := evaluateConditionSet(set, "IF", inputData, i)
+		if err != nil {
+			return nil, n.CreateError(fmt.Sprintf("item %d: %v", i, err), nil)
+		}
 		if passes {
 			trueItems = append(trueItems, item)
 		} else {
 			falseItems = append(falseItems, item)
 		}
 	}
+	return [][]model.DataItem{trueItems, falseItems}, nil
+}
 
-	if returnBoth {
+// Execute returns the items that pass. If returnBothBranches is true, all
+// items are returned, each tagged with an _ifResult field.
+func (n *IfNode) Execute(inputData []model.DataItem, nodeParams map[string]interface{}) ([]model.DataItem, error) {
+	outputs, err := n.ExecuteOutputs(inputData, nodeParams)
+	if err != nil {
+		return nil, err
+	}
+	trueItems, falseItems := outputs[0], outputs[1]
+
+	if n.GetBoolParameter(nodeParams, "returnBothBranches", false) {
 		var result []model.DataItem
 		for _, item := range trueItems {
 			tagged := copyDataItem(item)
@@ -78,17 +83,9 @@ func (n *IfNode) ValidateParameters(params map[string]interface{}) error {
 	if params == nil {
 		return n.CreateError("parameters cannot be nil", nil)
 	}
-
-	conditions, ok := params["conditions"]
-	if !ok {
-		return n.CreateError("conditions parameter is required", nil)
-	}
-
-	combiner := n.GetStringParameter(params, "combiner", "and")
-	if err := ValidateConditions(conditions, combiner); err != nil {
+	if err := validateConditionParams(params); err != nil {
 		return fmt.Errorf("node IF error: %w", err)
 	}
-
 	return nil
 }
 
@@ -97,5 +94,5 @@ func copyDataItem(item model.DataItem) model.DataItem {
 	for k, v := range item.JSON {
 		newJSON[k] = v
 	}
-	return model.DataItem{JSON: newJSON}
+	return model.DataItem{JSON: newJSON, Binary: item.Binary, PairedItem: item.PairedItem}
 }

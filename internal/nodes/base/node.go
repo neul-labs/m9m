@@ -29,6 +29,16 @@ type ContextAwareNodeExecutor interface {
 	ExecuteWithContext(ctx context.Context, inputData []model.DataItem, nodeParams map[string]interface{}) ([]model.DataItem, error)
 }
 
+// MultiOutputNodeExecutor is implemented by nodes with more than one output,
+// such as IF (true, false) and Switch (one output per rule). Output i is sent
+// along the connections in workflow.Connections[node].Main[i]. Engines that
+// know this interface use it in preference to Execute; Execute stays the
+// single-output view for callers that do not.
+type MultiOutputNodeExecutor interface {
+	NodeExecutor
+	ExecuteOutputs(inputData []model.DataItem, nodeParams map[string]interface{}) ([][]model.DataItem, error)
+}
+
 // NodeDescription provides metadata about a node type
 type NodeDescription struct {
 	Name        string         `json:"name"`
