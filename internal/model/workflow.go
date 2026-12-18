@@ -70,9 +70,16 @@ type WorkflowSettings struct {
 	SaveManualExecutions interface{} `json:"saveManualExecutions,omitempty"`
 }
 
-// Connections represents all connections from a node
+// Connections represents all connections from a node, keyed in n8n's JSON
+// by connection type. "main" carries items between nodes; the other types
+// ("ai_languageModel", "ai_memory", "ai_tool", ...) attach LangChain
+// sub-nodes to a root node such as the AI Agent. They are kept in Other so
+// that they round-trip unchanged.
 type Connections struct {
 	Main [][]Connection `json:"main,omitempty"`
+
+	// Other holds every non-main connection type, keyed by type name.
+	Other map[string][][]Connection `json:"-"`
 }
 
 // Connection represents a single connection between nodes

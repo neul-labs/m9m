@@ -108,22 +108,11 @@ func (r *connectionRouterImpl) ValidateConnections(workflow *model.Workflow) err
 			return fmt.Errorf("connection references non-existent source node: %s", sourceNode)
 		}
 
-		// Validate main connections
-		for _, typeConnections := range connections.Main {
-			for _, connection := range typeConnections {
-				// Check if target node exists
-				if !nodeNames[connection.Node] {
-					return fmt.Errorf("connection from %s references non-existent target node: %s", sourceNode, connection.Node)
-				}
-
-				// Validate connection type
-				if connection.Type == "" {
-					return fmt.Errorf("connection from %s to %s has empty type", sourceNode, connection.Node)
-				}
-
-				// Validate index
-				if connection.Index < 0 {
-					return fmt.Errorf("connection from %s to %s has negative index: %d", sourceNode, connection.Node, connection.Index)
+		// Validate every connection type (main and ai_* sub-node links)
+		for _, connType := range connections.Types() {
+			for _, typeConnections := range connections.ByType(connType) {
+				if err := validateConnectionList(sourceNode, typeConnections, nodeNames); err != nil {
+					return err
 				}
 			}
 		}
@@ -132,28 +121,57 @@ func (r *connectionRouterImpl) ValidateConnections(workflow *model.Workflow) err
 	return nil
 }
 
-// GetExecutionOrder determines the order in which nodes should be executed
+func validateConnectionList(sourceNode string, typeConnections []model.Connection, nodeNames map[string]bool) error {
+	for _, connection := range typeConnections {
+		if !nodeNames[connection.Node] {
+			return fmt.Errorf("connection from %s references non-existent target node: %s", sourceNode, connection.Node)
+		}
+		if connection.Type == "" {
+			return fmt.Errorf("connection from %s to %s has empty type", sourceNode, connection.Node)
+		}
+		if connection.Index < 0 {
+			return fmt.Errorf("connection from %s to %s has negative index: %d", sourceNode, connection.Node, connection.Index)
+		}
+	}
+	return nil
+}
+
+// GetExecutionOrder determines the order in which nodes should be executed.
+//
+// Nodes are visited in workflow order, so the result is deterministic.
+// Sub-nodes (nodes linked only by ai_* connections, such as a chat model
+// attached to an AI Agent) do not run in the main flow and are left out:
+// their root node uses them.
 func (r *connectionRouterImpl) GetExecutionOrder(workflow *model.Workflow) ([]string, error) {
 	if workflow == nil {
 		return nil, fmt.Errorf("workflow cannot be nil")
 	}
 
-	// Build dependency graph
 	dependencies := make(map[string][]string) // node -> list of dependencies
 	allNodes := make(map[string]bool)
+	var nodeOrder []string
 
-	// Initialize dependencies for all nodes
 	for _, node := range workflow.Nodes {
+		if workflow.IsSubNode(node.Name) {
+			continue
+		}
 		allNodes[node.Name] = true
+		nodeOrder = append(nodeOrder, node.Name)
 		dependencies[node.Name] = []string{}
 	}
 
-	// Build dependency relationships from connections
-	for sourceNode, connections := range workflow.Connections {
+	// Build dependency relationships from main connections
+	for _, sourceNode := range nodeOrder {
+		connections, ok := workflow.Connections[sourceNode]
+		if !ok {
+			continue
+		}
 		for _, typeConnections := range connections.Main {
 			for _, connection := range typeConnections {
 				targetNode := connection.Node
-				// Add sourceNode as a dependency of targetNode
+				if !allNodes[targetNode] {
+					continue
+				}
 				dependencies[targetNode] = append(dependencies[targetNode], sourceNode)
 			}
 		}
@@ -164,8 +182,7 @@ func (r *connectionRouterImpl) GetExecutionOrder(workflow *model.Workflow) ([]st
 	visited := make(map[string]bool)
 	temporaryMark := make(map[string]bool)
 
-	// Visit each node
-	for nodeName := range allNodes {
+	for _, nodeName := range nodeOrder {
 		hasCycle, err := r.visitNode(nodeName, dependencies, visited, temporaryMark, &executionOrder)
 		if err != nil {
 			return nil, fmt.Errorf("error during topological sort: %v", err)
