@@ -78,7 +78,7 @@ func TestE2EAgainstRealIssuer(t *testing.T) {
 	}
 
 	w, err := Whoami(ctx, "")
-	if err != nil || !w.Verified || w.Sub != "usr_e2e" || w.Audience != Audience {
+	if err != nil || !w.Verified || w.Sub != "usr_e2e" || w.Aud != Audience {
 		t.Fatalf("whoami = %+v, %v", w, err)
 	}
 
@@ -104,8 +104,8 @@ func TestE2EAgainstRealIssuer(t *testing.T) {
 		t.Errorf("mode = %v", fi.Mode().Perm())
 	}
 
-	if _, removed, err := Logout(""); err != nil || !removed {
-		t.Fatalf("logout: %v %v", removed, err)
+	if res, err := Logout(ctx, ""); err != nil || !res.Removed {
+		t.Fatalf("logout: %+v %v", res, err)
 	}
 	if _, err := Whoami(ctx, ""); err == nil {
 		t.Fatal("whoami succeeded after logout")

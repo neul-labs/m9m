@@ -59,14 +59,20 @@ var logoutCmd = &cobra.Command{
 	Args:         cobra.NoArgs,
 	SilenceUsage: true,
 	RunE: func(cmd *cobra.Command, args []string) error {
-		name, removed, err := cloudauth.Logout(logoutProfile)
+		res, err := cloudauth.Logout(cmd.Context(), logoutProfile)
 		if err != nil {
 			return err
 		}
-		if removed {
-			fmt.Fprintf(cmd.OutOrStdout(), "Logged out of profile %q.\n", name)
+		if outputFlag == "json" {
+			return printJSON(cmd, res)
+		}
+		if res.RevokeError != "" {
+			fmt.Fprintf(cmd.ErrOrStderr(), "warning: could not revoke the refresh token at the issuer: %s\n", res.RevokeError)
+		}
+		if res.Removed {
+			fmt.Fprintf(cmd.OutOrStdout(), "Logged out of profile %q.\n", res.Profile)
 		} else {
-			fmt.Fprintf(cmd.OutOrStdout(), "Profile %q has no stored tokens.\n", name)
+			fmt.Fprintf(cmd.OutOrStdout(), "Profile %q has no stored tokens.\n", res.Profile)
 		}
 		return nil
 	},
@@ -108,13 +114,23 @@ var whoamiCmd = &cobra.Command{
 		fmt.Fprintf(tw, "Profile:\t%s\n", w.Profile)
 		fmt.Fprintf(tw, "Issuer:\t%s\n", w.Issuer)
 		fmt.Fprintf(tw, "API:\t%s\n", w.APIURL)
-		fmt.Fprintf(tw, "Org:\t%s\n", orDash(w.Org))
+		org := orDash(w.Org.ID)
+		if w.Org.Name != "" {
+			org = fmt.Sprintf("%s (%s)", w.Org.Name, w.Org.ID)
+		}
+		fmt.Fprintf(tw, "Org:\t%s\n", org)
 		fmt.Fprintf(tw, "User:\t%s\n", orDash(w.Sub))
+		if w.Email != "" {
+			fmt.Fprintf(tw, "Email:\t%s\n", w.Email)
+		}
 		if len(w.Roles) > 0 {
 			fmt.Fprintf(tw, "Roles:\t%v\n", w.Roles)
 		}
-		if !w.ExpiresAt.IsZero() {
-			fmt.Fprintf(tw, "Token expires:\t%s (in %s)\n", w.ExpiresAt.Local().Format(time.RFC3339), time.Until(w.ExpiresAt).Round(time.Second))
+		if w.Scp != "" {
+			fmt.Fprintf(tw, "Scopes:\t%s\n", w.Scp)
+		}
+		if exp := w.ExpiresAt(); !exp.IsZero() {
+			fmt.Fprintf(tw, "Token expires:\t%s (in %s)\n", exp.Local().Format(time.RFC3339), time.Until(exp).Round(time.Second))
 		}
 		fmt.Fprintf(tw, "Verified by issuer:\t%v\n", w.Verified)
 		return tw.Flush()

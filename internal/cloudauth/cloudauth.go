@@ -27,6 +27,10 @@ type Resolved struct {
 	Issuer string
 	// Org is the org recorded at login, if any.
 	Org string
+	// LMStoreURL and LMStoreQueryKey are the profile's optional LMStore
+	// query endpoint and key (decision #7). Empty when not configured.
+	LMStoreURL      string
+	LMStoreQueryKey string
 	// Token returns a bearer token for APIURL, refreshing and persisting it
 	// when needed. It returns "" and no error for the local profile.
 	Token func(ctx context.Context) (string, error)
@@ -80,7 +84,8 @@ func Resolve(ctx context.Context, flagProfile string) (*Resolved, error) {
 	if !v.Exists && name != ProfileLocal && name != ProfileCloud {
 		return nil, fmt.Errorf("cloudauth: unknown profile %q (see `m9m profiles`)", name)
 	}
-	r := &Resolved{Profile: name, Kind: v.Kind, APIURL: v.APIURL, Issuer: v.Issuer, Org: v.Org}
+	r := &Resolved{Profile: name, Kind: v.Kind, APIURL: v.APIURL, Issuer: v.Issuer, Org: v.Org,
+		LMStoreURL: v.LMStoreURL, LMStoreQueryKey: v.LMStoreQueryKey}
 	if v.Kind == KindLocal {
 		r.APIURL, r.Issuer = "", ""
 		r.Token = func(context.Context) (string, error) { return "", nil }
@@ -99,7 +104,21 @@ func Resolve(ctx context.Context, flagProfile string) (*Resolved, error) {
 
 // tokenMu serialises refreshes within this process. Refresh tokens rotate, so
 // two concurrent refreshes with the same token would invalidate the login.
+// Across processes (other Neul CLIs) the flock on credentials.json.lock does
+// the same; see lockCredentials.
 var tokenMu sync.Mutex
+
+// lockAll takes tokenMu and the cross-process credentials lock, in that
+// order, and returns the function that releases both.
+func lockAll() (func(), error) {
+	tokenMu.Lock()
+	unlock, err := lockCredentials()
+	if err != nil {
+		tokenMu.Unlock()
+		return nil, err
+	}
+	return func() { unlock(); tokenMu.Unlock() }, nil
+}
 
 func tokenFresh(v profileView) bool {
 	if v.AccessToken == "" || v.AccessToken == keychainSentinel {
@@ -120,8 +139,15 @@ func tokenFresh(v profileView) bool {
 // (with audience=m9m-cloud) when missing or within 60s of expiry, and writing
 // the rotated refresh token and the new access token back to the file.
 func accessToken(ctx context.Context, profile string) (string, error) {
-	tokenMu.Lock()
-	defer tokenMu.Unlock()
+	// Fast path: a fresh token needs no lock.
+	if f, err := loadCredFile(); err == nil && tokenFresh(f.view(profile)) {
+		return f.view(profile).AccessToken, nil
+	}
+	unlock, err := lockAll()
+	if err != nil {
+		return "", err
+	}
+	defer unlock()
 	return accessTokenLocked(ctx, profile, false)
 }
 
@@ -175,14 +201,17 @@ func accessTokenLocked(ctx context.Context, profile string, force bool) (string,
 // Refresh forces a token refresh for the profile (resolved as in Resolve) and
 // returns the new access-token expiry.
 func Refresh(ctx context.Context, flagProfile string) (time.Time, error) {
-	tokenMu.Lock()
-	defer tokenMu.Unlock()
+	unlock, err := lockAll()
+	if err != nil {
+		return time.Time{}, err
+	}
+	defer unlock()
 	f, err := loadCredFile()
 	if err != nil {
 		return time.Time{}, err
 	}
 	name, _ := resolveName(f, flagProfile)
-	if _, err := accessTokenLocked(ctx, name, true); err != nil {
+	if _, err = accessTokenLocked(ctx, name, true); err != nil {
 		return time.Time{}, err
 	}
 	f, err = loadCredFile()
@@ -317,8 +346,6 @@ func Login(ctx context.Context, opts LoginOptions) (*AuthStatus, error) {
 		open = OpenBrowser
 	}
 
-	tokenMu.Lock()
-	defer tokenMu.Unlock()
 	tr, err := deviceLogin(ctx, issuer, func(dc *deviceCodeResponse) {
 		fmt.Fprintf(out, "To sign in to Neul, open:\n\n  %s\n\nand enter the code: %s\n\n", dc.VerificationURI, dc.UserCode)
 		if dc.VerificationURIComplete != "" {
@@ -333,63 +360,99 @@ func Login(ctx context.Context, opts LoginOptions) (*AuthStatus, error) {
 		return nil, err
 	}
 
+	unlock, err := lockAll()
+	if err != nil {
+		return nil, err
+	}
 	if f, err = loadCredFile(); err != nil {
+		unlock()
 		return nil, err
 	}
 	p := f.profile(name, true)
-	if name == ProfileCloud {
-		if _, ok := p["kind"]; !ok {
+	if _, ok := p["kind"]; !ok {
+		// Decision #7: profiles carry their kind; a non-cloud profile with
+		// an issuer is self-hosted. api_url is always per product.
+		if name == ProfileCloud {
 			p["kind"] = KindCloud
+		} else {
+			p["kind"] = KindSelfHosted
 		}
 	}
 	p["issuer"] = issuer
-	if name != ProfileCloud && str(p, "api_url") == "" {
-		p["api_url"] = apiURL
-	}
 	f.product(name, true)["api_url"] = apiURL
 	f.storeTokens(name, tr, now())
 	f.m["current"] = name
-	if err := f.save(); err != nil {
+	err = f.save()
+	unlock()
+	if err != nil {
 		return nil, err
 	}
 	return Status(name)
 }
 
-// Logout removes the profile's tokens: the shared refresh token and every
-// product's cached access token. Other settings (issuer, api_url, unknown
-// keys) are kept. An empty flagProfile resolves as in Resolve. It returns the
-// profile name and whether anything was removed.
-func Logout(flagProfile string) (string, bool, error) {
-	tokenMu.Lock()
-	defer tokenMu.Unlock()
+// LogoutResult reports what Logout did. It never contains tokens.
+type LogoutResult struct {
+	Profile string `json:"profile"`
+	// Removed is true when tokens were deleted from the credentials file.
+	Removed bool `json:"removed"`
+	// Revoked is true when the issuer accepted the RFC 7009 revocation of
+	// the refresh token.
+	Revoked bool `json:"revoked"`
+	// RevokeError explains why revocation was skipped or failed. Logout
+	// still clears the profile: revocation is best effort (decision #4).
+	RevokeError string `json:"revokeError,omitempty"`
+}
+
+// Logout revokes the profile's refresh token at {issuer}/oauth/revoke (RFC
+// 7009, best effort: skipped under NEUL_OFFLINE, errors are reported but do
+// not stop the logout), then removes the profile's tokens: the shared
+// refresh token and every product's cached access token. Other settings
+// (kind, issuer, api_url, unknown keys) are kept. An empty flagProfile
+// resolves as in Resolve.
+func Logout(ctx context.Context, flagProfile string) (*LogoutResult, error) {
+	unlock, err := lockAll()
+	if err != nil {
+		return nil, err
+	}
+	defer unlock()
 	f, err := loadCredFile()
 	if err != nil {
-		return "", false, err
+		return nil, err
 	}
 	name, _ := resolveName(f, flagProfile)
+	res := &LogoutResult{Profile: name}
 	p := f.profile(name, false)
 	if p == nil {
-		return name, false, nil
+		return res, nil
 	}
-	removed := false
+	v := f.view(name)
+	if rt := v.RefreshToken; rt != "" && rt != keychainSentinel {
+		if v.Issuer == "" {
+			res.RevokeError = "profile has no issuer"
+		} else if rerr := revoke(ctx, v.Issuer, rt, "refresh_token"); rerr != nil {
+			res.RevokeError = rerr.Error()
+		} else {
+			res.Revoked = true
+		}
+	}
 	if _, ok := p["refresh_token"]; ok {
 		delete(p, "refresh_token")
-		removed = true
+		res.Removed = true
 	}
 	for _, pv := range child(p, "products", false) {
 		if prod, ok := pv.(map[string]any); ok {
 			for _, k := range []string{"access_token", "expires_at"} {
 				if _, ok := prod[k]; ok {
 					delete(prod, k)
-					removed = true
+					res.Removed = true
 				}
 			}
 		}
 	}
-	if !removed {
-		return name, false, nil
+	if !res.Removed {
+		return res, nil
 	}
-	return name, true, f.save()
+	return res, f.save()
 }
 
 // Use sets "current" in the credentials file.
@@ -398,8 +461,11 @@ func Use(profile string) error {
 	if profile == "" {
 		return errors.New("cloudauth: profile name required")
 	}
-	tokenMu.Lock()
-	defer tokenMu.Unlock()
+	unlock, err := lockAll()
+	if err != nil {
+		return err
+	}
+	defer unlock()
 	f, err := loadCredFile()
 	if err != nil {
 		return err
@@ -458,21 +524,39 @@ func Profiles() ([]ProfileSummary, error) {
 	return out, nil
 }
 
-// WhoamiResult is the output of Whoami. It never contains tokens.
+// OrgRef is the org in the whoami shape: {id, name}.
+type OrgRef struct {
+	ID   string `json:"id"`
+	Name string `json:"name,omitempty"`
+}
+
+// WhoamiResult is the output of Whoami. Its identity fields follow the
+// issuer's /v1/whoami shape (decision #3): {sub, email, org:{id,name},
+// roles, aud, scp, exp}; profile, issuer, apiUrl, verified and warning
+// describe where it came from. It never contains tokens.
 type WhoamiResult struct {
-	Profile   string    `json:"profile"`
-	Issuer    string    `json:"issuer"`
-	APIURL    string    `json:"apiUrl"`
-	Org       string    `json:"org"`
-	Sub       string    `json:"sub"`
-	Roles     []string  `json:"roles,omitempty"`
-	Scope     string    `json:"scope,omitempty"`
-	Audience  string    `json:"audience,omitempty"`
-	ExpiresAt time.Time `json:"expiresAt"`
+	Profile string   `json:"profile"`
+	Issuer  string   `json:"issuer"`
+	APIURL  string   `json:"apiUrl"`
+	Sub     string   `json:"sub"`
+	Email   string   `json:"email,omitempty"`
+	Org     OrgRef   `json:"org"`
+	Roles   []string `json:"roles"`
+	Aud     string   `json:"aud,omitempty"`
+	Scp     string   `json:"scp,omitempty"`
+	Exp     int64    `json:"exp,omitempty"`
 	// Verified is true when the issuer's /v1/whoami confirmed the token, and
 	// false when the claims were only decoded locally.
 	Verified bool   `json:"verified"`
 	Warning  string `json:"warning,omitempty"`
+}
+
+// ExpiresAt is Exp as a time (zero when unknown).
+func (w *WhoamiResult) ExpiresAt() time.Time {
+	if w.Exp <= 0 {
+		return time.Time{}
+	}
+	return time.Unix(w.Exp, 0).UTC()
 }
 
 // Whoami returns the identity behind the profile's access token, refreshing
@@ -506,12 +590,13 @@ func Whoami(ctx context.Context, flagProfile string) (*WhoamiResult, error) {
 			return nil, fmt.Errorf("%v; %w", werr, err)
 		}
 	}
-	res.Org, res.Sub, res.Roles, res.Scope, res.Audience = c.Org, c.Sub, c.Roles, c.Scp, c.Aud
-	if c.Exp > 0 {
-		res.ExpiresAt = time.Unix(c.Exp, 0).UTC()
+	res.Sub, res.Email, res.Roles, res.Scp, res.Aud, res.Exp = c.Sub, c.Email, c.Roles, c.Scp, c.Aud, c.Exp
+	res.Org = OrgRef{ID: c.Org, Name: c.OrgName}
+	if res.Org.ID == "" {
+		res.Org.ID = r.Org
 	}
-	if res.Org == "" {
-		res.Org = r.Org
+	if res.Roles == nil {
+		res.Roles = []string{}
 	}
 	return res, nil
 }

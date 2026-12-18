@@ -9,9 +9,11 @@ package observability
 //     is true.
 //   - Trace=true is shorthand for localhost:4317, gRPC, insecure, no auth
 //     (i.e. `lmstore server --no-auth`).
-//   - NEUL_OFFLINE=1 disables export to *.neullabs.com (contracts/deploy.md);
-//     in-cluster or loopback LMStore endpoints keep working, so air-gapped
-//     installs still trace.
+//   - NEUL_OFFLINE=1 (decision #11) allows export only to loopback or private
+//     endpoints (internal/offline), so air-gapped installs still trace to an
+//     in-cluster LMStore but nothing leaves the network.
+//   - OTEL_EXPORTER_OTLP_PROTOCOL picks gRPC (4317, the default) or
+//     http/protobuf (4318) (decision #10).
 //   - Spans follow the OTel GenAI semantic conventions.
 
 import (
@@ -23,6 +25,7 @@ import (
 	"os"
 	"strings"
 
+	"github.com/neul-labs/m9m/internal/offline"
 	"go.opentelemetry.io/otel"
 	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/codes"
@@ -42,6 +45,10 @@ const DefaultServiceName = "m9m"
 
 // DefaultTraceEndpoint is the endpoint used by --trace (lmstore server --no-auth).
 const DefaultTraceEndpoint = "localhost:4317"
+
+// DefaultTraceHTTPEndpoint is the --trace endpoint when
+// OTEL_EXPORTER_OTLP_PROTOCOL selects http/protobuf.
+const DefaultTraceHTTPEndpoint = "localhost:4318"
 
 // TracingOptions configures SetupTracing.
 type TracingOptions struct {
@@ -100,39 +107,20 @@ func resolveExport(opts TracingOptions) exportPlan {
 	case ep != "":
 	case opts.Trace:
 		plan.endpoint = DefaultTraceEndpoint
+		if plan.protocol == "http/protobuf" {
+			plan.endpoint = DefaultTraceHTTPEndpoint
+		}
 		plan.forced = true
-		plan.protocol = "grpc"
 	default:
 		plan.reason = "no OTLP endpoint configured"
 		return plan
 	}
-	if truthy(os.Getenv("NEUL_OFFLINE")) && isNeulHostedEndpoint(plan.endpoint) {
-		plan.reason = "NEUL_OFFLINE=1 and endpoint is a neullabs.com host"
+	if offline.BlocksTelemetry(plan.endpoint) {
+		plan.reason = "NEUL_OFFLINE=1 and the endpoint is not loopback or private"
 		return plan
 	}
 	plan.enabled = true
 	return plan
-}
-
-// isNeulHostedEndpoint reports whether an endpoint is on *.neullabs.com,
-// the only destinations NEUL_OFFLINE=1 forbids.
-func isNeulHostedEndpoint(ep string) bool {
-	host := endpointHost(ep)
-	return strings.EqualFold(host, "neullabs.com") || strings.HasSuffix(strings.ToLower(host), ".neullabs.com")
-}
-
-func endpointHost(ep string) string {
-	host := ep
-	if strings.Contains(ep, "://") {
-		u, err := url.Parse(ep)
-		if err != nil {
-			return ""
-		}
-		host = u.Hostname()
-	} else if h, _, err := net.SplitHostPort(ep); err == nil {
-		host = h
-	}
-	return strings.Trim(host, "[]")
 }
 
 // isLoopbackEndpoint reports whether an OTLP endpoint (URL or host:port)
@@ -205,7 +193,15 @@ func SetupTracing(ctx context.Context, opts TracingOptions) (shutdown func(conte
 	var exporter sdktrace.SpanExporter
 	if plan.protocol == "http/protobuf" {
 		// The exporter reads the endpoint, headers and TLS settings from env.
-		exporter, err = otlptracehttp.New(ctx)
+		var hopts []otlptracehttp.Option
+		if plan.forced {
+			hopts = append(hopts,
+				otlptracehttp.WithEndpoint(plan.endpoint),
+				otlptracehttp.WithInsecure(),
+				otlptracehttp.WithHeaders(map[string]string{}),
+			)
+		}
+		exporter, err = otlptracehttp.New(ctx, hopts...)
 	} else {
 		var gopts []otlptracegrpc.Option
 		if plan.forced {

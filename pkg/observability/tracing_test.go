@@ -61,6 +61,8 @@ func TestTraceResolveExport(t *testing.T) {
 		{name: "offline allows in-cluster lmstore", endpoint: "http://lmstore:4317", offline: "1", enabled: true, wantEndpoint: "http://lmstore:4317"},
 		{name: "offline allows loopback", endpoint: "http://127.0.0.1:4317", offline: "1", enabled: true, wantEndpoint: "http://127.0.0.1:4317"},
 		{name: "offline allows trace flag", trace: true, offline: "1", enabled: true, forced: true, wantEndpoint: "localhost:4317"},
+		{name: "offline allows private ip", endpoint: "http://10.1.2.3:4318", offline: "1", enabled: true, wantEndpoint: "http://10.1.2.3:4318"},
+		{name: "offline blocks public collector", endpoint: "https://collector.example.com:4317", offline: "1"},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {

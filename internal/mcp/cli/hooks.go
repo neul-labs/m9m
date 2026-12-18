@@ -8,6 +8,7 @@ import (
 
 	"github.com/neul-labs/m9m/internal/lmstore"
 	"github.com/neul-labs/m9m/internal/mcp/tools"
+	"github.com/neul-labs/m9m/internal/offline"
 	"github.com/neul-labs/m9m/pkg/observability"
 )
 
@@ -35,24 +36,35 @@ func setupTracing(ctx context.Context, opts Options, be *backend, version string
 	}
 }
 
-// lmstoreURL is where traces_query sends LMQL: M9M_LMSTORE_URL, or the
-// local LMStore's default query API when --trace is on.
-func lmstoreURL(opts Options) string {
-	if u := os.Getenv("M9M_LMSTORE_URL"); u != "" {
-		return u
+// lmstoreQuery is where traces_query sends LMQL, and with which key:
+// M9M_LMSTORE_URL / M9M_LMSTORE_API_KEY, else the profile's
+// lmstore:{url, query_key} (decision #7), else the local LMStore's default
+// query API when --trace is on. Under NEUL_OFFLINE a *.neullabs.com URL is
+// dropped (decision #11).
+func lmstoreQuery(opts Options, be *backend) (url, key string) {
+	switch {
+	case os.Getenv("M9M_LMSTORE_URL") != "":
+		url, key = os.Getenv("M9M_LMSTORE_URL"), os.Getenv("M9M_LMSTORE_API_KEY")
+	case be != nil && be.lmstoreURL != "":
+		url, key = be.lmstoreURL, be.lmstoreKey
+		if k := os.Getenv("M9M_LMSTORE_API_KEY"); k != "" {
+			key = k
+		}
+	case opts.Trace:
+		url, key = "http://localhost:8080", os.Getenv("M9M_LMSTORE_API_KEY")
 	}
-	if opts.Trace {
-		return "http://localhost:8080"
+	if offline.BlocksCall(url) {
+		return "", ""
 	}
-	return ""
+	return url, key
 }
 
 // registerTraceTools registers traces_query, scoped to service.name=m9m and,
 // in cloud, the caller's org.
 func registerTraceTools(registry *tools.Registry, opts Options, be *backend) {
 	var client *lmstore.Client
-	if u := lmstoreURL(opts); u != "" {
-		client = lmstore.New(u, os.Getenv("M9M_LMSTORE_API_KEY"), lmstore.WithOrg(be.org))
+	if u, key := lmstoreQuery(opts, be); u != "" {
+		client = lmstore.New(u, key, lmstore.WithOrg(be.org))
 	}
 	tools.RegisterTraceTools(registry, client)
 }

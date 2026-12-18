@@ -100,6 +100,10 @@ type backend struct {
 	org     string
 	apiURL  string
 	issuer  string
+	// lmstoreURL and lmstoreKey come from the profile's lmstore:{url,
+	// query_key} (decision #7).
+	lmstoreURL string
+	lmstoreKey string
 }
 
 func resolveBackend(ctx context.Context, opts Options, logger *log.Logger) (*backend, error) {
@@ -128,7 +132,8 @@ func resolveBackend(ctx context.Context, opts Options, logger *log.Logger) (*bac
 			return nil, err
 		}
 		return &backend{store: client, eng: client, remote: true, label: "remote:" + res.APIURL,
-			profile: res.Profile, kind: res.Kind, org: res.Org, apiURL: res.APIURL, issuer: res.Issuer}, nil
+			profile: res.Profile, kind: res.Kind, org: res.Org, apiURL: res.APIURL, issuer: res.Issuer,
+			lmstoreURL: res.LMStoreURL, lmstoreKey: res.LMStoreQueryKey}, nil
 	}
 
 	// 3. Local embedded engine.
@@ -138,7 +143,8 @@ func resolveBackend(ctx context.Context, opts Options, logger *log.Logger) (*bac
 	}
 	eng := engine.NewEnhancedWorkflowEngine()
 	nodes.RegisterAll(eng)
-	return &backend{store: store, eng: eng, label: label, profile: res.Profile, kind: res.Kind}, nil
+	return &backend{store: store, eng: eng, label: label, profile: res.Profile, kind: res.Kind,
+		lmstoreURL: res.LMStoreURL, lmstoreKey: res.LMStoreQueryKey}, nil
 }
 
 // openLocalStore picks the local database: explicit flags first, then the

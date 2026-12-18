@@ -71,6 +71,7 @@ type fakeIssuer struct {
 	nextRefresh   int
 	whoamiStatus  int
 	whoamiBearers []string
+	revoked       []map[string]string
 }
 
 func newFakeIssuer(t *testing.T) *fakeIssuer {
@@ -79,6 +80,7 @@ func newFakeIssuer(t *testing.T) *fakeIssuer {
 	mux.HandleFunc("/oauth/device/code", fi.deviceCode)
 	mux.HandleFunc("/oauth/token", fi.token)
 	mux.HandleFunc("/v1/whoami", fi.whoami)
+	mux.HandleFunc("/oauth/revoke", fi.revoke)
 	fi.srv = httptest.NewServer(mux)
 	t.Cleanup(fi.srv.Close)
 	return fi
@@ -172,7 +174,23 @@ func (fi *fakeIssuer) whoami(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusUnauthorized)
 		return
 	}
-	_ = json.NewEncoder(w).Encode(c)
+	// The decision #3 shape, not raw claims.
+	_ = json.NewEncoder(w).Encode(map[string]any{
+		"sub": c.Sub, "email": "dev@example.test",
+		"org":   map[string]string{"id": c.Org, "name": "Acme"},
+		"roles": c.Roles, "aud": c.Aud, "scp": c.Scp, "exp": c.Exp,
+	})
+}
+
+func (fi *fakeIssuer) revoke(w http.ResponseWriter, r *http.Request) {
+	fi.mu.Lock()
+	defer fi.mu.Unlock()
+	_ = r.ParseForm()
+	fi.revoked = append(fi.revoked, map[string]string{
+		"token": r.Form.Get("token"), "hint": r.Form.Get("token_type_hint"), "client_id": r.Form.Get("client_id"),
+	})
+	delete(fi.validRefresh, r.Form.Get("token"))
+	w.WriteHeader(http.StatusOK)
 }
 
 func readJSON(t *testing.T, path string) map[string]any {
@@ -318,8 +336,11 @@ func TestFileMode0600(t *testing.T) {
 		t.Errorf("mode after rewrite = %v, want 0600", fi.Mode().Perm())
 	}
 	entries, _ := os.ReadDir(filepath.Dir(path))
-	if len(entries) != 1 {
-		t.Errorf("temp files left behind: %v", entries)
+	for _, e := range entries {
+		// credentials.json.lock is the persistent flock file (decision #5).
+		if e.Name() != "credentials.json" && e.Name() != "credentials.json.lock" {
+			t.Errorf("temp file left behind: %s", e.Name())
+		}
 	}
 }
 
@@ -589,17 +610,25 @@ func TestOffline(t *testing.T) {
 	path, _ := isolate(t)
 	fi := newFakeIssuer(t)
 	fi.validRefresh["nrt_seed"] = true
-	seedCloud(t, path, fi.URL(), "nrt_seed", "", time.Time{}, "")
+	// NEUL_OFFLINE forbids *.neullabs.com only (decision #11).
+	seedCloud(t, path, "https://api.neullabs.com", "nrt_seed", "", time.Time{}, "")
 	t.Setenv("NEUL_OFFLINE", "1")
-	if _, err := Login(context.Background(), LoginOptions{Issuer: fi.URL(), Out: &bytes.Buffer{}, NoBrowser: true}); !errors.Is(err, ErrOffline) {
+	if _, err := Login(context.Background(), LoginOptions{Out: &bytes.Buffer{}, NoBrowser: true}); !errors.Is(err, ErrOffline) {
 		t.Errorf("login err = %v", err)
 	}
 	r, _ := Resolve(context.Background(), "")
 	if _, err := r.Token(context.Background()); !errors.Is(err, ErrOffline) {
 		t.Errorf("refresh err = %v", err)
 	}
-	if fi.polls != 0 || len(fi.refreshCalls) != 0 {
-		t.Error("network used while offline")
+	res, err := Logout(context.Background(), "")
+	if err != nil || !res.Removed || res.Revoked || !strings.Contains(res.RevokeError, "NEUL_OFFLINE") {
+		t.Errorf("offline logout = %+v %v", res, err)
+	}
+	// A self-hosted (loopback) issuer is still reachable offline.
+	seedCloud(t, path, fi.URL(), "nrt_seed", "", time.Time{}, "")
+	r, _ = Resolve(context.Background(), "")
+	if _, err := r.Token(context.Background()); err != nil {
+		t.Errorf("self-hosted refresh offline: %v", err)
 	}
 }
 
@@ -618,10 +647,14 @@ func TestKeychainSentinel(t *testing.T) {
 
 func TestLogoutKeepsSettings(t *testing.T) {
 	path, _ := isolate(t)
-	seedCloud(t, path, "http://issuer.test", "nrt_x", "tok", now().Add(time.Hour), "")
-	name, removed, err := Logout("")
-	if err != nil || name != "cloud" || !removed {
-		t.Fatalf("logout = %s %v %v", name, removed, err)
+	fi := newFakeIssuer(t)
+	seedCloud(t, path, fi.URL(), "nrt_x", "tok", now().Add(time.Hour), "")
+	res, err := Logout(context.Background(), "")
+	if err != nil || res.Profile != "cloud" || !res.Removed || !res.Revoked {
+		t.Fatalf("logout = %+v %v", res, err)
+	}
+	if len(fi.revoked) != 1 || fi.revoked[0]["token"] != "nrt_x" || fi.revoked[0]["hint"] != "refresh_token" || fi.revoked[0]["client_id"] != ClientID {
+		t.Errorf("revocations = %v", fi.revoked)
 	}
 	m := readJSON(t, path)
 	if dig(m, "profiles", "cloud", "refresh_token") != nil ||
@@ -630,16 +663,64 @@ func TestLogoutKeepsSettings(t *testing.T) {
 		t.Errorf("tokens remain: %v", m)
 	}
 	if dig(m, "profiles", "cloud", "products", "m9m", "api_url") != "http://m9m.test" ||
-		dig(m, "profiles", "cloud", "issuer") != "http://issuer.test" ||
+		dig(m, "profiles", "cloud", "issuer") != fi.URL() ||
 		dig(m, "profiles", "cloud", "products", "m9m", "x_m9m") != "keep" {
 		t.Errorf("settings lost: %v", m)
 	}
-	if _, removed, _ := Logout(""); removed {
+	if res, _ := Logout(context.Background(), ""); res.Removed || len(fi.revoked) != 1 {
 		t.Error("second logout reported removal")
 	}
 	st, _ := Status("")
 	if st.LoggedIn {
 		t.Error("still logged in")
+	}
+}
+
+func TestLogoutRevocationFailureStillClears(t *testing.T) {
+	path, _ := isolate(t)
+	// Nothing listens on this port: revocation fails, the logout succeeds.
+	seedCloud(t, path, "http://127.0.0.1:1", "nrt_x", "tok", now().Add(time.Hour), "")
+	res, err := Logout(context.Background(), "")
+	if err != nil || !res.Removed || res.Revoked || res.RevokeError == "" {
+		t.Fatalf("logout = %+v %v", res, err)
+	}
+	if dig(readJSON(t, path), "profiles", "cloud", "refresh_token") != nil {
+		t.Error("refresh token kept")
+	}
+}
+
+func TestRefreshTakesFileLock(t *testing.T) {
+	path, _ := isolate(t)
+	fi := newFakeIssuer(t)
+	fi.validRefresh["nrt_seed"] = true
+	seedCloud(t, path, fi.URL(), "nrt_seed", "", time.Time{}, "")
+	unlock, err := lockCredentials()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(path + ".lock"); err != nil {
+		t.Fatalf("lock file: %v", err)
+	}
+	done := make(chan error, 1)
+	go func() {
+		r, _ := Resolve(context.Background(), "")
+		_, err := r.Token(context.Background())
+		done <- err
+	}()
+	select {
+	case err := <-done:
+		t.Fatalf("refresh did not wait for the lock: %v", err)
+	case <-time.After(200 * time.Millisecond):
+	}
+	fi.mu.Lock()
+	calls := len(fi.refreshCalls)
+	fi.mu.Unlock()
+	if calls != 0 {
+		t.Fatal("refreshed while another process held the lock")
+	}
+	unlock()
+	if err := <-done; err != nil {
+		t.Fatal(err)
 	}
 }
 
@@ -677,8 +758,8 @@ func TestSelfHostedLogin(t *testing.T) {
 		t.Fatal(err)
 	}
 	m := readJSON(t, path)
-	if m["current"] != "acme" || dig(m, "profiles", "acme", "api_url") != "https://m9m.acme.test" ||
-		dig(m, "profiles", "acme", "kind") != nil {
+	if m["current"] != "acme" || dig(m, "profiles", "acme", "products", "m9m", "api_url") != "https://m9m.acme.test" ||
+		dig(m, "profiles", "acme", "api_url") != nil || dig(m, "profiles", "acme", "kind") != KindSelfHosted {
 		t.Errorf("file = %v", m)
 	}
 	r, err := Resolve(context.Background(), "")
@@ -697,7 +778,8 @@ func TestWhoami(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !w.Verified || w.Sub != "usr_1" || w.Org != "org_1" || w.Audience != Audience || w.ExpiresAt.IsZero() {
+	if !w.Verified || w.Sub != "usr_1" || w.Org.ID != "org_1" || w.Org.Name != "Acme" || w.Email != "dev@example.test" ||
+		w.Aud != Audience || w.ExpiresAt().IsZero() {
 		t.Errorf("whoami = %+v", w)
 	}
 	if len(fi.whoamiBearers) != 1 || fi.whoamiBearers[0] == "" {
@@ -709,7 +791,7 @@ func TestWhoami(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if w.Verified || w.Warning == "" || w.Sub != "usr_1" {
+	if w.Verified || w.Warning == "" || w.Sub != "usr_1" || w.Org.ID != "org_1" {
 		t.Errorf("fallback whoami = %+v", w)
 	}
 }
@@ -724,5 +806,21 @@ func TestCredentialsPathDefault(t *testing.T) {
 	p, err := CredentialsPath()
 	if err != nil || p != filepath.Join(home, ".config", "neul", "credentials.json") {
 		t.Errorf("path = %s %v", p, err)
+	}
+}
+
+func TestProfileLMStoreAndSelfHostedShape(t *testing.T) {
+	path, _ := isolate(t)
+	seedCloud(t, path, "http://issuer.test", "nrt_x", "tok", now().Add(time.Hour),
+		`, "lmstore": {"url": "http://lmstore.test/", "query_key": "lmq_1"}`)
+	r, err := Resolve(context.Background(), "")
+	if err != nil || r.LMStoreURL != "http://lmstore.test" || r.LMStoreQueryKey != "lmq_1" {
+		t.Fatalf("resolve = %+v %v", r, err)
+	}
+	// Decision #7 self-hosted shape: kind + issuer + products.m9m.api_url.
+	writeFile(t, path, `{"version":1,"current":"corp","profiles":{"corp":{"kind":"self-hosted","issuer":"https://id.corp.test","products":{"m9m":{"api_url":"https://m9m.corp.test/"}}}}}`)
+	r, err = Resolve(context.Background(), "")
+	if err != nil || r.Kind != KindSelfHosted || r.APIURL != "https://m9m.corp.test" || r.Issuer != "https://id.corp.test" {
+		t.Fatalf("resolve = %+v %v", r, err)
 	}
 }

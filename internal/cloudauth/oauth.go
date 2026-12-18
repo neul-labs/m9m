@@ -9,15 +9,17 @@ import (
 	"io"
 	"net/http"
 	"net/url"
-	"os"
 	"strings"
 	"time"
+
+	"github.com/neul-labs/m9m/internal/offline"
 )
 
 const deviceGrantType = "urn:ietf:params:oauth:grant-type:device_code"
 
-// ErrOffline is returned instead of any network call when NEUL_OFFLINE=1.
-var ErrOffline = errors.New("cloudauth: NEUL_OFFLINE is set; refusing to contact the Neul identity service")
+// ErrOffline is returned instead of a call to *.neullabs.com when
+// NEUL_OFFLINE=1 (decision #11). Self-hosted issuers stay reachable.
+var ErrOffline = errors.New("cloudauth: NEUL_OFFLINE is set; refusing to contact *.neullabs.com")
 
 // ErrNotLoggedIn is returned when a cloud or self-hosted profile has no login.
 var ErrNotLoggedIn = errors.New("cloudauth: not logged in; run `m9m login`")
@@ -52,13 +54,8 @@ var (
 	}
 )
 
-func offline() bool {
-	switch strings.ToLower(strings.TrimSpace(os.Getenv("NEUL_OFFLINE"))) {
-	case "1", "true", "yes", "on":
-		return true
-	}
-	return false
-}
+// blockedOffline reports whether NEUL_OFFLINE forbids calling endpoint.
+func blockedOffline(endpoint string) bool { return offline.BlocksCall(endpoint) }
 
 type deviceCodeResponse struct {
 	DeviceCode              string `json:"device_code"`
@@ -82,7 +79,7 @@ type tokenResponse struct {
 // postForm POSTs a form and decodes a JSON success body into out, or returns
 // an *OAuthError for an OAuth error body.
 func postForm(ctx context.Context, endpoint string, form url.Values, out any) error {
-	if offline() {
+	if blockedOffline(endpoint) {
 		return ErrOffline
 	}
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, endpoint, strings.NewReader(form.Encode()))
@@ -192,18 +189,59 @@ func refresh(ctx context.Context, issuer, refreshToken string) (*tokenResponse, 
 	return &tr, nil
 }
 
-// Claims are the access-token claims from contracts/identity.md.
+// Claims are the access-token claims from contracts/identity.md, also used
+// for the issuer's /v1/whoami answer. Both shapes of org are accepted: the
+// JWT claim (a string) and the whoami object {id, name} (decision #3); aud
+// may be a string or an array.
 type Claims struct {
 	Iss      string   `json:"iss"`
 	Sub      string   `json:"sub"`
-	Aud      string   `json:"aud"`
-	Org      string   `json:"org"`
+	Email    string   `json:"email"`
+	Aud      string   `json:"-"`
+	Org      string   `json:"-"`
+	OrgName  string   `json:"-"`
 	Roles    []string `json:"roles"`
 	Scp      string   `json:"scp"`
 	ClientID string   `json:"client_id"`
 	Iat      int64    `json:"iat"`
 	Exp      int64    `json:"exp"`
 	Jti      string   `json:"jti"`
+}
+
+// UnmarshalJSON decodes the flexible org and aud shapes.
+func (c *Claims) UnmarshalJSON(b []byte) error {
+	type plain Claims
+	var aux struct {
+		plain
+		Aud json.RawMessage `json:"aud"`
+		Org json.RawMessage `json:"org"`
+	}
+	if err := json.Unmarshal(b, &aux); err != nil {
+		return err
+	}
+	*c = Claims(aux.plain)
+	if len(aux.Aud) > 0 {
+		var s string
+		var list []string
+		if json.Unmarshal(aux.Aud, &s) == nil {
+			c.Aud = s
+		} else if json.Unmarshal(aux.Aud, &list) == nil {
+			c.Aud = strings.Join(list, " ")
+		}
+	}
+	if len(aux.Org) > 0 {
+		var s string
+		var o struct {
+			ID   string `json:"id"`
+			Name string `json:"name"`
+		}
+		if json.Unmarshal(aux.Org, &s) == nil {
+			c.Org = s
+		} else if json.Unmarshal(aux.Org, &o) == nil {
+			c.Org, c.OrgName = o.ID, o.Name
+		}
+	}
+	return nil
 }
 
 // decodeClaims reads a JWT payload WITHOUT verifying the signature. It is only
@@ -226,7 +264,7 @@ func decodeClaims(token string) (*Claims, error) {
 
 // fetchWhoami calls GET {issuer}/v1/whoami with the bearer token.
 func fetchWhoami(ctx context.Context, issuer, token string) (*Claims, error) {
-	if offline() {
+	if blockedOffline(issuer) {
 		return nil, ErrOffline
 	}
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, issuer+"/v1/whoami", nil)
@@ -249,4 +287,33 @@ func fetchWhoami(ctx context.Context, issuer, token string) (*Claims, error) {
 		return nil, fmt.Errorf("cloudauth: decode whoami: %w", err)
 	}
 	return &c, nil
+}
+
+// revoke calls the issuer's RFC 7009 endpoint, POST {issuer}/oauth/revoke,
+// with token and token_type_hint (decision #4). Per RFC 7009 the issuer
+// answers 200 for unknown tokens too, so only transport errors and non-2xx
+// statuses are errors.
+func revoke(ctx context.Context, issuer, token, hint string) error {
+	endpoint := issuer + "/oauth/revoke"
+	if blockedOffline(endpoint) {
+		return ErrOffline
+	}
+	ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
+	defer cancel()
+	form := url.Values{"token": {token}, "token_type_hint": {hint}, "client_id": {ClientID}}
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, endpoint, strings.NewReader(form.Encode()))
+	if err != nil {
+		return fmt.Errorf("cloudauth: %w", err)
+	}
+	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	resp, err := httpClient.Do(req)
+	if err != nil {
+		return fmt.Errorf("cloudauth: POST %s: %w", endpoint, err)
+	}
+	defer resp.Body.Close()
+	_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, 1<<16))
+	if resp.StatusCode/100 != 2 {
+		return fmt.Errorf("cloudauth: POST %s: HTTP %d", endpoint, resp.StatusCode)
+	}
+	return nil
 }

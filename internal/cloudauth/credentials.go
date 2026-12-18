@@ -210,6 +210,10 @@ type profileView struct {
 	RefreshToken string
 	AccessToken  string
 	ExpiresAt    time.Time
+	// LMStoreURL and LMStoreQueryKey come from the profile's optional
+	// lmstore:{url, query_key} (decision #7), used by traces_query.
+	LMStoreURL      string
+	LMStoreQueryKey string
 }
 
 func kindFor(name string, p map[string]any) string {
@@ -239,7 +243,13 @@ func (f *credFile) view(name string) profileView {
 		APIURL:       str(prod, "api_url"),
 	}
 	if v.APIURL == "" {
+		// Legacy: profiles written before decision #7 kept a profile-level
+		// api_url. It is still read, never written.
 		v.APIURL = str(p, "api_url")
+	}
+	if lm := child(p, "lmstore", false); lm != nil {
+		v.LMStoreURL = strings.TrimRight(str(lm, "url"), "/")
+		v.LMStoreQueryKey = str(lm, "query_key")
 	}
 	if v.Kind == KindCloud {
 		if v.Issuer == "" {
