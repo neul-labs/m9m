@@ -981,7 +981,7 @@
     "content": [
       {
         "type": "text",
-        "text": "{\n  \"data\": [\n    {\n      \"json\": {\n        \"greeting\": \"hello\"\n      }\n    }\n  ],\n  \"duration\": \"<dur>\",\n  \"executionId\": \"<uuid>\",\n  \"finishedAt\": \"<time>\",\n  \"startedAt\": \"<time>\",\n  \"status\": \"completed\",\n  \"workflowId\": \"<uuid>\"\n}"
+        "text": "{\n  \"data\": [\n    {\n      \"json\": {\n        \"greeting\": \"hello\"\n      },\n      \"pairedItem\": {\n        \"item\": 0\n      }\n    }\n  ],\n  \"duration\": \"<dur>\",\n  \"executionId\": \"<uuid>\",\n  \"finishedAt\": \"<time>\",\n  \"startedAt\": \"<time>\",\n  \"status\": \"completed\",\n  \"workflowId\": \"<uuid>\"\n}"
       }
     ],
     "structuredContent": {
@@ -989,6 +989,9 @@
         {
           "json": {
             "greeting": "hello"
+          },
+          "pairedItem": {
+            "item": 0
           }
         }
       ],
