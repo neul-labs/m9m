@@ -35,9 +35,9 @@
     {
       "parameters": {
         "assignments": [
-          { "name": "total", "value": "{{ $json.price * $json.quantity }}" },
-          { "name": "product", "value": "{{ $json.name }}" },
-          { "name": "category", "value": "{{ $json.category }}" }
+          { "name": "total", "value": "{{ $json.data.price * $json.data.quantity }}" },
+          { "name": "product", "value": "{{ $json.data.name }}" },
+          { "name": "category", "value": "{{ $json.data.category }}" }
         ]
       },
       "id": "set2",
@@ -50,7 +50,7 @@
       "parameters": {
         "conditions": [
           {
-            "leftValue": "total",
+            "leftValue": "={{ $json.total }}",
             "operator": "greaterThan",
             "rightValue": 50
           }

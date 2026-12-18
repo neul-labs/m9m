@@ -1,0 +1,127 @@
+{
+  "name": "Large orders summary",
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "3f1c1f0e-6d0b-4f43-9a0e-0f2f6a7b6a01",
+      "name": "When clicking ‘Test workflow’",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [0, 0]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "a8f1c3d2-1111-4c55-9d0e-2b7f0c9e0001",
+              "name": "total",
+              "value": "={{ $json.price * $json.qty }}",
+              "type": "number"
+            },
+            {
+              "id": "a8f1c3d2-1111-4c55-9d0e-2b7f0c9e0002",
+              "name": "customer",
+              "value": "={{ $json.customer.trim() }}",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "include": "selected",
+        "includeFields": "orderId",
+        "options": {}
+      },
+      "id": "5b2d6e3a-2222-4b8e-8f61-7c4d9a0b6a02",
+      "name": "Edit Fields",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [220, 0]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "c7e9d0a1-3333-4f2b-b1a4-5e6f7a8b9c03",
+              "leftValue": "={{ $json.total }}",
+              "rightValue": 100,
+              "operator": {
+                "type": "number",
+                "operation": "gte"
+              }
+            },
+            {
+              "id": "c7e9d0a1-3333-4f2b-b1a4-5e6f7a8b9c04",
+              "leftValue": "={{ $json.customer }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "9a0b1c2d-4444-4e5f-a6b7-c8d9e0f1a204",
+      "name": "If",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [440, 0]
+    },
+    {
+      "parameters": {
+        "jsCode": "const orders = $input.all();\nconst sum = orders.reduce((acc, item) => acc + item.json.total, 0);\n\nreturn [\n  {\n    json: {\n      count: orders.length,\n      sum,\n      customers: orders.map(item => item.json.customer),\n      orderIds: orders.map(item => item.json.orderId),\n    },\n  },\n];"
+      },
+      "id": "b1c2d3e4-5555-4a6b-8c7d-9e0f1a2b3c05",
+      "name": "Summarise",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [660, -100]
+    },
+    {
+      "parameters": {},
+      "id": "d4e5f6a7-6666-4b8c-9d0e-1f2a3b4c5d06",
+      "name": "Done",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [880, -100]
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "When clicking ‘Test workflow’": {
+      "main": [[{ "node": "Edit Fields", "type": "main", "index": 0 }]]
+    },
+    "Edit Fields": {
+      "main": [[{ "node": "If", "type": "main", "index": 0 }]]
+    },
+    "If": {
+      "main": [
+        [{ "node": "Summarise", "type": "main", "index": 0 }],
+        []
+      ]
+    },
+    "Summarise": {
+      "main": [[{ "node": "Done", "type": "main", "index": 0 }]]
+    }
+  },
+  "active": false,
+  "settings": { "executionOrder": "v1" },
+  "versionId": "0e7d6c5b-7777-4a3b-9c8d-7e6f5a4b3c07",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  "id": "Xq3vZ1n8LmP0aB2c",
+  "tags": []
+}

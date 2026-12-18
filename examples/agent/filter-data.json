@@ -30,7 +30,7 @@
       "parameters": {
         "conditions": [
           {
-            "leftValue": "active",
+            "leftValue": "={{ $json.active }}",
             "operator": "equals",
             "rightValue": true
           }
