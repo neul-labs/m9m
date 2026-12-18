@@ -1,0 +1,13 @@
+{
+  "name": "m9m",
+  "version": "0.3.0",
+  "description": "Drop-in n8n alternative in Go. Gives Claude the m9m MCP server, skills for building, running and debugging n8n-compatible workflows, and /m9m-login style commands.",
+  "author": {
+    "name": "Neul Labs",
+    "url": "https://neullabs.com"
+  },
+  "homepage": "https://github.com/neul-labs/m9m",
+  "repository": "https://github.com/neul-labs/m9m",
+  "license": "MIT",
+  "keywords": ["n8n", "workflow", "automation", "mcp", "m9m"]
+}
