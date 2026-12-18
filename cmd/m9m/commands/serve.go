@@ -62,6 +62,13 @@ Session tokens are signed with M9M_JWT_SECRET (or the file named by
 M9M_JWT_SECRET_FILE). Without either, a secret is generated on first start
 and kept in the data directory with mode 0600.
 
+To accept access tokens from an OIDC issuer (api.neullabs.com or your own
+IdP), set --oidc-issuer or M9M_OIDC_ISSUER (auth mode oidc). Tokens must be
+RS256 with a kid, carry aud m9m-cloud (M9M_OIDC_AUDIENCE) and a tenant claim
+"org" (M9M_OIDC_TENANT_CLAIM); all data is scoped to that tenant. Keys come
+from the issuer's discovery document unless M9M_OIDC_JWKS_URL is set. Local
+sign-in and API keys keep working and use the default tenant.
+
 Examples:
   m9m serve                      Start on 127.0.0.1:8080
   m9m serve --port 3000          Start on custom port
@@ -89,6 +96,7 @@ func addServeFlags(flags *pflag.FlagSet) {
 	flags.StringVar(&serveQueueDB, "queue-db", "", "Queue SQLite database path (for sqlite queue)")
 	flags.IntVar(&serveWorkers, "workers", 4, "Number of worker threads for job processing")
 	flags.BoolVar(&serveNoAuth, "no-auth", false, "Disable sign-in (only allowed when --host is a loopback address)")
+	addServeAuthFlags(flags)
 }
 
 // defaultDataDir is where the server keeps its data unless told otherwise.
@@ -111,7 +119,11 @@ func runServe(cmd *cobra.Command, args []string) {
 
 	logger.Printf("Starting m9m server v%s", version)
 
-	if err := checkServeAuth(serveHost, serveNoAuth); err != nil {
+	authSettings, err := resolveServeAuth(serveNoAuth)
+	if err != nil {
+		logger.Fatal(err)
+	}
+	if err := checkServeAuth(serveHost, authSettings.Mode == authModeNone); err != nil {
 		logger.Fatal(err)
 	}
 
@@ -155,7 +167,17 @@ func runServe(cmd *cobra.Command, args []string) {
 
 	// Initialize authentication
 	var authManager *auth.AuthManager
-	if serveNoAuth {
+	var authOptions api.AuthOptions
+	if authSettings.Mode == authModeOIDC {
+		verifier, err := auth.NewOIDCVerifier(authSettings.OIDC)
+		if err != nil {
+			logger.Fatalf("Failed to set up OIDC: %v", err)
+		}
+		authOptions.OIDC = verifier
+		logger.Printf("OIDC enabled (issuer %s, audience %s, tenant claim %s)",
+			authSettings.OIDC.Issuer, authSettings.OIDC.Audience, authSettings.OIDC.TenantClaim)
+	}
+	if authSettings.Mode == authModeNone {
 		logger.Printf("WARNING: authentication is disabled (--no-auth). Anyone who can reach %s can use the API.", serveHost)
 	} else {
 		secret, source, err := resolveJWTSecret(dataDir)
@@ -257,7 +279,7 @@ func runServe(cmd *cobra.Command, args []string) {
 	logger.Printf("Web UI enabled (embedded: %v)", webDevPath == "")
 
 	// Register auth, API and web UI routes behind the auth middleware
-	handler := buildServeHandler(apiServer, authManager, webHandler)
+	handler := buildServeHandlerWithOptions(apiServer, authManager, authOptions, webHandler)
 
 	// Create HTTP server
 	addr := net.JoinHostPort(serveHost, strconv.Itoa(servePort))

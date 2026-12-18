@@ -68,7 +68,7 @@ func (s *APIServer) GetSettings(w http.ResponseWriter, r *http.Request) {
 		},
 	}
 
-	if data, err := s.storage.GetRaw("settings:system"); err == nil && len(data) > 0 {
+	if data, err := s.store(r).GetRaw("settings:system"); err == nil && len(data) > 0 {
 		var persistedSettings map[string]interface{}
 		if err := json.Unmarshal(data, &persistedSettings); err == nil {
 			for key, value := range persistedSettings {
@@ -88,7 +88,7 @@ func (s *APIServer) UpdateSettings(w http.ResponseWriter, r *http.Request) {
 	}
 
 	existingSettings := make(map[string]interface{})
-	if data, err := s.storage.GetRaw("settings:system"); err == nil && len(data) > 0 {
+	if data, err := s.store(r).GetRaw("settings:system"); err == nil && len(data) > 0 {
 		_ = json.Unmarshal(data, &existingSettings)
 	}
 
@@ -102,7 +102,7 @@ func (s *APIServer) UpdateSettings(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if err := s.storage.SaveRaw("settings:system", data); err != nil {
+	if err := s.store(r).SaveRaw("settings:system", data); err != nil {
 		s.sendError(w, http.StatusInternalServerError, "Failed to save settings", err)
 		return
 	}

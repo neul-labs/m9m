@@ -230,7 +230,7 @@ func (s *APIServer) ApplyTemplate(w http.ResponseWriter, r *http.Request) {
 		workflow.Connections[key] = conn
 	}
 
-	if err := s.storage.SaveWorkflow(workflow); err != nil {
+	if err := s.store(r).SaveWorkflow(workflow); err != nil {
 		s.sendError(w, http.StatusInternalServerError, "Failed to create workflow from template", err)
 		return
 	}

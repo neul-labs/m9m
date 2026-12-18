@@ -19,7 +19,7 @@ type CredentialResponse struct {
 }
 
 func (s *APIServer) ListCredentials(w http.ResponseWriter, r *http.Request) {
-	credentials, err := s.storage.ListCredentials()
+	credentials, err := s.store(r).ListCredentials()
 	if err != nil {
 		s.sendError(w, http.StatusInternalServerError, "Failed to list credentials", err)
 		return
@@ -46,8 +46,8 @@ func (s *APIServer) CreateCredential(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if err := s.storage.SaveCredential(&credential); err != nil {
-		s.sendError(w, http.StatusInternalServerError, "Failed to save credential", err)
+	if err := s.store(r).SaveCredential(&credential); err != nil {
+		s.sendError(w, storageErrorStatus(err, http.StatusInternalServerError), "Failed to save credential", err)
 		return
 	}
 
@@ -57,7 +57,7 @@ func (s *APIServer) CreateCredential(w http.ResponseWriter, r *http.Request) {
 func (s *APIServer) GetCredential(w http.ResponseWriter, r *http.Request) {
 	id := mux.Vars(r)["id"]
 
-	credential, err := s.storage.GetCredential(id)
+	credential, err := s.store(r).GetCredential(id)
 	if err != nil {
 		s.sendError(w, http.StatusNotFound, "Credential not found", err)
 		return
@@ -81,8 +81,8 @@ func (s *APIServer) UpdateCredential(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if err := s.storage.UpdateCredential(id, &credential); err != nil {
-		s.sendError(w, http.StatusInternalServerError, "Failed to update credential", err)
+	if err := s.store(r).UpdateCredential(id, &credential); err != nil {
+		s.sendError(w, storageErrorStatus(err, http.StatusInternalServerError), "Failed to update credential", err)
 		return
 	}
 
@@ -92,7 +92,7 @@ func (s *APIServer) UpdateCredential(w http.ResponseWriter, r *http.Request) {
 func (s *APIServer) DeleteCredential(w http.ResponseWriter, r *http.Request) {
 	id := mux.Vars(r)["id"]
 
-	if err := s.storage.DeleteCredential(id); err != nil {
+	if err := s.store(r).DeleteCredential(id); err != nil {
 		s.sendError(w, http.StatusNotFound, "Credential not found", err)
 		return
 	}

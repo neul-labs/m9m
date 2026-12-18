@@ -12,8 +12,6 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/gorilla/mux"
-
 	"github.com/neul-labs/m9m/internal/api"
 	"github.com/neul-labs/m9m/internal/auth"
 	"github.com/neul-labs/m9m/internal/config"
@@ -163,35 +161,18 @@ func bootstrapAdmin(am *auth.AuthManager) (bool, error) {
 	return true, nil
 }
 
-// routeRegistrar is anything that adds routes to the router.
-type routeRegistrar interface {
-	RegisterRoutes(router *mux.Router)
+// buildServeHandler assembles the server's routes; see api.NewHandler.
+// With a nil authManager (--no-auth) the API is open; otherwise every /api/
+// path except sign-in, first-user registration and webhook triggers needs a
+// token or API key.
+func buildServeHandler(apiServer *api.APIServer, authManager *auth.AuthManager, webUI api.RouteRegistrar) http.Handler {
+	return buildServeHandlerWithOptions(apiServer, authManager, api.AuthOptions{}, webUI)
 }
 
-// buildServeHandler assembles the server's routes. With a nil authManager
-// (--no-auth) the API is open; otherwise every /api/ path except sign-in,
-// first-user registration and webhook triggers needs a token or API key.
-// The web UI must be registered last because it catches every other path.
-func buildServeHandler(apiServer *api.APIServer, authManager *auth.AuthManager, webUI routeRegistrar) http.Handler {
-	router := mux.NewRouter()
-
-	if authManager != nil {
-		auth.NewAuthHandler(authManager).RegisterRoutes(router)
-	} else {
-		router.HandleFunc(auth.PathStatus, func(w http.ResponseWriter, r *http.Request) {
-			w.Header().Set("Content-Type", "application/json")
-			_, _ = w.Write([]byte(`{"authEnabled":false,"setupRequired":false}`))
-		}).Methods("GET")
+// buildServeHandlerWithOptions is buildServeHandler with OIDC.
+func buildServeHandlerWithOptions(apiServer *api.APIServer, authManager *auth.AuthManager, opts api.AuthOptions, webUI api.RouteRegistrar) http.Handler {
+	if webUI == nil {
+		return api.NewHandler(apiServer, authManager, opts)
 	}
-
-	apiServer.RegisterRoutes(router)
-
-	if webUI != nil {
-		webUI.RegisterRoutes(router)
-	}
-
-	if authManager == nil {
-		return router
-	}
-	return api.APIAuthMiddleware(authManager)(router)
+	return api.NewHandler(apiServer, authManager, opts, webUI)
 }

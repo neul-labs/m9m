@@ -19,7 +19,7 @@ import (
 func (s *APIServer) ExecuteWorkflow(w http.ResponseWriter, r *http.Request) {
 	id := mux.Vars(r)["id"]
 
-	workflow, err := s.storage.GetWorkflow(id)
+	workflow, err := s.store(r).GetWorkflow(id)
 	if err != nil {
 		s.sendError(w, http.StatusNotFound, "Workflow not found", err)
 		return
@@ -40,7 +40,7 @@ func (s *APIServer) ExecuteWorkflow(w http.ResponseWriter, r *http.Request) {
 		Status:     "running",
 	}
 
-	if err := s.storage.SaveExecution(execution); err != nil {
+	if err := s.store(r).SaveExecution(execution); err != nil {
 		s.sendError(w, http.StatusInternalServerError, "Failed to save execution", err)
 		return
 	}
@@ -70,8 +70,8 @@ func (s *APIServer) ExecuteWorkflow(w http.ResponseWriter, r *http.Request) {
 		execution.Data = result.Data
 	}
 
-	if err := s.storage.SaveExecution(execution); err != nil {
-		s.sendError(w, http.StatusInternalServerError, "Failed to update execution", err)
+	if err := s.store(r).SaveExecution(execution); err != nil {
+		s.sendError(w, storageErrorStatus(err, http.StatusInternalServerError), "Failed to update execution", err)
 		return
 	}
 
@@ -125,7 +125,7 @@ func (s *APIServer) ExecuteWorkflowAsync(w http.ResponseWriter, r *http.Request)
 
 	id := mux.Vars(r)["id"]
 
-	workflow, err := s.storage.GetWorkflow(id)
+	workflow, err := s.store(r).GetWorkflow(id)
 	if err != nil {
 		s.sendError(w, http.StatusNotFound, "Workflow not found", err)
 		return
@@ -231,7 +231,7 @@ func (s *APIServer) CreateExecution(w http.ResponseWriter, r *http.Request) {
 		execution.StartedAt = time.Now()
 	}
 
-	if err := s.storage.SaveExecution(&execution); err != nil {
+	if err := s.store(r).SaveExecution(&execution); err != nil {
 		s.sendError(w, http.StatusInternalServerError, "Failed to save execution", err)
 		return
 	}
@@ -250,7 +250,7 @@ func (s *APIServer) ListExecutions(w http.ResponseWriter, r *http.Request) {
 		Limit:      limit,
 	}
 
-	executions, total, err := s.storage.ListExecutions(filters)
+	executions, total, err := s.store(r).ListExecutions(filters)
 	if err != nil {
 		s.sendError(w, http.StatusInternalServerError, "Failed to list executions", err)
 		return
@@ -268,7 +268,7 @@ func (s *APIServer) ListExecutions(w http.ResponseWriter, r *http.Request) {
 func (s *APIServer) GetExecution(w http.ResponseWriter, r *http.Request) {
 	id := mux.Vars(r)["id"]
 
-	execution, err := s.storage.GetExecution(id)
+	execution, err := s.store(r).GetExecution(id)
 	if err != nil {
 		s.sendError(w, http.StatusNotFound, "Execution not found", err)
 		return
@@ -280,7 +280,7 @@ func (s *APIServer) GetExecution(w http.ResponseWriter, r *http.Request) {
 func (s *APIServer) DeleteExecution(w http.ResponseWriter, r *http.Request) {
 	id := mux.Vars(r)["id"]
 
-	if err := s.storage.DeleteExecution(id); err != nil {
+	if err := s.store(r).DeleteExecution(id); err != nil {
 		s.sendError(w, http.StatusNotFound, "Execution not found", err)
 		return
 	}
@@ -291,13 +291,13 @@ func (s *APIServer) DeleteExecution(w http.ResponseWriter, r *http.Request) {
 func (s *APIServer) RetryExecution(w http.ResponseWriter, r *http.Request) {
 	id := mux.Vars(r)["id"]
 
-	execution, err := s.storage.GetExecution(id)
+	execution, err := s.store(r).GetExecution(id)
 	if err != nil {
 		s.sendError(w, http.StatusNotFound, "Execution not found", err)
 		return
 	}
 
-	workflow, err := s.storage.GetWorkflow(execution.WorkflowID)
+	workflow, err := s.store(r).GetWorkflow(execution.WorkflowID)
 	if err != nil {
 		s.sendError(w, http.StatusNotFound, "Workflow not found", err)
 		return
@@ -312,7 +312,7 @@ func (s *APIServer) RetryExecution(w http.ResponseWriter, r *http.Request) {
 		Status:     "running",
 	}
 
-	if err := s.storage.SaveExecution(newExecution); err != nil {
+	if err := s.store(r).SaveExecution(newExecution); err != nil {
 		s.sendError(w, http.StatusInternalServerError, "Failed to save execution", err)
 		return
 	}
@@ -342,8 +342,8 @@ func (s *APIServer) RetryExecution(w http.ResponseWriter, r *http.Request) {
 		newExecution.Data = result.Data
 	}
 
-	if err := s.storage.SaveExecution(newExecution); err != nil {
-		s.sendError(w, http.StatusInternalServerError, "Failed to update execution", err)
+	if err := s.store(r).SaveExecution(newExecution); err != nil {
+		s.sendError(w, storageErrorStatus(err, http.StatusInternalServerError), "Failed to update execution", err)
 		return
 	}
 
@@ -353,7 +353,7 @@ func (s *APIServer) RetryExecution(w http.ResponseWriter, r *http.Request) {
 func (s *APIServer) CancelExecution(w http.ResponseWriter, r *http.Request) {
 	id := mux.Vars(r)["id"]
 
-	execution, err := s.storage.GetExecution(id)
+	execution, err := s.store(r).GetExecution(id)
 	if err != nil {
 		s.sendError(w, http.StatusNotFound, "Execution not found", err)
 		return

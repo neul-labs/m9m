@@ -31,7 +31,7 @@ func (s *APIServer) ListWorkflows(w http.ResponseWriter, r *http.Request) {
 		filters.Active = &activeBool
 	}
 
-	workflows, total, err := s.storage.ListWorkflows(filters)
+	workflows, total, err := s.store(r).ListWorkflows(filters)
 	if err != nil {
 		s.sendError(w, http.StatusInternalServerError, "Failed to list workflows", err)
 		return
@@ -58,8 +58,8 @@ func (s *APIServer) CreateWorkflow(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if err := s.storage.SaveWorkflow(&workflow); err != nil {
-		s.sendError(w, http.StatusInternalServerError, "Failed to save workflow", err)
+	if err := s.store(r).SaveWorkflow(&workflow); err != nil {
+		s.sendError(w, storageErrorStatus(err, http.StatusInternalServerError), "Failed to save workflow", err)
 		return
 	}
 
@@ -92,7 +92,7 @@ func validateWorkflow(workflow *model.Workflow) error {
 func (s *APIServer) GetWorkflow(w http.ResponseWriter, r *http.Request) {
 	id := mux.Vars(r)["id"]
 
-	workflow, err := s.storage.GetWorkflow(id)
+	workflow, err := s.store(r).GetWorkflow(id)
 	if err != nil {
 		s.sendError(w, http.StatusNotFound, "Workflow not found", err)
 		return
@@ -110,8 +110,8 @@ func (s *APIServer) UpdateWorkflow(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if err := s.storage.UpdateWorkflow(id, &workflow); err != nil {
-		s.sendError(w, http.StatusInternalServerError, "Failed to update workflow", err)
+	if err := s.store(r).UpdateWorkflow(id, &workflow); err != nil {
+		s.sendError(w, storageErrorStatus(err, http.StatusInternalServerError), "Failed to update workflow", err)
 		return
 	}
 
@@ -121,7 +121,7 @@ func (s *APIServer) UpdateWorkflow(w http.ResponseWriter, r *http.Request) {
 func (s *APIServer) DeleteWorkflow(w http.ResponseWriter, r *http.Request) {
 	id := mux.Vars(r)["id"]
 
-	if err := s.storage.DeleteWorkflow(id); err != nil {
+	if err := s.store(r).DeleteWorkflow(id); err != nil {
 		s.sendError(w, http.StatusNotFound, "Workflow not found", err)
 		return
 	}
@@ -132,7 +132,7 @@ func (s *APIServer) DeleteWorkflow(w http.ResponseWriter, r *http.Request) {
 func (s *APIServer) ActivateWorkflow(w http.ResponseWriter, r *http.Request) {
 	id := mux.Vars(r)["id"]
 
-	if err := s.storage.ActivateWorkflow(id); err != nil {
+	if err := s.store(r).ActivateWorkflow(id); err != nil {
 		s.sendError(w, http.StatusNotFound, "Workflow not found", err)
 		return
 	}
@@ -146,7 +146,7 @@ func (s *APIServer) ActivateWorkflow(w http.ResponseWriter, r *http.Request) {
 func (s *APIServer) DeactivateWorkflow(w http.ResponseWriter, r *http.Request) {
 	id := mux.Vars(r)["id"]
 
-	if err := s.storage.DeactivateWorkflow(id); err != nil {
+	if err := s.store(r).DeactivateWorkflow(id); err != nil {
 		s.sendError(w, http.StatusNotFound, "Workflow not found", err)
 		return
 	}
@@ -160,7 +160,7 @@ func (s *APIServer) DeactivateWorkflow(w http.ResponseWriter, r *http.Request) {
 func (s *APIServer) DuplicateWorkflow(w http.ResponseWriter, r *http.Request) {
 	id := mux.Vars(r)["id"]
 
-	original, err := s.storage.GetWorkflow(id)
+	original, err := s.store(r).GetWorkflow(id)
 	if err != nil {
 		s.sendError(w, http.StatusNotFound, "Workflow not found", err)
 		return
@@ -203,7 +203,7 @@ func (s *APIServer) DuplicateWorkflow(w http.ResponseWriter, r *http.Request) {
 		duplicate.Connections[key] = conn
 	}
 
-	if err := s.storage.SaveWorkflow(duplicate); err != nil {
+	if err := s.store(r).SaveWorkflow(duplicate); err != nil {
 		s.sendError(w, http.StatusInternalServerError, "Failed to save duplicate workflow", err)
 		return
 	}

@@ -61,7 +61,10 @@ type AuthContext struct {
 	SessionID   string
 	APIKeyID    string
 	Permissions []string
-	AuthMethod  string // "jwt", "api_key"
+	AuthMethod  string // "jwt", "api_key", "oidc"
+	// TenantID is the tenancy (workspace) ID the request is scoped to:
+	// the OIDC tenant claim, or tenancy.DefaultID for local sign-in.
+	TenantID string
 }
 
 // NewAuthManager creates a new authentication manager

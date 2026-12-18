@@ -9,7 +9,7 @@ import (
 )
 
 func (s *APIServer) ListTags(w http.ResponseWriter, r *http.Request) {
-	tags, err := s.storage.ListTags()
+	tags, err := s.store(r).ListTags()
 	if err != nil {
 		s.sendError(w, http.StatusInternalServerError, "Failed to list tags", err)
 		return
@@ -25,8 +25,8 @@ func (s *APIServer) CreateTag(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if err := s.storage.SaveTag(&tag); err != nil {
-		s.sendError(w, http.StatusInternalServerError, "Failed to save tag", err)
+	if err := s.store(r).SaveTag(&tag); err != nil {
+		s.sendError(w, storageErrorStatus(err, http.StatusInternalServerError), "Failed to save tag", err)
 		return
 	}
 
@@ -42,8 +42,8 @@ func (s *APIServer) UpdateTag(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if err := s.storage.UpdateTag(id, &tag); err != nil {
-		s.sendError(w, http.StatusInternalServerError, "Failed to update tag", err)
+	if err := s.store(r).UpdateTag(id, &tag); err != nil {
+		s.sendError(w, storageErrorStatus(err, http.StatusInternalServerError), "Failed to update tag", err)
 		return
 	}
 
@@ -53,7 +53,7 @@ func (s *APIServer) UpdateTag(w http.ResponseWriter, r *http.Request) {
 func (s *APIServer) DeleteTag(w http.ResponseWriter, r *http.Request) {
 	id := mux.Vars(r)["id"]
 
-	if err := s.storage.DeleteTag(id); err != nil {
+	if err := s.store(r).DeleteTag(id); err != nil {
 		s.sendError(w, http.StatusNotFound, "Tag not found", err)
 		return
 	}

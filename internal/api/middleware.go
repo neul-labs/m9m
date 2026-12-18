@@ -1,6 +1,7 @@
 package api
 
 import (
+	"encoding/json"
 	"log"
 	"net/http"
 	"path"
@@ -9,6 +10,7 @@ import (
 	"time"
 
 	"github.com/neul-labs/m9m/internal/auth"
+	"github.com/neul-labs/m9m/internal/tenancy"
 )
 
 // SecurityHeadersMiddleware adds security headers to all responses
@@ -213,11 +215,33 @@ func AuthMiddleware(next http.Handler) http.Handler {
 	})
 }
 
+// AuthOptions configures the API authentication middleware.
+type AuthOptions struct {
+	// OIDC, when set, verifies RS256 bearer tokens that carry a kid against
+	// the issuer's JWKS. The token's tenant claim becomes the request's
+	// tenancy ID. HS256 session tokens and API keys keep using the
+	// AuthManager and the default tenant.
+	OIDC *auth.OIDCVerifier
+}
+
 // AuthMiddlewareWithManager creates an authentication middleware with a
 // configured AuthManager. Every path except the public endpoints needs a
 // valid JWT or API key; see auth.AuthManager.AuthenticateRequest for the
 // accepted forms.
 func AuthMiddlewareWithManager(authManager *auth.AuthManager) func(http.Handler) http.Handler {
+	return AuthMiddlewareWithOptions(authManager, AuthOptions{})
+}
+
+// AuthMiddlewareWithOptions is AuthMiddlewareWithManager plus OIDC. Token
+// selection: a Bearer JWT signed with an RSA algorithm and carrying a kid goes
+// to opts.OIDC; anything else (HS256 session tokens, nk_ and other API keys,
+// X-API-Key) goes to authManager. authManager may be nil when only OIDC is
+// accepted.
+//
+// It puts an AuthContext, an auth.User and a tenancy ID into the request
+// context, then enforces the role: viewers may only use safe methods (GET,
+// HEAD, OPTIONS), except for their own session endpoints.
+func AuthMiddlewareWithOptions(authManager *auth.AuthManager, opts AuthOptions) func(http.Handler) http.Handler {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			cleaned := cleanPath(r.URL.Path)
@@ -232,7 +256,23 @@ func AuthMiddlewareWithManager(authManager *auth.AuthManager) func(http.Handler)
 			// push endpoint alone also accepts ?token=<JWT>.
 			allowQueryToken := cleaned == pushEndpoint
 
-			user, authMethod, err := authManager.AuthenticateRequest(r, allowQueryToken)
+			var (
+				user       *auth.User
+				authMethod string
+				tenantID   = tenancy.DefaultID
+				err        error
+			)
+			if bearer, ok := bearerFromRequest(r); ok && opts.OIDC != nil && auth.IsOIDCToken(bearer) {
+				var p *auth.OIDCPrincipal
+				p, err = opts.OIDC.Verify(r.Context(), bearer)
+				if err == nil {
+					user, authMethod, tenantID = p.User(), auth.MethodOIDC, p.Tenant
+				}
+			} else if authManager != nil {
+				user, authMethod, err = authManager.AuthenticateRequest(r, allowQueryToken)
+			} else {
+				err = auth.ErrNoCredentials
+			}
 			if err != nil {
 				if err != auth.ErrNoCredentials {
 					log.Printf("Authentication failed for %s %s: %v", r.Method, cleaned, err)
@@ -248,29 +288,118 @@ func AuthMiddlewareWithManager(authManager *auth.AuthManager) func(http.Handler)
 				return
 			}
 
-			// Build permissions from role
-			permissions := getPermissionsForRole(auth.UserRole(user.Role))
+			role := auth.UserRole(user.Role)
+			if msg := denyReason(role, authMethod, tenantID, r.Method, cleaned); msg != "" {
+				w.Header().Set("Content-Type", "application/json")
+				w.WriteHeader(http.StatusForbidden)
+				body, _ := json.Marshal(map[string]interface{}{"error": true, "message": msg, "code": 403})
+				_, _ = w.Write(body)
+				return
+			}
 
 			authContext := &AuthContext{
 				UserID:      user.ID,
-				Permissions: permissions,
+				Permissions: getPermissionsForRole(role),
 				AuthMethod:  authMethod,
+				TenantID:    tenantID,
 			}
 
-			// Add auth context and user to request
+			// Add auth context, user and tenant to the request
 			ctx := ContextWithAuth(r.Context(), authContext)
 			ctx = auth.ContextWithUser(ctx, user)
+			ctx = tenancy.WithID(ctx, tenantID)
 			next.ServeHTTP(w, r.WithContext(ctx))
 		})
 	}
+}
+
+// bearerFromRequest returns the Authorization: Bearer value, if any.
+func bearerFromRequest(r *http.Request) (string, bool) {
+	scheme, value, ok := strings.Cut(r.Header.Get("Authorization"), " ")
+	if !ok || !strings.EqualFold(scheme, "bearer") {
+		return "", false
+	}
+	value = strings.TrimSpace(value)
+	return value, value != ""
+}
+
+// selfServicePaths are writes every signed-in user may make on their own
+// session or profile, whatever their role.
+var selfServicePaths = map[string]bool{
+	"/api/v1/auth/logout":          true,
+	"/api/v1/auth/me":              true,
+	"/api/v1/auth/change-password": true,
+}
+
+// localIdentityPrefixes manage this instance's own users, invites, API keys
+// and sessions. OIDC principals are managed by their identity provider and
+// are not local users, so they may not use them.
+var localIdentityPrefixes = []string{
+	"/api/v1/auth/", "/api/v1/users", "/api/v1/invites", "/api/v1/api-keys",
+}
+
+// globalPrefixes serve data that is not yet tenant-scoped (the scheduler,
+// job queue, dead-letter queue, live push and process-wide metrics). They
+// are only available to the default tenant so that other tenants cannot see
+// each other's activity.
+var globalPrefixes = []string{
+	"/api/v1/schedules", "/api/v1/jobs", "/api/v1/dlq", "/api/v1/push",
+	"/api/v1/metrics", "/api/v1/performance", "/api/v1/health/detailed",
+}
+
+func hasPathPrefix(p, prefix string) bool {
+	if strings.HasSuffix(prefix, "/") {
+		return strings.HasPrefix(p, prefix)
+	}
+	return p == prefix || strings.HasPrefix(p, prefix+"/")
+}
+
+// denyReason returns why the request is forbidden, or "" to allow it.
+func denyReason(role auth.UserRole, method, tenantID, httpMethod, p string) string {
+	if method == auth.MethodOIDC {
+		for _, prefix := range localIdentityPrefixes {
+			if hasPathPrefix(p, prefix) {
+				return "Forbidden: users, API keys and sessions are managed by your identity provider"
+			}
+		}
+	}
+	if !tenancy.IsDefault(tenantID) {
+		// Async runs go through the shared job queue, whose results are not
+		// tenant-scoped yet.
+		if strings.HasPrefix(p, "/api/v1/workflows/") && strings.HasSuffix(p, "/execute-async") {
+			return "Forbidden: asynchronous execution is not available to this tenant yet"
+		}
+		for _, prefix := range globalPrefixes {
+			if hasPathPrefix(p, prefix) {
+				return "Forbidden: this endpoint is not available to this tenant"
+			}
+		}
+	}
+	switch httpMethod {
+	case http.MethodGet, http.MethodHead, http.MethodOptions:
+		return ""
+	}
+	if selfServicePaths[p] {
+		return ""
+	}
+	if role == auth.RoleAdmin || role == auth.RoleMember {
+		return ""
+	}
+	return "Forbidden: your role (" + string(role) + ") is read only"
 }
 
 // APIAuthMiddleware protects everything under /api/ with
 // AuthMiddlewareWithManager and leaves other paths (web UI assets, health
 // checks, webhooks) alone.
 func APIAuthMiddleware(authManager *auth.AuthManager) func(http.Handler) http.Handler {
+	return APIAuthMiddlewareWithOptions(authManager, AuthOptions{})
+}
+
+// APIAuthMiddlewareWithOptions is APIAuthMiddleware with OIDC support; see
+// AuthMiddlewareWithOptions.
+func APIAuthMiddlewareWithOptions(authManager *auth.AuthManager, opts AuthOptions) func(http.Handler) http.Handler {
 	return func(next http.Handler) http.Handler {
-		protected := AuthMiddlewareWithManager(authManager)(next)
+		protected := AuthMiddlewareWithOptions(authManager, opts)(next)
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			if isAPIPath(r.URL.Path) {
 				protected.ServeHTTP(w, r)
