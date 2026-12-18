@@ -16,7 +16,7 @@ build:
 
 # Build the MCP server
 .PHONY: build-mcp
-build-mcp:
+build-mcp: ## Deprecated shim; the MCP server is `m9m mcp` in the main binary
 	go build -o ${MCP_SERVER} ./cmd/mcp-server
 
 # Build both CLI and MCP server

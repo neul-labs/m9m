@@ -57,7 +57,8 @@ func TestTraceResolveExport(t *testing.T) {
 		{name: "trace flag", trace: true, enabled: true, forced: true, wantEndpoint: "localhost:4317"},
 		{name: "env endpoint", endpoint: "https://lmstore.example.com:4317", enabled: true, wantEndpoint: "https://lmstore.example.com:4317"},
 		{name: "env wins over trace", endpoint: "http://collector:4317", trace: true, enabled: true, wantEndpoint: "http://collector:4317"},
-		{name: "offline blocks remote", endpoint: "https://lmstore.example.com", offline: "1"},
+		{name: "offline blocks neullabs.com", endpoint: "https://otlp.neullabs.com", offline: "1"},
+		{name: "offline allows in-cluster lmstore", endpoint: "http://lmstore:4317", offline: "1", enabled: true, wantEndpoint: "http://lmstore:4317"},
 		{name: "offline allows loopback", endpoint: "http://127.0.0.1:4317", offline: "1", enabled: true, wantEndpoint: "http://127.0.0.1:4317"},
 		{name: "offline allows trace flag", trace: true, offline: "1", enabled: true, forced: true, wantEndpoint: "localhost:4317"},
 	}

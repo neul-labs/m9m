@@ -9,7 +9,9 @@ package observability
 //     is true.
 //   - Trace=true is shorthand for localhost:4317, gRPC, insecure, no auth
 //     (i.e. `lmstore server --no-auth`).
-//   - NEUL_OFFLINE=1 disables export unless the endpoint is loopback.
+//   - NEUL_OFFLINE=1 disables export to *.neullabs.com (contracts/deploy.md);
+//     in-cluster or loopback LMStore endpoints keep working, so air-gapped
+//     installs still trace.
 //   - Spans follow the OTel GenAI semantic conventions.
 
 import (
@@ -104,12 +106,33 @@ func resolveExport(opts TracingOptions) exportPlan {
 		plan.reason = "no OTLP endpoint configured"
 		return plan
 	}
-	if truthy(os.Getenv("NEUL_OFFLINE")) && !isLoopbackEndpoint(plan.endpoint) {
-		plan.reason = "NEUL_OFFLINE=1 and endpoint is not loopback"
+	if truthy(os.Getenv("NEUL_OFFLINE")) && isNeulHostedEndpoint(plan.endpoint) {
+		plan.reason = "NEUL_OFFLINE=1 and endpoint is a neullabs.com host"
 		return plan
 	}
 	plan.enabled = true
 	return plan
+}
+
+// isNeulHostedEndpoint reports whether an endpoint is on *.neullabs.com,
+// the only destinations NEUL_OFFLINE=1 forbids.
+func isNeulHostedEndpoint(ep string) bool {
+	host := endpointHost(ep)
+	return strings.EqualFold(host, "neullabs.com") || strings.HasSuffix(strings.ToLower(host), ".neullabs.com")
+}
+
+func endpointHost(ep string) string {
+	host := ep
+	if strings.Contains(ep, "://") {
+		u, err := url.Parse(ep)
+		if err != nil {
+			return ""
+		}
+		host = u.Hostname()
+	} else if h, _, err := net.SplitHostPort(ep); err == nil {
+		host = h
+	}
+	return strings.Trim(host, "[]")
 }
 
 // isLoopbackEndpoint reports whether an OTLP endpoint (URL or host:port)
