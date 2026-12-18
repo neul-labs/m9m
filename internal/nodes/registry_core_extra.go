@@ -13,6 +13,7 @@ func registerCoreExtraNodes(register func(node base.NodeExecutor, ids ...string)
 	register(core.NewStickyNoteNode(), "n8n-nodes-base.stickyNote")
 	register(core.NewRespondToWebhookNode(), "n8n-nodes-base.respondToWebhook")
 	register(core.NewExecuteWorkflowTriggerNode(), "n8n-nodes-base.executeWorkflowTrigger")
+	registerFileNodes(register)
 	register(timer.NewScheduleTriggerNode(), "n8n-nodes-base.scheduleTrigger")
 
 	// Item-list nodes
