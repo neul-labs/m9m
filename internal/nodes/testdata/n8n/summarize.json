@@ -1,0 +1,70 @@
+{
+  "name": "Revenue per customer",
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "ea350cef-89a8-6293-6079-201552f0b216",
+      "name": "When clicking ‘Test workflow’",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "fieldsToSummarize": {
+          "values": [
+            {
+              "aggregation": "sum",
+              "field": "total"
+            },
+            {
+              "field": "orderId"
+            },
+            {
+              "aggregation": "max",
+              "field": "total"
+            }
+          ]
+        },
+        "fieldsToSplitBy": "customer.email",
+        "options": {}
+      },
+      "id": "1875ab27-91cd-2cc2-82ea-1fd3d7d7cce2",
+      "name": "Summarize",
+      "type": "n8n-nodes-base.summarize",
+      "typeVersion": 1.1,
+      "position": [
+        220,
+        0
+      ]
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "When clicking ‘Test workflow’": {
+      "main": [
+        [
+          {
+            "node": "Summarize",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "87da20e5-15a7-ab4d-a75a-8d9f0cb7ba03",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "1d31abfba997cb9d58649c202da47cee1a2663555b4d2114d9e8e47cc652fe3d"
+  },
+  "id": "2d49c6f48afd8395",
+  "tags": []
+}

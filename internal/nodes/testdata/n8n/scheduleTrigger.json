@@ -1,0 +1,85 @@
+{
+  "name": "Every weekday morning",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "weeks",
+              "triggerAtDay": [
+                1,
+                2,
+                3,
+                4,
+                5
+              ],
+              "triggerAtHour": 9
+            },
+            {
+              "field": "cronExpression",
+              "expression": "0 */15 * * * *"
+            }
+          ]
+        }
+      },
+      "id": "f1cf1b63-0521-1184-77f1-eee1016fdacb",
+      "name": "Schedule Trigger",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "1b2c3d4e-0000-4000-8000-000000000001",
+              "name": "day",
+              "value": "={{ $json['Day of week'] }}",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      },
+      "id": "9c8c0c1f-3bdb-26b8-2727-54519cc5e1ec",
+      "name": "Edit Fields",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        220,
+        0
+      ]
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Schedule Trigger": {
+      "main": [
+        [
+          {
+            "node": "Edit Fields",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "4fb709c8-97a6-f472-d72e-18dd87896ef9",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "1d31abfba997cb9d58649c202da47cee1a2663555b4d2114d9e8e47cc652fe3d"
+  },
+  "id": "6fb15c4a692887a7",
+  "tags": []
+}

@@ -1,0 +1,59 @@
+{
+  "name": "Split order lines",
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "35a2c3aa-1b9b-6db6-56e4-aaa9677f647f",
+      "name": "When clicking ‘Test workflow’",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "fieldToSplitOut": "lines",
+        "include": "selectedOtherFields",
+        "fieldsToInclude": "orderId",
+        "options": {
+          "destinationFieldName": "line"
+        }
+      },
+      "id": "7915aace-2f65-bac6-0c9d-aa2adc50eada",
+      "name": "Split Out",
+      "type": "n8n-nodes-base.splitOut",
+      "typeVersion": 1,
+      "position": [
+        220,
+        0
+      ]
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "When clicking ‘Test workflow’": {
+      "main": [
+        [
+          {
+            "node": "Split Out",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "5785e897-6e9b-13ee-9b75-8287af7d8185",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "1d31abfba997cb9d58649c202da47cee1a2663555b4d2114d9e8e47cc652fe3d"
+  },
+  "id": "a789a5472d69ce4f",
+  "tags": []
+}

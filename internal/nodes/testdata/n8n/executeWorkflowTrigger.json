@@ -1,0 +1,67 @@
+{
+  "name": "Sub-workflow: tag items",
+  "nodes": [
+    {
+      "parameters": {
+        "inputSource": "passthrough"
+      },
+      "id": "141773ca-4e42-4a65-3d56-260f0edaa9d2",
+      "name": "Execute Workflow Trigger",
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.1,
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "1b2c3d4e-0000-4000-8000-000000000002",
+              "name": "tagged",
+              "value": true,
+              "type": "boolean"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      },
+      "id": "b21e6dc9-facb-6981-5869-2d8acf9d67ed",
+      "name": "Edit Fields",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        220,
+        0
+      ]
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Execute Workflow Trigger": {
+      "main": [
+        [
+          {
+            "node": "Edit Fields",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "beea588a-3a06-b928-c11b-afb5eaa39af6",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "1d31abfba997cb9d58649c202da47cee1a2663555b4d2114d9e8e47cc652fe3d"
+  },
+  "id": "8cc9f4dd6005d798",
+  "tags": []
+}

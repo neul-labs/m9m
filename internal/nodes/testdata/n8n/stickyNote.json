@@ -1,0 +1,68 @@
+{
+  "name": "Documented workflow",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## Notes\nThis workflow is documented.",
+        "height": 240,
+        "width": 320,
+        "color": 4
+      },
+      "name": "Sticky Note",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -60,
+        -260
+      ],
+      "id": "cc1105ca-540a-80e1-f9f8-a958e925caed"
+    },
+    {
+      "parameters": {},
+      "id": "5d32f250-c186-45a6-e2c4-a0e64962cd5f",
+      "name": "When clicking ‘Test workflow’",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "617a690d-a509-8788-5181-71b0f65dbb12",
+      "name": "No Operation, do nothing",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        220,
+        0
+      ]
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "When clicking ‘Test workflow’": {
+      "main": [
+        [
+          {
+            "node": "No Operation, do nothing",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "76dc49cc-aba1-988f-6eb2-609d7061871f",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "1d31abfba997cb9d58649c202da47cee1a2663555b4d2114d9e8e47cc652fe3d"
+  },
+  "id": "6b1a97314ad30c2d",
+  "tags": []
+}

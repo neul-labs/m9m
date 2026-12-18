@@ -1,0 +1,66 @@
+{
+  "name": "Collect emails",
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "35c38c5c-6932-1cdd-e0d9-3c6fa33135af",
+      "name": "When clicking ‘Test workflow’",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "fieldsToAggregate": {
+          "fieldToAggregate": [
+            {
+              "fieldToAggregate": "customer.email",
+              "renameField": true,
+              "outputFieldName": "emails"
+            },
+            {
+              "fieldToAggregate": "total"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "cf2d72f0-0fca-60f8-31da-ebdbbc471ae4",
+      "name": "Aggregate",
+      "type": "n8n-nodes-base.aggregate",
+      "typeVersion": 1,
+      "position": [
+        220,
+        0
+      ]
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "When clicking ‘Test workflow’": {
+      "main": [
+        [
+          {
+            "node": "Aggregate",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "3201043e-f0b1-f77f-f453-6bb508fc207d",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "1d31abfba997cb9d58649c202da47cee1a2663555b4d2114d9e8e47cc652fe3d"
+  },
+  "id": "39adbeb6bc21a313",
+  "tags": []
+}

@@ -1,0 +1,65 @@
+{
+  "name": "Sort orders",
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "18dc5273-1f96-20d7-9d6a-8a98b8653005",
+      "name": "When clicking ‘Test workflow’",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "sortFieldsUi": {
+          "sortField": [
+            {
+              "fieldName": "total",
+              "order": "descending"
+            },
+            {
+              "fieldName": "customer.name"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "6e704cc5-5cb7-806f-7ca5-1c93e68b921c",
+      "name": "Sort",
+      "type": "n8n-nodes-base.sort",
+      "typeVersion": 1,
+      "position": [
+        220,
+        0
+      ]
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "When clicking ‘Test workflow’": {
+      "main": [
+        [
+          {
+            "node": "Sort",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "d0ba5a64-1349-69e9-bef5-e06360aa3af6",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "1d31abfba997cb9d58649c202da47cee1a2663555b4d2114d9e8e47cc652fe3d"
+  },
+  "id": "cadc8c8db4240973",
+  "tags": []
+}

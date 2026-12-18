@@ -1,0 +1,78 @@
+{
+  "name": "Rename keys",
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "e1924cff-0918-1145-a7db-e56757e2ba8d",
+      "name": "When clicking ‘Test workflow’",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "keys": {
+          "key": [
+            {
+              "currentKey": "orderId",
+              "newKey": "id"
+            },
+            {
+              "currentKey": "customer.email",
+              "newKey": "email"
+            }
+          ]
+        },
+        "additionalOptions": {
+          "regexReplacement": {
+            "replacements": [
+              {
+                "searchRegex": "^total$",
+                "replaceRegex": "amount",
+                "options": {
+                  "depth": 0
+                }
+              }
+            ]
+          }
+        }
+      },
+      "id": "a4a47e3c-2195-513f-5ba6-aabc0b758b07",
+      "name": "Rename Keys",
+      "type": "n8n-nodes-base.renameKeys",
+      "typeVersion": 1,
+      "position": [
+        220,
+        0
+      ]
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "When clicking ‘Test workflow’": {
+      "main": [
+        [
+          {
+            "node": "Rename Keys",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "259610f4-fd8a-2aba-0fce-df8665a63c73",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "1d31abfba997cb9d58649c202da47cee1a2663555b4d2114d9e8e47cc652fe3d"
+  },
+  "id": "db01b63f1a6a1a68",
+  "tags": []
+}
