@@ -98,6 +98,7 @@ func (e *GojaExpressionEvaluator) EvaluateExpression(
 ) (interface{}, error) {
 
 	startTime := time.Now()
+	context = enrichContext(context)
 
 	// 1. Parse the expression
 	parsed, err := e.parser.ParseExpression(expression)
@@ -171,6 +172,7 @@ func (e *GojaExpressionEvaluator) EvaluateExpression(
 // EvaluateCode executes raw JavaScript code with full n8n context
 func (e *GojaExpressionEvaluator) EvaluateCode(code string, context *ExpressionContext) (interface{}, error) {
 	startTime := time.Now()
+	context = enrichContext(context)
 
 	// 1. Get runtime from pool
 	runtime := e.runtimePool.Get()
@@ -254,6 +256,11 @@ func (e *GojaExpressionEvaluator) ResolveParameterValue(
 		if parsed, err := e.parser.ParseExpression(str); err == nil && parsed.HasExpressions {
 			return e.EvaluateExpression(str, context)
 		}
+		// n8n's "=" marks an expression; "=plain" without {{ }} is "plain".
+		if IsN8nExpression(str) {
+			return str[1:], nil
+		}
+		return str, nil
 	}
 
 	// For maps, recursively resolve expressions in values

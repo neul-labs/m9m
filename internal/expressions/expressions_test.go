@@ -459,7 +459,7 @@ func TestDataProxy(t *testing.T) {
 		{
 			name:       "execution_mode",
 			expression: "{{ $execution.mode }}",
-			expected:   "manual",
+			expected:   "test", // n8n reports test or production,
 		},
 	}
 

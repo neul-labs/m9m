@@ -2,8 +2,6 @@ package expressions
 
 import (
 	"fmt"
-	"os"
-	"strings"
 	"sync"
 	"time"
 
@@ -83,6 +81,9 @@ type ExpressionContext struct {
 	AdditionalKeys      *AdditionalKeys
 	ExecuteData         *ExecuteData
 	ContextNodeName     *string
+	// Run, when set, supplies node data, paired items, the workflow and
+	// the execution id (see RunContext).
+	Run *RunContext
 }
 
 // AdditionalKeys represents additional context keys
@@ -119,6 +120,7 @@ type WorkflowDataProxy struct {
 	additionalKeys  *AdditionalKeys
 	executeData     *ExecuteData
 	contextNodeName *string
+	run             *RunContext
 
 	// Caching
 	dataCache  map[string]interface{}
@@ -142,43 +144,20 @@ func NewWorkflowDataProxy(context *ExpressionContext, vm *goja.Runtime) *Workflo
 		additionalKeys:      context.AdditionalKeys,
 		executeData:         context.ExecuteData,
 		contextNodeName:     context.ContextNodeName,
+		run:                 context.Run,
 		dataCache:           make(map[string]interface{}),
 		vm:                  vm,
 	}
 }
 
-// CreateJavaScriptProxy creates a JavaScript proxy object with all n8n context variables
+// CreateJavaScriptProxy creates a JavaScript object holding every n8n
+// context variable.
 func (p *WorkflowDataProxy) CreateJavaScriptProxy() goja.Value {
 	proxy := p.vm.NewObject()
-
-	// Core n8n variables
-	_ = proxy.Set("$json", p.createJsonProxy())
-	_ = proxy.Set("$input", p.createInputProxy())
-	_ = proxy.Set("$node", p.createNodeProxy())
-	_ = proxy.Set("$parameter", p.createParameterProxy())
-	_ = proxy.Set("$workflow", p.createWorkflowProxy())
-	_ = proxy.Set("$execution", p.createExecutionProxy())
-	_ = proxy.Set("$env", p.createEnvProxy())
-	_ = proxy.Set("$binary", p.createBinaryProxy())
-	_ = proxy.Set("$vars", p.createVarsProxy())
-
-	// Shorthand for $node function
-	_ = proxy.Set("$", p.createNodeProxy())
-
-	// Legacy support
-	_ = proxy.Set("$evaluateExpression", p.createEvaluateExpressionProxy())
-
-	return proxy
-}
-
-// createJsonProxy creates the $json context variable
-func (p *WorkflowDataProxy) createJsonProxy() goja.Value {
-	if p.itemIndex >= len(p.connectionInputData) {
-		return goja.Undefined()
+	for name, v := range p.variables() {
+		_ = proxy.Set(name, v)
 	}
-
-	item := p.connectionInputData[p.itemIndex]
-	return p.vm.ToValue(item.JSON)
+	return proxy
 }
 
 // n8nItem renders a data item the way n8n hands it to code: {json, binary?,
@@ -253,78 +232,6 @@ func (p *WorkflowDataProxy) createInputProxy() goja.Value {
 	return inputProxy
 }
 
-// createNodeProxy creates the $node context variable and $() function
-func (p *WorkflowDataProxy) createNodeProxy() goja.Value {
-	return p.vm.ToValue(func(call goja.FunctionCall) goja.Value {
-		if len(call.Arguments) == 0 {
-			panic(p.vm.NewTypeError("Node name is required"))
-		}
-
-		nodeName := call.Arguments[0].String()
-
-		// Get node execution data
-		nodeExecutionData := p.getNodeExecutionData(nodeName)
-
-		nodeProxy := p.vm.NewObject()
-
-		// Current item from node (for current run/item index)
-		if len(nodeExecutionData) > 0 && p.itemIndex < len(nodeExecutionData) {
-			_ = nodeProxy.Set("json", p.vm.ToValue(nodeExecutionData[p.itemIndex].JSON))
-			_ = nodeProxy.Set("binary", p.vm.ToValue(nodeExecutionData[p.itemIndex].Binary))
-		} else {
-			_ = nodeProxy.Set("json", goja.Undefined())
-			_ = nodeProxy.Set("binary", goja.Undefined())
-		}
-
-		// Array-like access methods
-		_ = nodeProxy.Set("first", p.vm.ToValue(func(call goja.FunctionCall) goja.Value {
-			if len(nodeExecutionData) > 0 {
-				return p.vm.ToValue(nodeExecutionData[0].JSON)
-			}
-			return goja.Undefined()
-		}))
-
-		_ = nodeProxy.Set("last", p.vm.ToValue(func(call goja.FunctionCall) goja.Value {
-			if len(nodeExecutionData) > 0 {
-				return p.vm.ToValue(nodeExecutionData[len(nodeExecutionData)-1].JSON)
-			}
-			return goja.Undefined()
-		}))
-
-		_ = nodeProxy.Set("all", p.vm.ToValue(func(call goja.FunctionCall) goja.Value {
-			jsonData := make([]interface{}, len(nodeExecutionData))
-			for i, item := range nodeExecutionData {
-				jsonData[i] = item.JSON
-			}
-			return p.vm.ToValue(jsonData)
-		}))
-
-		_ = nodeProxy.Set("item", p.vm.ToValue(func(call goja.FunctionCall) goja.Value {
-			var itemIndex int = 0
-			if len(call.Arguments) > 0 {
-				itemIndex = int(call.Arguments[0].ToInteger())
-			}
-
-			if itemIndex >= 0 && itemIndex < len(nodeExecutionData) {
-				return p.vm.ToValue(nodeExecutionData[itemIndex].JSON)
-			}
-			return goja.Undefined()
-		}))
-
-		// Paired item support for data lineage
-		_ = nodeProxy.Set("pairedItem", p.vm.ToValue(func(call goja.FunctionCall) goja.Value {
-			var itemIndex int = p.itemIndex
-			if len(call.Arguments) > 0 {
-				itemIndex = int(call.Arguments[0].ToInteger())
-			}
-
-			return p.getPairedItemData(nodeName, itemIndex)
-		}))
-
-		return nodeProxy
-	})
-}
-
 // createParameterProxy creates the $parameter context variable
 func (p *WorkflowDataProxy) createParameterProxy() goja.Value {
 	// Get current node parameters
@@ -356,97 +263,6 @@ func (p *WorkflowDataProxy) createParameterProxy() goja.Value {
 	return p.vm.ToValue(parameters)
 }
 
-// createWorkflowProxy creates the $workflow context variable
-func (p *WorkflowDataProxy) createWorkflowProxy() goja.Value {
-	workflowProxy := p.vm.NewObject()
-
-	if p.workflow != nil {
-		_ = workflowProxy.Set("id", p.vm.ToValue(p.workflow.ID))
-		_ = workflowProxy.Set("name", p.vm.ToValue(p.workflow.Name))
-		_ = workflowProxy.Set("active", p.vm.ToValue(p.workflow.Active))
-		_ = workflowProxy.Set("versionId", p.vm.ToValue(p.workflow.VersionID))
-
-		if p.workflow.Settings != nil {
-			settingsProxy := p.vm.NewObject()
-			_ = settingsProxy.Set("timezone", p.vm.ToValue(p.workflow.Settings.Timezone))
-			_ = settingsProxy.Set("executionOrder", p.vm.ToValue(p.workflow.Settings.ExecutionOrder))
-			_ = workflowProxy.Set("settings", settingsProxy)
-		}
-	}
-
-	return workflowProxy
-}
-
-// createExecutionProxy creates the $execution context variable
-func (p *WorkflowDataProxy) createExecutionProxy() goja.Value {
-	executionProxy := p.vm.NewObject()
-
-	if p.runExecutionData != nil {
-		_ = executionProxy.Set("mode", p.vm.ToValue(string(p.runExecutionData.ExecutionMode)))
-		_ = executionProxy.Set("startedAt", p.vm.ToValue(p.runExecutionData.StartedAt.Unix()*1000))
-
-		if p.runExecutionData.StoppedAt != nil {
-			_ = executionProxy.Set("stoppedAt", p.vm.ToValue(p.runExecutionData.StoppedAt.Unix()*1000))
-		}
-	}
-
-	// Add additional execution keys
-	if p.additionalKeys != nil {
-		_ = executionProxy.Set("id", p.vm.ToValue(p.additionalKeys.ExecutionId))
-		_ = executionProxy.Set("restApiUrl", p.vm.ToValue(p.additionalKeys.RestApiUrl))
-		_ = executionProxy.Set("instanceBaseUrl", p.vm.ToValue(p.additionalKeys.InstanceBaseUrl))
-		_ = executionProxy.Set("webhookBaseUrl", p.vm.ToValue(p.additionalKeys.WebhookBaseUrl))
-		_ = executionProxy.Set("webhookWaitingBaseUrl", p.vm.ToValue(p.additionalKeys.WebhookWaitingBaseUrl))
-		_ = executionProxy.Set("webhookTestBaseUrl", p.vm.ToValue(p.additionalKeys.WebhookTestBaseUrl))
-	}
-
-	return executionProxy
-}
-
-// createEnvProxy creates the $env context variable
-func (p *WorkflowDataProxy) createEnvProxy() goja.Value {
-	// Create a proxy that dynamically reads environment variables
-	return p.vm.ToValue(func(call goja.FunctionCall) goja.Value {
-		if len(call.Arguments) == 0 {
-			// Return all environment variables
-			envMap := make(map[string]string)
-			for _, env := range os.Environ() {
-				if pair := strings.SplitN(env, "=", 2); len(pair) == 2 {
-					envMap[pair[0]] = pair[1]
-				}
-			}
-			return p.vm.ToValue(envMap)
-		}
-
-		// Return specific environment variable
-		varName := call.Arguments[0].String()
-		value := os.Getenv(varName)
-		if value == "" {
-			return goja.Undefined()
-		}
-		return p.vm.ToValue(value)
-	})
-}
-
-// createBinaryProxy creates the $binary context variable
-func (p *WorkflowDataProxy) createBinaryProxy() goja.Value {
-	if p.itemIndex >= len(p.connectionInputData) {
-		return p.vm.ToValue(map[string]interface{}{})
-	}
-
-	item := p.connectionInputData[p.itemIndex]
-	return p.vm.ToValue(item.Binary)
-}
-
-// createVarsProxy creates the $vars context variable (workflow variables)
-func (p *WorkflowDataProxy) createVarsProxy() goja.Value {
-	// Return static data as workflow variables
-	if p.workflow != nil && p.workflow.StaticData != nil {
-		return p.vm.ToValue(p.workflow.StaticData)
-	}
-	return p.vm.ToValue(map[string]interface{}{})
-}
-
 // createEvaluateExpressionProxy creates the legacy $evaluateExpression function
 func (p *WorkflowDataProxy) createEvaluateExpressionProxy() goja.Value {
 	return p.vm.ToValue(func(call goja.FunctionCall) goja.Value {
@@ -468,6 +284,7 @@ func (p *WorkflowDataProxy) createEvaluateExpressionProxy() goja.Value {
 			Mode:                p.mode,
 			AdditionalKeys:      p.additionalKeys,
 			ExecuteData:         p.executeData,
+			Run:                 p.run,
 		}
 
 		result, err := evaluator.EvaluateExpression(expression, context)
@@ -500,9 +317,11 @@ func (p *WorkflowDataProxy) getNodeExecutionData(nodeName string) []model.DataIt
 	}
 	p.cacheMutex.RUnlock()
 
-	// Load data from run execution data
+	// Load data from the run context, else run execution data
 	var data []model.DataItem
-	if p.runExecutionData != nil && p.runExecutionData.ResultData != nil {
+	if p.run != nil {
+		data, _ = p.run.NodeOutput(nodeName, 0)
+	} else if p.runExecutionData != nil && p.runExecutionData.ResultData != nil {
 		if nodeResults, exists := p.runExecutionData.ResultData.NodeData[nodeName]; exists {
 			if len(nodeResults) > p.runIndex {
 				data = nodeResults[p.runIndex].Data
@@ -556,66 +375,12 @@ func (p *WorkflowDataProxy) GetCacheKey() string {
 
 // Setup configures all n8n context variables in the JavaScript runtime
 func (p *WorkflowDataProxy) Setup(vm *goja.Runtime) error {
-	// Set up $json variable
-	err := vm.Set("$json", p.createJsonProxy())
-	if err != nil {
-		return fmt.Errorf("failed to set $json: %w", err)
+	p.vm = vm
+	for name, v := range p.variables() {
+		if err := vm.Set(name, v); err != nil {
+			return fmt.Errorf("failed to set %s: %w", name, err)
+		}
 	}
-
-	// Set up $input variable
-	err = vm.Set("$input", p.createInputProxy())
-	if err != nil {
-		return fmt.Errorf("failed to set $input: %w", err)
-	}
-
-	// Set up $node variable
-	err = vm.Set("$node", p.createNodeProxy())
-	if err != nil {
-		return fmt.Errorf("failed to set $node: %w", err)
-	}
-
-	// Set up $parameter variable
-	err = vm.Set("$parameter", p.createParameterProxy())
-	if err != nil {
-		return fmt.Errorf("failed to set $parameter: %w", err)
-	}
-
-	// Set up $workflow variable
-	err = vm.Set("$workflow", p.createWorkflowProxy())
-	if err != nil {
-		return fmt.Errorf("failed to set $workflow: %w", err)
-	}
-
-	// Set up $execution variable
-	err = vm.Set("$execution", p.createExecutionProxy())
-	if err != nil {
-		return fmt.Errorf("failed to set $execution: %w", err)
-	}
-
-	// Set up $env variable
-	err = vm.Set("$env", p.createEnvProxy())
-	if err != nil {
-		return fmt.Errorf("failed to set $env: %w", err)
-	}
-
-	// Set up $binary variable
-	err = vm.Set("$binary", p.createBinaryProxy())
-	if err != nil {
-		return fmt.Errorf("failed to set $binary: %w", err)
-	}
-
-	// Set up $vars variable
-	err = vm.Set("$vars", p.createVarsProxy())
-	if err != nil {
-		return fmt.Errorf("failed to set $vars: %w", err)
-	}
-
-	// Set up $evaluateExpression function
-	err = vm.Set("$evaluateExpression", p.createEvaluateExpressionProxy())
-	if err != nil {
-		return fmt.Errorf("failed to set $evaluateExpression: %w", err)
-	}
-
 	return nil
 }
 

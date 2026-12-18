@@ -62,6 +62,7 @@ func NewSecureGojaRuntime(config *RuntimeConfig) *SecureGojaRuntime {
 	runtime.registerAllowedGlobals()
 	runtime.blockDangerousGlobals()
 	runtime.registerBuiltInFunctions()
+	_ = installExtensions(runtime.vm)
 
 	runtime.isInitialized = true
 	return runtime
@@ -196,64 +197,29 @@ func (r *SecureGojaRuntime) blockDangerousGlobals() {
 	}
 }
 
-// registerDateTimeObjects registers Luxon-compatible DateTime objects
+// registerDateTimeObjects registers Luxon-compatible DateTime and Duration
+// objects (see datetime.go). Expression evaluation replaces them with ones
+// in the workflow's timezone.
 func (r *SecureGojaRuntime) registerDateTimeObjects() {
-	// DateTime object (Go-based implementation of Luxon DateTime)
-	dateTime := r.vm.NewObject()
-	_ = dateTime.Set("now", r.vm.ToValue(func(call goja.FunctionCall) goja.Value {
-		return r.vm.ToValue(time.Now().Unix() * 1000) // JavaScript timestamp
-	}))
+	f := &dateTimeFactory{vm: r.vm, loc: ResolveTimezone("")}
+	_ = r.vm.Set("DateTime", f.Global())
+	_ = r.vm.Set("Duration", durationGlobal(r.vm))
+	_ = r.vm.Set("Interval", r.vm.NewObject())
+}
 
-	_ = dateTime.Set("fromISO", r.vm.ToValue(func(call goja.FunctionCall) goja.Value {
-		if len(call.Arguments) == 0 {
-			return goja.Undefined()
-		}
-
-		isoString := call.Arguments[0].String()
-		t, err := time.Parse(time.RFC3339, isoString)
-		if err != nil {
-			return goja.Undefined()
-		}
-
-		dt := r.vm.NewObject()
-		_ = dt.Set("toMillis", r.vm.ToValue(func(call goja.FunctionCall) goja.Value {
-			return r.vm.ToValue(t.Unix() * 1000)
-		}))
-		_ = dt.Set("toISO", r.vm.ToValue(func(call goja.FunctionCall) goja.Value {
-			return r.vm.ToValue(t.Format(time.RFC3339))
-		}))
-		_ = dt.Set("toFormat", r.vm.ToValue(func(call goja.FunctionCall) goja.Value {
-			if len(call.Arguments) == 0 {
-				return r.vm.ToValue(t.Format(time.RFC3339))
+// exportValue converts a result to Go. A Luxon-like DateTime becomes its
+// ISO string, as n8n serialises it.
+func exportValue(v goja.Value) interface{} {
+	if obj, ok := v.(*goja.Object); ok {
+		if m := obj.Get(dateTimeMarker); m != nil && m.ToBoolean() {
+			if fn, ok := goja.AssertFunction(obj.Get("toISO")); ok {
+				if s, err := fn(obj); err == nil {
+					return s.Export()
+				}
 			}
-			// Simple format mapping (could be extended)
-			format := call.Arguments[0].String()
-			switch format {
-			case "yyyy-MM-dd":
-				return r.vm.ToValue(t.Format("2006-01-02"))
-			case "yyyy-MM-dd HH:mm:ss":
-				return r.vm.ToValue(t.Format("2006-01-02 15:04:05"))
-			default:
-				return r.vm.ToValue(t.Format(time.RFC3339))
-			}
-		}))
-
-		return dt
-	}))
-
-	_ = r.vm.Set("DateTime", dateTime)
-
-	// Duration object
-	duration := r.vm.NewObject()
-	_ = duration.Set("fromObject", r.vm.ToValue(func(call goja.FunctionCall) goja.Value {
-		// Simple duration implementation
-		return r.vm.NewObject()
-	}))
-	_ = r.vm.Set("Duration", duration)
-
-	// Interval object
-	interval := r.vm.NewObject()
-	_ = r.vm.Set("Interval", interval)
+		}
+	}
+	return v.Export()
 }
 
 // registerBuiltInFunctions registers all n8n built-in functions
@@ -297,7 +263,7 @@ func (r *SecureGojaRuntime) ExecuteWithTimeout(jsCode string, timeout time.Durat
 			return
 		}
 
-		resultChan <- value.Export()
+		resultChan <- exportValue(value)
 	}()
 
 	// Wait for result or timeout
@@ -353,6 +319,7 @@ func (r *SecureGojaRuntime) Reset() {
 	r.registerAllowedGlobals()
 	r.blockDangerousGlobals()
 	r.registerBuiltInFunctions()
+	_ = installExtensions(r.vm)
 }
 
 // GetStats returns runtime statistics

@@ -254,12 +254,16 @@ func (p *ExpressionParser) buildJavaScriptCode(chunks []ExpressionChunkType, isE
 		case ExpressionChunk:
 			// Preprocess expression to handle reserved keywords
 			processedContent := p.preprocessExpression(chunk.Content)
-			// Add expression as-is, wrapped in parentheses for safety
-			parts = append(parts, fmt.Sprintf("(%s)", processedContent))
+			// In a template, n8n renders null/undefined as "" and
+			// objects as JSON.
+			parts = append(parts, fmt.Sprintf("__n8nToString((%s))", processedContent))
 		}
 	}
 
-	// If only one part, return it directly
+	// A lone {{ expr }} keeps its native type
+	if len(chunks) == 1 && chunks[0].Type == ExpressionChunk {
+		return p.preprocessExpression(chunks[0].Content)
+	}
 	if len(parts) == 1 {
 		return parts[0]
 	}
@@ -364,11 +368,13 @@ func (p *ExpressionParser) ClearCache() {
 
 // preprocessExpression handles reserved keywords and other transformations
 func (p *ExpressionParser) preprocessExpression(content string) string {
-	// Use regex to find function calls with reserved keywords
-	reservedKeywordPattern := regexp.MustCompile(`\bif\s*\(`)
-
-	// Replace 'if(' with 'this["if"](' to use bracket notation
-	processed := reservedKeywordPattern.ReplaceAllString(content, `this["if"](`)
-
-	return processed
+	// The legacy if(cond, a, b) helper is a reserved word in JavaScript, so
+	// a call in expression position is rewritten to this["if"](...).
+	// $if(...), obj.if(...) and if statements are left alone.
+	return reservedIfPattern.ReplaceAllString(content, `${1}this["if"](`)
 }
+
+// reservedIfPattern matches if( in expression position only (at the start
+// or after an operator, "(" "," "?" ":" or "["), so if statements inside
+// functions are untouched.
+var reservedIfPattern = regexp.MustCompile(`(^\s*|[(,?:=!&|+\-*/%<>\[]\s*)if\s*\(`)
