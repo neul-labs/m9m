@@ -14,6 +14,7 @@ import (
 	"github.com/neul-labs/m9m/internal/credentials"
 	"github.com/neul-labs/m9m/internal/model"
 	"github.com/neul-labs/m9m/internal/nodes/base"
+	"github.com/neul-labs/m9m/pkg/observability"
 )
 
 // ExecutionResult represents the result of a workflow execution
@@ -140,6 +141,13 @@ func (e *workflowEngineImpl) ExecuteWorkflowWithContext(ctx context.Context, wor
 	if ctx == nil {
 		ctx = context.Background()
 	}
+	ctx, span := startWorkflowSpan(ctx, workflow)
+	result, err := e.executeWorkflow(ctx, workflow, inputData)
+	endWorkflowSpan(span, result, err)
+	return result, err
+}
+
+func (e *workflowEngineImpl) executeWorkflow(ctx context.Context, workflow *model.Workflow, inputData []model.DataItem) (*ExecutionResult, error) {
 
 	// Handle empty workflow
 	if len(workflow.Nodes) == 0 {
@@ -240,7 +248,9 @@ func (e *workflowEngineImpl) ExecuteWorkflowWithContext(ctx context.Context, wor
 		}
 
 		// Execute the node, passing the input data and node parameters
-		outputData, err := e.executeNodeWithContext(ctx, executor, inputDataForNode, finalNodeParams)
+		nodeCtx, nodeSpan := observability.StartNodeExecute(ctx, node.Name, node.Type)
+		outputData, err := e.executeNodeWithContext(nodeCtx, executor, inputDataForNode, finalNodeParams)
+		observability.EndSpan(nodeSpan, err)
 		if err != nil {
 			return &ExecutionResult{
 				Data:  nil,

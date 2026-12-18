@@ -15,6 +15,7 @@ import (
 	"github.com/neul-labs/m9m/internal/model"
 	"github.com/neul-labs/m9m/internal/nodes/base"
 	"github.com/neul-labs/m9m/internal/reliability"
+	"github.com/neul-labs/m9m/pkg/observability"
 )
 
 // ReliableEngineConfig configures the reliable engine
@@ -160,7 +161,17 @@ func (e *ReliableWorkflowEngine) ExecuteWorkflowWithContext(
 	if ctx == nil {
 		ctx = context.Background()
 	}
+	ctx, span := startWorkflowSpan(ctx, workflow)
+	result, err := e.executeWorkflow(ctx, workflow, inputData)
+	endWorkflowSpan(span, result, err)
+	return result, err
+}
 
+func (e *ReliableWorkflowEngine) executeWorkflow(
+	ctx context.Context,
+	workflow *model.Workflow,
+	inputData []model.DataItem,
+) (*ExecutionResult, error) {
 	e.executionMetrics.mu.Lock()
 	e.executionMetrics.TotalExecutions++
 	e.executionMetrics.mu.Unlock()
@@ -248,7 +259,9 @@ func (e *ReliableWorkflowEngine) ExecuteWorkflowWithContext(
 		}
 
 		// Execute with reliability features
-		outputData, err := e.executeNodeWithReliability(ctx, node, executor, inputDataForNode, finalNodeParams)
+		nodeCtx, nodeSpan := observability.StartNodeExecute(ctx, node.Name, node.Type)
+		outputData, err := e.executeNodeWithReliability(nodeCtx, node, executor, inputDataForNode, finalNodeParams)
+		observability.EndSpan(nodeSpan, err)
 		if err != nil {
 			e.executionMetrics.mu.Lock()
 			e.executionMetrics.FailedNodes++
