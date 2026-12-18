@@ -246,7 +246,7 @@ func NewWorkflowImportTool(store storage.WorkflowStorage, source NodeSource) *Wo
 		BaseTool: NewBaseTool(
 			"workflow_import",
 			"Import an n8n workflow export (the JSON from n8n's \"Download\" / `n8n export:workflow`) unchanged. "+
-				"Reports node types this m9m engine does not support, non-main (LangChain) connections and credential references. "+
+				"Keeps LangChain ai_* connections and sticky notes, and reports node types this m9m engine does not support and credential references. "+
 				"Use dryRun to check compatibility without saving. Accepts a single workflow or an array of workflows.",
 			ObjectSchema(map[string]interface{}{
 				"workflow": AnyProp("The n8n workflow JSON: an object, an array of workflow objects, or a JSON string"),

@@ -671,7 +671,7 @@
       {
         "name": "workflow_import",
         "title": "Import n8n workflow JSON",
-        "description": "Import an n8n workflow export (the JSON from n8n's \"Download\" / `n8n export:workflow`) unchanged. Reports node types this m9m engine does not support, non-main (LangChain) connections and credential references. Use dryRun to check compatibility without saving. Accepts a single workflow or an array of workflows.",
+        "description": "Import an n8n workflow export (the JSON from n8n's \"Download\" / `n8n export:workflow`) unchanged. Keeps LangChain ai_* connections and sticky notes, and reports node types this m9m engine does not support and credential references. Use dryRun to check compatibility without saving. Accepts a single workflow or an array of workflows.",
         "inputSchema": {
           "properties": {
             "dryRun": {
