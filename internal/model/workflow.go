@@ -6,7 +6,9 @@ package model
 
 import (
 	"encoding/json"
+	"fmt"
 	"io"
+	"math"
 	"os"
 	"time"
 )
@@ -22,7 +24,7 @@ type Workflow struct {
 	Settings    *WorkflowSettings      `json:"settings,omitempty"`
 	StaticData  map[string]interface{} `json:"staticData,omitempty"`
 	PinData     map[string][]DataItem  `json:"pinData,omitempty"`
-	Tags        []string               `json:"tags,omitempty"`
+	Tags        Tags                   `json:"tags,omitempty"`
 	VersionID   string                 `json:"versionId,omitempty"`
 	IsArchived  bool                   `json:"isArchived,omitempty"`
 	CreatedAt   time.Time              `json:"createdAt"`
@@ -42,8 +44,8 @@ type Node struct {
 	ID          string                 `json:"id,omitempty"`
 	Name        string                 `json:"name"`
 	Type        string                 `json:"type"`
-	TypeVersion int                    `json:"typeVersion"`
-	Position    []int                  `json:"position"`
+	TypeVersion float64                `json:"typeVersion"` // n8n uses fractional versions (e.g. Set 3.4)
+	Position    Position               `json:"position"`
 	Parameters  map[string]interface{} `json:"parameters"`
 	Credentials map[string]Credential  `json:"credentials,omitempty"`
 	WebhookID   string                 `json:"webhookId,omitempty"`
@@ -90,11 +92,11 @@ type DataItem struct {
 
 // BinaryData represents binary data in a workflow
 type BinaryData struct {
-	Data         string `json:"data"`
-	MimeType     string `json:"mimeType"`
-	FileSize     string `json:"fileSize,omitempty"`
-	FileName     string `json:"fileName,omitempty"`
-	Directory    string `json:"directory,omitempty"`
+	Data          string `json:"data"`
+	MimeType      string `json:"mimeType"`
+	FileSize      string `json:"fileSize,omitempty"`
+	FileName      string `json:"fileName,omitempty"`
+	Directory     string `json:"directory,omitempty"`
 	FileExtension string `json:"fileExtension,omitempty"`
 }
 
@@ -139,27 +141,28 @@ func (w *Workflow) ToFile(filename string) error {
 		return err
 	}
 	defer file.Close()
-	
+
 	data, err := w.ToJSON()
 	if err != nil {
 		return err
 	}
-	
+
 	_, err = file.Write(data)
 	return err
 }
+
 // Additional type definitions for compatibility
 
 // NodeExecutionInput represents input to a node execution
 type NodeExecutionInput struct {
-	Data []DataItem
-	RunIndex int
+	Data      []DataItem
+	RunIndex  int
 	ItemIndex int
 }
 
 // NodeExecutionOutput represents output from a node execution
 type NodeExecutionOutput struct {
-	Data []DataItem
+	Data  []DataItem
 	Error error
 }
 
@@ -194,4 +197,51 @@ type WorkflowExecution struct {
 // NodeConnections represents connections configuration for a node
 type NodeConnections struct {
 	Main [][]Connection `json:"main,omitempty"`
+}
+
+// Tags are workflow tag names. n8n exports write them as objects
+// ({"id": "...", "name": "..."}); both forms decode to names.
+type Tags []string
+
+// UnmarshalJSON accepts ["a", "b"] and [{"name": "a"}, ...].
+func (t *Tags) UnmarshalJSON(data []byte) error {
+	var raw []json.RawMessage
+	if err := json.Unmarshal(data, &raw); err != nil {
+		return err
+	}
+	out := make(Tags, 0, len(raw))
+	for _, item := range raw {
+		var name string
+		if err := json.Unmarshal(item, &name); err == nil {
+			out = append(out, name)
+			continue
+		}
+		var obj struct {
+			Name string `json:"name"`
+		}
+		if err := json.Unmarshal(item, &obj); err != nil {
+			return fmt.Errorf("tag: %w", err)
+		}
+		out = append(out, obj.Name)
+	}
+	*t = out
+	return nil
+}
+
+// Position is a node's canvas position. n8n sometimes writes fractional
+// coordinates; they are rounded.
+type Position []int
+
+// UnmarshalJSON accepts integer or fractional coordinates.
+func (p *Position) UnmarshalJSON(data []byte) error {
+	var raw []float64
+	if err := json.Unmarshal(data, &raw); err != nil {
+		return err
+	}
+	out := make(Position, len(raw))
+	for i, v := range raw {
+		out[i] = int(math.Round(v))
+	}
+	*p = out
+	return nil
 }

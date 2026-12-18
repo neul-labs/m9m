@@ -113,6 +113,19 @@ func ParseN8nWorkflow(raw []byte, known map[string]bool) (*model.Workflow, *Impo
 	seen := map[string]bool{}
 	unsupported := map[string]bool{}
 	names := map[string]bool{}
+	kept := src.Nodes[:0]
+	for _, n := range src.Nodes {
+		if n.Type == "n8n-nodes-base.stickyNote" {
+			continue // canvas annotation, not an executable node
+		}
+		kept = append(kept, n)
+	}
+	if dropped := len(src.Nodes) - len(kept); dropped > 0 {
+		report.Issues = append(report.Issues, ImportIssue{Severity: "warning",
+			Message: fmt.Sprintf("dropped %d sticky note(s); they are canvas annotations", dropped)})
+	}
+	src.Nodes = kept
+	report.NodeCount = len(kept)
 	for i, n := range src.Nodes {
 		if n.Name == "" {
 			report.Issues = append(report.Issues, ImportIssue{Severity: "error", Message: fmt.Sprintf("node %d has no name", i)})
@@ -125,7 +138,7 @@ func ParseN8nWorkflow(raw []byte, known map[string]bool) (*model.Workflow, *Impo
 			ID:          n.ID,
 			Name:        n.Name,
 			Type:        n.Type,
-			TypeVersion: int(n.TypeVersion),
+			TypeVersion: n.TypeVersion,
 			Parameters:  n.Parameters,
 			WebhookID:   n.WebhookID,
 			Notes:       n.Notes,

@@ -219,7 +219,7 @@ func nodeToInternal(n Node) model.Node {
 		ID:          n.ID,
 		Name:        n.Name,
 		Type:        n.Type,
-		TypeVersion: n.TypeVersion,
+		TypeVersion: float64(n.TypeVersion),
 		Position:    n.Position,
 		Parameters:  n.Parameters,
 		WebhookID:   n.WebhookID,

@@ -17,22 +17,8 @@ func loadWorkflow(t *testing.T, path string) *model.Workflow {
 	t.Helper()
 	data, err := os.ReadFile(path)
 	require.NoError(t, err)
-	// model.Node.TypeVersion is an int, but n8n writes fractional versions
-	// (Set 3.4, IF 2.2). The import path (internal/mcp/tools n8nimport)
-	// truncates them; do the same here.
-	var raw map[string]interface{}
-	require.NoError(t, json.Unmarshal(data, &raw))
-	if nodes, ok := raw["nodes"].([]interface{}); ok {
-		for _, n := range nodes {
-			if m, ok := n.(map[string]interface{}); ok {
-				if v, ok := m["typeVersion"].(float64); ok {
-					m["typeVersion"] = int(v)
-				}
-			}
-		}
-	}
-	data, err = json.Marshal(raw)
-	require.NoError(t, err)
+	// n8n exports load directly: fractional typeVersions (Set 3.4, IF 2.2)
+	// are kept as-is.
 	var wf model.Workflow
 	require.NoError(t, json.Unmarshal(data, &wf))
 	return &wf

@@ -1013,7 +1013,7 @@
     "content": [
       {
         "type": "text",
-        "text": "{\n  \"limit\": 50,\n  \"offset\": 0,\n  \"total\": 1,\n  \"workflows\": [\n    {\n      \"active\": false,\n      \"createdAt\": \"<time>\",\n      \"description\": \"\",\n      \"id\": \"<uuid>\",\n      \"name\": \"hello\",\n      \"nodeCount\": 2,\n      \"tags\": null,\n      \"updatedAt\": \"<time>\"\n    }\n  ]\n}"
+        "text": "{\n  \"limit\": 50,\n  \"offset\": 0,\n  \"total\": 1,\n  \"workflows\": [\n    {\n      \"active\": false,\n      \"createdAt\": \"<time>\",\n      \"description\": \"\",\n      \"id\": \"<uuid>\",\n      \"name\": \"hello\",\n      \"nodeCount\": 2,\n      \"tags\": [],\n      \"updatedAt\": \"<time>\"\n    }\n  ]\n}"
       }
     ],
     "structuredContent": {
@@ -1028,7 +1028,7 @@
           "id": "<uuid>",
           "name": "hello",
           "nodeCount": 2,
-          "tags": null,
+          "tags": [],
           "updatedAt": "<time>"
         }
       ]
