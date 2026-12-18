@@ -28,8 +28,20 @@ type Server struct {
 	credentials *credentials.CredentialManager
 
 	// MCP components
-	tools     map[string]ToolHandler
-	resources map[string]ResourceHandler
+	tools map[string]ToolHandler
+	// toolDefs holds the advertised definition of each tool registered
+	// with RegisterToolDef. Tools registered with RegisterTool only get a
+	// placeholder definition.
+	toolDefs map[string]Tool
+	// aliases maps a legacy tool name to its canonical name. Aliases can be
+	// called but are never listed.
+	aliases map[string]string
+	prompts map[string]PromptDef
+	// callContext, when set, derives the context for a tool call from the
+	// request's _meta (e.g. to join a client's trace via traceparent).
+	callContext  func(ctx context.Context, meta map[string]interface{}) context.Context
+	instructions string
+	resources    map[string]ResourceHandler
 	// templates holds the advertised metadata for patterns registered with
 	// RegisterResourceTemplate, keyed by URI template.
 	templates map[string]ResourceTemplate
@@ -66,6 +78,21 @@ func WithName(name string) ServerOption {
 	}
 }
 
+// WithInstructions sets the instructions returned from initialize.
+func WithInstructions(text string) ServerOption {
+	return func(s *Server) {
+		s.instructions = text
+	}
+}
+
+// WithCallContext installs a hook that derives each tool call's context
+// from the request's _meta object.
+func WithCallContext(fn func(ctx context.Context, meta map[string]interface{}) context.Context) ServerOption {
+	return func(s *Server) {
+		s.callContext = fn
+	}
+}
+
 // WithVersion sets the server version
 func WithVersion(version string) ServerOption {
 	return func(s *Server) {
@@ -77,6 +104,9 @@ func WithVersion(version string) ServerOption {
 func NewServer(opts ...ServerOption) *Server {
 	s := &Server{
 		tools:     make(map[string]ToolHandler),
+		toolDefs:  make(map[string]Tool),
+		aliases:   make(map[string]string),
+		prompts:   make(map[string]PromptDef),
 		resources: make(map[string]ResourceHandler),
 		templates: make(map[string]ResourceTemplate),
 		name:      "m9m-mcp-server",
@@ -114,6 +144,34 @@ func (s *Server) RegisterTool(name string, handler ToolHandler) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.tools[name] = handler
+}
+
+// RegisterToolDef registers a tool with its full advertised definition.
+func (s *Server) RegisterToolDef(def Tool, handler ToolHandler) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.tools[def.Name] = handler
+	s.toolDefs[def.Name] = def
+}
+
+// RegisterAlias makes a legacy tool name callable as canonical. Aliases are
+// not advertised in tools/list.
+func (s *Server) RegisterAlias(alias, canonical string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.aliases[alias] = canonical
+}
+
+// ToolNames returns the advertised tool names, sorted.
+func (s *Server) ToolNames() []string {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	names := make([]string, 0, len(s.tools))
+	for name := range s.tools {
+		names = append(names, name)
+	}
+	sort.Strings(names)
+	return names
 }
 
 // RegisterResource registers a resource handler for a URI pattern. The
@@ -164,11 +222,21 @@ func (s *Server) Credentials() *credentials.CredentialManager {
 
 // HandleRequest processes a single MCP request and returns a response
 func (s *Server) HandleRequest(ctx context.Context, req *Request) *Response {
+	// Notifications never get a response.
+	if strings.HasPrefix(req.Method, "notifications/") {
+		return nil
+	}
 	switch req.Method {
 	case "initialize":
 		return s.handleInitialize(ctx, req)
 	case "initialized":
 		return s.handleInitialized(ctx, req)
+	case "prompts/list":
+		return s.handleListPrompts(ctx, req)
+	case "prompts/get":
+		return s.handleGetPrompt(ctx, req)
+	case "logging/setLevel":
+		return &Response{JSONRPC: JSONRPCVersion, ID: req.ID, Result: map[string]interface{}{}}
 	case "ping":
 		return s.handlePing(ctx, req)
 	case "tools/list":
@@ -182,6 +250,10 @@ func (s *Server) HandleRequest(ctx context.Context, req *Request) *Response {
 	case "resources/templates/list":
 		return s.handleListResourceTemplates(ctx, req)
 	default:
+		if req.ID == nil {
+			// An unknown notification: JSON-RPC forbids replying.
+			return nil
+		}
 		return &Response{
 			JSONRPC: JSONRPCVersion,
 			ID:      req.ID,
@@ -206,8 +278,17 @@ func (s *Server) handleInitialize(ctx context.Context, req *Request) *Response {
 	s.initialized = true
 	s.mu.Unlock()
 
+	version := ProtocolVersion
+	for _, v := range SupportedProtocolVersions {
+		if params.ProtocolVersion == v {
+			version = v
+			break
+		}
+	}
+
 	result := InitializeResult{
-		ProtocolVersion: ProtocolVersion,
+		ProtocolVersion: version,
+		Instructions:    s.instructions,
 		Capabilities: ServerCapabilities{
 			Tools: &ToolsCapability{
 				ListChanged: false,
@@ -216,6 +297,7 @@ func (s *Server) handleInitialize(ctx context.Context, req *Request) *Response {
 				Subscribe:   false,
 				ListChanged: false,
 			},
+			Prompts: &PromptsCapability{},
 			Logging: &LoggingCapability{},
 		},
 		ServerInfo: ServerInfo{
@@ -248,10 +330,18 @@ func (s *Server) handleListTools(ctx context.Context, req *Request) *Response {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
 
-	tools := make([]Tool, 0, len(s.tools))
+	names := make([]string, 0, len(s.tools))
 	for name := range s.tools {
-		tool := s.getToolDefinition(name)
-		if tool != nil {
+		names = append(names, name)
+	}
+	sort.Strings(names)
+	tools := make([]Tool, 0, len(names))
+	for _, name := range names {
+		if def, ok := s.toolDefs[name]; ok {
+			tools = append(tools, def)
+			continue
+		}
+		if tool := s.getToolDefinition(name); tool != nil {
 			tools = append(tools, *tool)
 		}
 	}
@@ -274,17 +364,29 @@ func (s *Server) handleCallTool(ctx context.Context, req *Request) *Response {
 	}
 
 	s.mu.RLock()
-	handler, ok := s.tools[params.Name]
+	name := params.Name
+	if canonical, isAlias := s.aliases[name]; isAlias {
+		name = canonical
+	}
+	handler, ok := s.tools[name]
+	callContext := s.callContext
 	s.mu.RUnlock()
 
 	if !ok {
+		// Per MCP, an unknown tool is a protocol error (-32602).
 		return &Response{
 			JSONRPC: JSONRPCVersion,
 			ID:      req.ID,
-			Error:   NewError(ErrCodeMethodNotFound, fmt.Sprintf("Tool not found: %s", params.Name), nil),
+			Error:   NewError(ErrCodeInvalidParams, fmt.Sprintf("Unknown tool: %s", params.Name), nil),
 		}
 	}
 
+	if callContext != nil && params.Meta != nil {
+		ctx = callContext(ctx, params.Meta)
+	}
+	if params.Arguments == nil {
+		params.Arguments = map[string]interface{}{}
+	}
 	result, err := handler(ctx, params.Arguments)
 	if err != nil {
 		return &Response{

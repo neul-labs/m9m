@@ -133,7 +133,7 @@ type SendSlackTool struct {
 func NewSendSlackTool() *SendSlackTool {
 	return &SendSlackTool{
 		BaseTool: NewBaseTool(
-			"send_slack",
+			"slack_send",
 			"Send a message to a Slack channel via webhook URL.",
 			ObjectSchema(map[string]interface{}{
 				"webhookUrl": StringProp("Slack webhook URL"),
@@ -202,7 +202,7 @@ type SendDiscordTool struct {
 func NewSendDiscordTool() *SendDiscordTool {
 	return &SendDiscordTool{
 		BaseTool: NewBaseTool(
-			"send_discord",
+			"discord_send",
 			"Send a message to a Discord channel via webhook URL.",
 			ObjectSchema(map[string]interface{}{
 				"webhookUrl": StringProp("Discord webhook URL"),
@@ -270,7 +270,7 @@ type AIOpenAITool struct {
 func NewAIOpenAITool() *AIOpenAITool {
 	return &AIOpenAITool{
 		BaseTool: NewBaseTool(
-			"ai_openai",
+			"openai_chat",
 			"Get a completion from OpenAI models (GPT-3.5, GPT-4, etc.).",
 			ObjectSchema(map[string]interface{}{
 				"apiKey":      StringProp("OpenAI API key"),
@@ -361,7 +361,7 @@ type AIAnthropicTool struct {
 func NewAIAnthropicTool() *AIAnthropicTool {
 	return &AIAnthropicTool{
 		BaseTool: NewBaseTool(
-			"ai_anthropic",
+			"anthropic_chat",
 			"Get a completion from Anthropic Claude models.",
 			ObjectSchema(map[string]interface{}{
 				"apiKey":      StringProp("Anthropic API key"),
@@ -450,7 +450,7 @@ type TransformDataTool struct {
 func NewTransformDataTool() *TransformDataTool {
 	return &TransformDataTool{
 		BaseTool: NewBaseTool(
-			"transform_data",
+			"data_transform",
 			"Transform data by setting or extracting fields. Useful for data manipulation.",
 			ObjectSchema(map[string]interface{}{
 				"data":        AnyProp("Input data object or array"),

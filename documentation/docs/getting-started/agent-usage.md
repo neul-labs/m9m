@@ -14,7 +14,7 @@ This guide shows how an AI agent can use m9m as an orchestration backend.
 2. REST API mode (recommended for deterministic service-to-service control)
 
 `m9m` supports both local and cloud operation:
-- Local: run `mcp-server` or `m9m serve` on the same machine
+- Local: run `m9m mcp` (stdio) or `m9m serve` on the same machine
 - Cloud: point agents to a remote `m9m` API server
 
 ## Public Launch Notes
@@ -30,18 +30,20 @@ MCP gives agents a structured tool interface (workflow, execution, debug, plugin
 ### Start MCP Server
 
 ```bash
-go build -o mcp-server ./cmd/mcp-server
-./mcp-server --db ./data/m9m.db
+m9m mcp            # stdio MCP server; data in ~/.m9m/data (shared with m9m serve)
+m9m mcp --tools all --read-only
 ```
 
 ### Configure Client (example)
+
+Claude Code: `claude plugin install m9m@neul-labs` or `claude mcp add --scope user m9m -- m9m mcp`. Codex: `m9m setup codex`. Other clients:
 
 ```json
 {
   "mcpServers": {
     "m9m": {
-      "command": "/absolute/path/to/mcp-server",
-      "args": ["--db", "/absolute/path/to/data/m9m.db"]
+      "command": "m9m",
+      "args": ["mcp"]
     }
   }
 }
@@ -49,10 +51,10 @@ go build -o mcp-server ./cmd/mcp-server
 
 ### Core Agent Flow (MCP tools)
 
-1. Discover capabilities: `node_types_list`, `node_search`
+1. Discover capabilities: `node_list`, `node_search`
 2. Create or update workflows: `workflow_create`, `workflow_update`
 3. Execute: `execution_run` or `execution_run_async`
-4. Observe: `execution_wait`, `execution_get`, `debug_execution_logs`
+4. Observe: `execution_wait`, `execution_get`, `execution_logs_get`
 5. Recover: `execution_retry` or `execution_cancel`
 
 ## Option 2: REST API (Best For Backend Agents)

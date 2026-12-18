@@ -20,7 +20,7 @@ type DebugExecutionLogsTool struct {
 func NewDebugExecutionLogsTool(store storage.WorkflowStorage) *DebugExecutionLogsTool {
 	return &DebugExecutionLogsTool{
 		BaseTool: NewBaseTool(
-			"debug_execution_logs",
+			"execution_logs_get",
 			"Get detailed logs for a workflow execution including node-by-node outputs, timing, and any errors.",
 			ObjectSchema(map[string]interface{}{
 				"executionId": StringProp("Execution ID to get logs for"),
@@ -58,7 +58,7 @@ func (t *DebugExecutionLogsTool) Execute(ctx context.Context, args map[string]in
 }
 
 // buildExecutionLogs assembles the log view of an execution shared by the
-// debug_execution_logs tool and the m9m://executions/{id}/logs resource.
+// execution_logs_get tool and the m9m://executions/{id}/logs resource.
 // level is "summary", "detailed" or "verbose"; nodeFilter, when set, keeps
 // only that node's entries.
 func buildExecutionLogs(execution *model.WorkflowExecution, level, nodeFilter string) map[string]interface{} {
@@ -158,7 +158,7 @@ type DebugNodeOutputTool struct {
 func NewDebugNodeOutputTool(store storage.WorkflowStorage) *DebugNodeOutputTool {
 	return &DebugNodeOutputTool{
 		BaseTool: NewBaseTool(
-			"debug_node_output",
+			"execution_node_output_get",
 			"Get the output data from a specific node in a workflow execution.",
 			ObjectSchema(map[string]interface{}{
 				"executionId": StringProp("Execution ID"),
@@ -218,7 +218,7 @@ type DebugListEventsTool struct {
 func NewDebugListEventsTool(store storage.WorkflowStorage) *DebugListEventsTool {
 	return &DebugListEventsTool{
 		BaseTool: NewBaseTool(
-			"debug_list_events",
+			"execution_event_list",
 			"List recent audit events (execution started, completed, failed, etc.).",
 			ObjectSchema(map[string]interface{}{
 				"eventType":  StringEnumProp("Filter by event type", []string{"execution.started", "execution.completed", "execution.failed", "workflow.created", "workflow.updated", "workflow.deleted"}),
@@ -304,7 +304,7 @@ type DebugPerformanceTool struct {
 func NewDebugPerformanceTool(store storage.WorkflowStorage) *DebugPerformanceTool {
 	return &DebugPerformanceTool{
 		BaseTool: NewBaseTool(
-			"debug_performance",
+			"execution_performance_get",
 			"Get performance metrics for workflow or node executions.",
 			ObjectSchema(map[string]interface{}{
 				"workflowId": StringProp("Workflow ID to analyze"),
@@ -374,18 +374,18 @@ func (t *DebugPerformanceTool) Execute(ctx context.Context, args map[string]inte
 	}
 
 	return mcp.SuccessJSON(map[string]interface{}{
-		"workflowId":     workflowId,
+		"workflowId":      workflowId,
 		"totalExecutions": total,
-		"analyzedCount":  len(executions),
+		"analyzedCount":   len(executions),
 		"metrics": map[string]interface{}{
-			"successRate":     fmt.Sprintf("%.1f%%", successRate),
-			"completedCount":  completedCount,
-			"failedCount":     failedCount,
-			"avgDuration":     avgDuration.String(),
-			"avgDurationMs":   avgDuration.Milliseconds(),
-			"minDuration":     minDuration.String(),
-			"maxDuration":     maxDuration.String(),
-			"totalDuration":   totalDuration.String(),
+			"successRate":    fmt.Sprintf("%.1f%%", successRate),
+			"completedCount": completedCount,
+			"failedCount":    failedCount,
+			"avgDuration":    avgDuration.String(),
+			"avgDurationMs":  avgDuration.Milliseconds(),
+			"minDuration":    minDuration.String(),
+			"maxDuration":    maxDuration.String(),
+			"totalDuration":  totalDuration.String(),
 		},
 	}), nil
 }
@@ -401,7 +401,7 @@ type DebugLiveStatusTool struct {
 func NewDebugLiveStatusTool(store storage.WorkflowStorage, manager *ExecutionManager) *DebugLiveStatusTool {
 	return &DebugLiveStatusTool{
 		BaseTool: NewBaseTool(
-			"debug_live_status",
+			"execution_status_get",
 			"Get real-time status of a running execution, including progress through nodes.",
 			ObjectSchema(map[string]interface{}{
 				"executionId": StringProp("Execution ID to get live status for"),
@@ -443,13 +443,13 @@ func (t *DebugLiveStatusTool) Execute(ctx context.Context, args map[string]inter
 	elapsed := time.Since(execution.StartedAt)
 
 	result := map[string]interface{}{
-		"executionId":  executionId,
-		"workflowId":   execution.WorkflowID,
-		"status":       execution.Status,
-		"mode":         execution.Mode,
-		"startedAt":    execution.StartedAt,
-		"elapsed":      elapsed.String(),
-		"elapsedMs":    elapsed.Milliseconds(),
+		"executionId": executionId,
+		"workflowId":  execution.WorkflowID,
+		"status":      execution.Status,
+		"mode":        execution.Mode,
+		"startedAt":   execution.StartedAt,
+		"elapsed":     elapsed.String(),
+		"elapsedMs":   elapsed.Milliseconds(),
 	}
 
 	if execution.FinishedAt != nil {

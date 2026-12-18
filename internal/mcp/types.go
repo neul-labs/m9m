@@ -7,7 +7,12 @@ import (
 )
 
 // Protocol version
-const ProtocolVersion = "2024-11-05"
+const ProtocolVersion = "2025-06-18"
+
+// SupportedProtocolVersions lists the protocol revisions this server can
+// speak, newest first. A client asking for one of them gets it echoed back;
+// anything else is answered with ProtocolVersion.
+var SupportedProtocolVersions = []string{"2025-06-18", "2025-03-26", "2024-11-05"}
 
 // JSONRPCVersion is the JSON-RPC version used by MCP
 const JSONRPCVersion = "2.0"
@@ -53,15 +58,15 @@ const (
 
 // MCP-specific error codes
 const (
-	ErrCodeWorkflowNotFound  = -32001
-	ErrCodeExecutionFailed   = -32002
-	ErrCodeCredentialDenied  = -32003
-	ErrCodeValidationFailed  = -32004
-	ErrCodePluginError       = -32005
-	ErrCodeResourceNotFound  = -32006
-	ErrCodeScheduleError     = -32007
-	ErrCodeNodeNotFound      = -32008
-	ErrCodeTimeout           = -32009
+	ErrCodeWorkflowNotFound = -32001
+	ErrCodeExecutionFailed  = -32002
+	ErrCodeCredentialDenied = -32003
+	ErrCodeValidationFailed = -32004
+	ErrCodePluginError      = -32005
+	ErrCodeResourceNotFound = -32006
+	ErrCodeScheduleError    = -32007
+	ErrCodeNodeNotFound     = -32008
+	ErrCodeTimeout          = -32009
 )
 
 // NewError creates a new Error
@@ -138,13 +143,26 @@ type InitializeResult struct {
 	ProtocolVersion string             `json:"protocolVersion"`
 	Capabilities    ServerCapabilities `json:"capabilities"`
 	ServerInfo      ServerInfo         `json:"serverInfo"`
+	Instructions    string             `json:"instructions,omitempty"`
 }
 
 // Tool represents an MCP tool definition
 type Tool struct {
-	Name        string                 `json:"name"`
-	Description string                 `json:"description,omitempty"`
-	InputSchema map[string]interface{} `json:"inputSchema"`
+	Name         string                 `json:"name"`
+	Title        string                 `json:"title,omitempty"`
+	Description  string                 `json:"description,omitempty"`
+	InputSchema  map[string]interface{} `json:"inputSchema"`
+	OutputSchema map[string]interface{} `json:"outputSchema,omitempty"`
+	Annotations  *ToolAnnotations       `json:"annotations,omitempty"`
+}
+
+// ToolAnnotations are behavioural hints for clients (MCP 2025-06-18).
+type ToolAnnotations struct {
+	Title           string `json:"title,omitempty"`
+	ReadOnlyHint    bool   `json:"readOnlyHint"`
+	DestructiveHint bool   `json:"destructiveHint"`
+	IdempotentHint  bool   `json:"idempotentHint,omitempty"`
+	OpenWorldHint   bool   `json:"openWorldHint"`
 }
 
 // ListToolsResult is returned for tools/list
@@ -156,12 +174,14 @@ type ListToolsResult struct {
 type CallToolParams struct {
 	Name      string                 `json:"name"`
 	Arguments map[string]interface{} `json:"arguments,omitempty"`
+	Meta      map[string]interface{} `json:"_meta,omitempty"`
 }
 
 // CallToolResult is returned after a tool call
 type CallToolResult struct {
-	Content []ContentBlock `json:"content"`
-	IsError bool           `json:"isError,omitempty"`
+	Content           []ContentBlock `json:"content"`
+	StructuredContent interface{}    `json:"structuredContent,omitempty"`
+	IsError           bool           `json:"isError,omitempty"`
 }
 
 // ContentBlock is a piece of content in a tool result
@@ -208,8 +228,28 @@ func SuccessContent(text string) *CallToolResult {
 // SuccessJSON creates a success result with JSON
 func SuccessJSON(v interface{}) *CallToolResult {
 	return &CallToolResult{
-		Content: []ContentBlock{JSONContent(v)},
+		Content:           []ContentBlock{JSONContent(v)},
+		StructuredContent: StructuredObject(v),
 	}
+}
+
+// StructuredObject converts v into a JSON object suitable for
+// structuredContent. MCP requires an object, so arrays and scalars are
+// wrapped as {"result": v}.
+func StructuredObject(v interface{}) interface{} {
+	data, err := json.Marshal(v)
+	if err != nil {
+		return nil
+	}
+	var obj map[string]interface{}
+	if err := json.Unmarshal(data, &obj); err == nil && obj != nil {
+		return obj
+	}
+	var any interface{}
+	if err := json.Unmarshal(data, &any); err != nil {
+		return nil
+	}
+	return map[string]interface{}{"result": any}
 }
 
 // Resource represents an MCP resource
@@ -317,6 +357,6 @@ type GetPromptResult struct {
 
 // PromptMessage is a message in a prompt
 type PromptMessage struct {
-	Role    string        `json:"role"` // "user" or "assistant"
-	Content ContentBlock  `json:"content"`
+	Role    string       `json:"role"` // "user" or "assistant"
+	Content ContentBlock `json:"content"`
 }

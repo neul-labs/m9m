@@ -2,13 +2,14 @@ package tools
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"time"
 
+	"github.com/google/uuid"
 	"github.com/neul-labs/m9m/internal/mcp"
 	"github.com/neul-labs/m9m/internal/model"
 	"github.com/neul-labs/m9m/internal/storage"
-	"github.com/google/uuid"
 )
 
 // WorkflowTools provides workflow management tools
@@ -175,58 +176,22 @@ func (t *WorkflowCreateTool) Execute(ctx context.Context, args map[string]interf
 	nodesArg := GetArray(args, "nodes")
 	connectionsArg := GetMap(args, "connections")
 
-	// Parse nodes
-	nodes := make([]model.Node, 0)
-	for i, n := range nodesArg {
-		nodeMap, ok := n.(map[string]interface{})
-		if !ok {
-			continue
-		}
-
-		node := model.Node{
-			ID:         fmt.Sprintf("node_%d", i),
-			Name:       GetString(nodeMap, "name"),
-			Type:       GetString(nodeMap, "type"),
-			Parameters: GetMap(nodeMap, "parameters"),
-		}
-
-		if pos := GetArray(nodeMap, "position"); len(pos) >= 2 {
-			x, _ := pos[0].(float64)
-			y, _ := pos[1].(float64)
-			node.Position = []int{int(x), int(y)}
-		} else {
-			// Default position
-			node.Position = []int{250 + i*200, 300}
-		}
-
-		nodes = append(nodes, node)
+	// Parse nodes and connections with the lenient n8n parser so
+	// typeVersion, credentials, ids, webhookId etc. survive.
+	raw, err := json.Marshal(map[string]interface{}{"nodes": nodesArg, "connections": connectionsArg})
+	if err != nil {
+		return mcp.ErrorContent(err.Error()), nil
 	}
-
-	// Parse connections
-	connections := make(map[string]model.Connections)
-	for sourceName, conns := range connectionsArg {
-		if connMap, ok := conns.(map[string]interface{}); ok {
-			nodeConns := model.Connections{}
-			if mainConns, ok := connMap["main"].([]interface{}); ok {
-				for _, mc := range mainConns {
-					if connArr, ok := mc.([]interface{}); ok {
-						var connList []model.Connection
-						for _, c := range connArr {
-							if cm, ok := c.(map[string]interface{}); ok {
-								connList = append(connList, model.Connection{
-									Node:  GetString(cm, "node"),
-									Type:  GetStringOr(cm, "type", "main"),
-									Index: GetInt(cm, "index"),
-								})
-							}
-						}
-						nodeConns.Main = append(nodeConns.Main, connList)
-					}
-				}
-			}
-			connections[sourceName] = nodeConns
+	parsed, report, err := ParseN8nWorkflow(raw, nil)
+	if err != nil {
+		return mcp.ErrorContent(err.Error()), nil
+	}
+	for _, is := range report.Issues {
+		if is.Severity == "error" {
+			return mcp.ErrorContent(fmt.Sprintf("Invalid workflow: %s %s. Run workflow_validate for details.", is.Node, is.Message)), nil
 		}
 	}
+	nodes, connections := parsed.Nodes, parsed.Connections
 
 	// Parse tags
 	var tags []string

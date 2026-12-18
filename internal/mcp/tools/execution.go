@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"github.com/neul-labs/m9m/pkg/observability"
 	"sync"
 	"time"
 
@@ -108,7 +109,8 @@ func (t *ExecutionRunTool) Execute(ctx context.Context, args map[string]interfac
 	// Save initial execution state
 	_ = t.storage.SaveExecution(execution)
 
-	// Execute workflow
+	// Execute workflow (the execution id becomes the trace's conversation id)
+	ctx = observability.WithExecutionID(ctx, execution.ID)
 	result, err := engine.ExecuteWorkflowWithContext(ctx, t.engine, workflow, inputData)
 	executionErr := engine.ResolveExecutionError(result, err)
 
@@ -217,7 +219,8 @@ func (t *ExecutionRunAsyncTool) Execute(ctx context.Context, args map[string]int
 	_ = t.manager.storage.SaveExecution(execution)
 
 	// Run async
-	execCtx, cancel := context.WithCancel(context.Background())
+	// Detach from the request's cancellation but keep its trace context.
+	execCtx, cancel := context.WithCancel(observability.WithExecutionID(context.WithoutCancel(ctx), executionId))
 	t.manager.mu.Lock()
 	t.manager.cancels[executionId] = cancel
 	t.manager.mu.Unlock()
@@ -485,6 +488,7 @@ func (t *ExecutionRetryTool) Execute(ctx context.Context, args map[string]interf
 		inputData = []model.DataItem{{JSON: map[string]interface{}{}}}
 	}
 
+	ctx = observability.WithExecutionID(ctx, execution.ID)
 	result, err := engine.ExecuteWorkflowWithContext(ctx, t.engine, workflow, inputData)
 	executionErr := engine.ResolveExecutionError(result, err)
 

@@ -77,7 +77,8 @@ func RegisterAll(eng engine.WorkflowEngine) {
 	register(ai.NewAnthropicNode(), "@n8n/n8n-nodes-langchain.anthropic", "n8n-nodes-base.anthropic")
 
 	// Core nodes
-	register(core.NewStartNode(), "n8n-nodes-base.start")
+	// n8n's manual trigger is the modern equivalent of Start.
+	register(core.NewStartNode(), "n8n-nodes-base.start", "n8n-nodes-base.manualTrigger")
 
 	// Cloud nodes
 	register(aws.NewLambdaOperationsNode(), "n8n-nodes-base.awsLambda")

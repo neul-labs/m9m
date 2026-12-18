@@ -82,7 +82,7 @@ func RegisterWorkflowResources(server *mcp.Server, store storage.WorkflowStorage
 	server.RegisterResourceTemplate(mcp.ResourceTemplate{
 		URITemplate: "m9m://executions/{id}/logs",
 		Name:        "Execution Logs",
-		Description: "Detailed logs for an execution (same as debug_execution_logs with level=detailed)",
+		Description: "Detailed logs for an execution (same as execution_logs_get with level=detailed)",
 		MimeType:    "application/json",
 	}, func(_ context.Context, uri string) (*mcp.ReadResourceResult, error) {
 		id := resourceVar("m9m://executions/{id}/logs", uri, "id")

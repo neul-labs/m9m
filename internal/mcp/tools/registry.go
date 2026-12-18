@@ -3,6 +3,7 @@ package tools
 
 import (
 	"context"
+	"sort"
 	"sync"
 
 	"github.com/neul-labs/m9m/internal/mcp"
@@ -63,33 +64,47 @@ func (r *Registry) List() []Tool {
 	return tools
 }
 
-// ListDefinitions returns MCP tool definitions for all registered tools
+// ListDefinitions returns MCP tool definitions for all registered tools,
+// sorted by name.
 func (r *Registry) ListDefinitions() []mcp.Tool {
 	r.mu.RLock()
 	defer r.mu.RUnlock()
 
 	tools := make([]mcp.Tool, 0, len(r.tools))
 	for _, tool := range r.tools {
-		tools = append(tools, mcp.Tool{
-			Name:        tool.Name(),
-			Description: tool.Description(),
-			InputSchema: tool.InputSchema(),
-		})
+		tools = append(tools, Definition(tool))
 	}
+	sort.Slice(tools, func(i, j int) bool { return tools[i].Name < tools[j].Name })
 	return tools
 }
 
-// RegisterAll registers all tools with an MCP server
+// RegisterAll registers every tool with an MCP server.
 func (r *Registry) RegisterAll(server *mcp.Server) {
+	r.RegisterSelected(server, Selection{Spec: "all"})
+}
+
+// RegisterSelected registers the tools the selection allows, with their
+// annotations, and their legacy names as hidden aliases. It returns the
+// number of tools registered.
+func (r *Registry) RegisterSelected(server *mcp.Server, sel Selection) int {
 	r.mu.RLock()
 	defer r.mu.RUnlock()
 
+	n := 0
 	for name, tool := range r.tools {
+		if !sel.Allows(name) {
+			continue
+		}
 		t := tool // capture for closure
-		server.RegisterTool(name, func(ctx context.Context, args map[string]interface{}) (*mcp.CallToolResult, error) {
+		server.RegisterToolDef(Definition(t), func(ctx context.Context, args map[string]interface{}) (*mcp.CallToolResult, error) {
 			return t.Execute(ctx, args)
 		})
+		for _, alias := range MetaFor(name).Aliases {
+			server.RegisterAlias(alias, name)
+		}
+		n++
 	}
+	return n
 }
 
 // BaseTool provides common functionality for tools

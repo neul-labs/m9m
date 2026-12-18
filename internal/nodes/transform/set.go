@@ -44,13 +44,14 @@ func (s *SetNode) ValidateParameters(params map[string]interface{}) error {
 	}
 	
 	// Check if assignments exist
-	assignments, ok := params["assignments"]
-	if !ok {
-		return s.CreateError("assignments parameter is required", nil)
+	if _, hasAssignments := params["assignments"]; !hasAssignments {
+		if _, hasValues := params["values"]; !hasValues {
+			return s.CreateError("assignments parameter is required", nil)
+		}
 	}
-	
+
 	// Check if assignments is an array
-	assignmentsArr, ok := assignments.([]interface{})
+	assignmentsArr, ok := setAssignments(params)
 	if !ok {
 		return s.CreateError("assignments must be an array", nil)
 	}
@@ -82,7 +83,7 @@ func (s *SetNode) Execute(inputData []model.DataItem, nodeParams map[string]inte
 	}
 
 	// Get assignments
-	assignments, ok := nodeParams["assignments"].([]interface{})
+	assignments, ok := setAssignments(nodeParams)
 	if !ok {
 		return nil, s.CreateError("assignments parameter is required", nil)
 	}
@@ -180,4 +181,28 @@ func (s *SetNode) Execute(inputData []model.DataItem, nodeParams map[string]inte
 	}
 	
 	return result, nil
+}
+// setAssignments returns the Set node's assignments in any of the shapes
+// n8n exports:
+//   - m9m / flat:      "assignments": [{name, value}]
+//   - n8n Set v3.3+:   "assignments": {"assignments": [{id, name, value, type}]}
+//   - n8n Set v1/v2:   "values": {"string": [{name, value}], "number": [...], "boolean": [...]}
+func setAssignments(params map[string]interface{}) ([]interface{}, bool) {
+	switch a := params["assignments"].(type) {
+	case []interface{}:
+		return a, true
+	case map[string]interface{}:
+		inner, ok := a["assignments"].([]interface{})
+		return inner, ok
+	}
+	if values, ok := params["values"].(map[string]interface{}); ok {
+		var out []interface{}
+		for _, kind := range []string{"string", "number", "boolean"} {
+			if list, ok := values[kind].([]interface{}); ok {
+				out = append(out, list...)
+			}
+		}
+		return out, true
+	}
+	return nil, false
 }

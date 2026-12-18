@@ -1,113 +1,58 @@
-# MCP Integration - Claude Code for Workflow Automation
+# MCP Integration: n8n-compatible workflows from Claude Code and Codex
 
-m9m includes a built-in MCP (Model Context Protocol) server that enables Claude Code to orchestrate workflows conversationally. This transforms workflow automation into a natural language interface.
+`m9m mcp` is a Model Context Protocol server built into the main `m9m` binary. It gives Claude Code, Codex and any other MCP client n8n-compatible workflows, local or on m9m-cloud: import an n8n export, run it, debug it, or author new workflows in n8n JSON.
 
-## Overview
+- **Local by default.** No account and no network. It uses the embedded engine and `~/.m9m/data` (the same database as `m9m serve`). If the `m9m service` daemon is running, it uses the daemon's current workspace instead, so the CLI, daemon and MCP share state.
+- **Cloud optional.** After `m9m login` and `m9m use cloud`, the same tools target `https://m9m-cloud.neullabs.com` through the REST API. For CI, set `M9M_API_URL` and `M9M_API_KEY`.
+- **Protocol** `2025-06-18` (older clients negotiate down). Tools are named `<noun>_<verb>`, carry `readOnlyHint`/`destructiveHint` annotations, and return `structuredContent` plus text. The server also offers `prompts/list` (`build_workflow`, `debug_execution`) and `m9m://` resources.
 
-The MCP server exposes m9m's full workflow automation capabilities through 37 tools across 7 categories, allowing Claude Code to:
-
-- **Discover** available node types and their capabilities
-- **Execute** quick actions (HTTP requests, Slack messages, AI completions)
-- **Create** complex multi-node workflows
-- **Monitor** execution status and debug failures
-- **Extend** the platform with custom JavaScript or REST-based nodes
-
-## Installation
-
-### Building the MCP Server
+## Install
 
 ```bash
-# From the m9m repository root
-go build -o mcp-server ./cmd/mcp-server
+# Claude Code (plugin, includes the skills)
+claude plugin install m9m@neul-labs
+# ...or just the MCP server
+claude mcp add --scope user m9m -- m9m mcp
 
-# Verify the build
-./mcp-server --version
-# Output: m9m-mcp-server version 1.0.0
+# Codex: prints the [mcp_servers.m9m] snippet; --write adds it to ~/.codex/config.toml
+m9m setup codex
 ```
 
-### Configuring Claude Code
+No `m9m` on PATH? Use `npx -y m9m-cli mcp` as the command.
 
-Add the MCP server to your Claude Code configuration:
-
-**macOS/Linux**: `~/.claude/claude_desktop_config.json`
-**Windows**: `%APPDATA%\Claude\claude_desktop_config.json`
-
-```json
-{
-  "mcpServers": {
-    "m9m": {
-      "command": "/absolute/path/to/mcp-server",
-      "args": ["--data", "/path/to/data/directory"]
-    }
-  }
-}
-```
-
-Restart Claude Code to load the MCP server.
-
-## Server Modes
-
-The MCP server supports two operational modes:
-
-### Local Mode (Default)
-
-Runs a complete m9m instance locally with persistent storage.
-
-```bash
-# SQLite storage (default)
-./mcp-server
-# Creates ./data/m9m.db automatically
-
-# Explicit SQLite path
-./mcp-server --db /path/to/m9m.db
-
-# PostgreSQL storage
-./mcp-server --postgres "postgres://user:pass@localhost:5432/m9m"
-
-# Custom data directory
-./mcp-server --data /var/lib/m9m
-```
-
-**Use Local Mode when:**
-- Developing and testing workflows
-- Running on a single machine
-- You want a self-contained setup
-
-### Cloud Mode
-
-Connects to a remote m9m API server, delegating all operations.
-
-The m9m server requires sign-in, so give the MCP server an API key (create
-one in the web UI or with `POST /api/v1/api-keys`, see
-[API Authentication](../../documentation/docs/api/authentication.md)). It is
-sent as `X-API-Key` on every request.
-
-```bash
-# Connect to cloud m9m instance
-M9M_API_KEY=... ./mcp-server --api-url https://m9m.example.com
-
-# Or read the key from a file
-M9M_API_KEY_FILE=/run/secrets/m9m_api_key ./mcp-server --api-url https://m9m.example.com
-
-# Connect to local m9m API server
-M9M_API_KEY=... ./mcp-server --api-url http://localhost:8080
-```
-
-**Use Cloud Mode when:**
-- Connecting to a shared team instance
-- Working with production workflows
-- The m9m server is running elsewhere (Kubernetes, Docker, etc.)
-
-## Command-Line Options
+## Flags
 
 | Flag | Description | Default |
 |------|-------------|---------|
-| `--db` | SQLite database path | `./data/m9m.db` |
-| `--postgres` | PostgreSQL connection URL | - |
-| `--api-url` | Remote m9m API URL (cloud mode) | - |
-| `--data` | Data directory for storage and plugins | `./data` |
+| `--tools` | `default` (curated set of 25 or fewer), `all`, or a comma-separated list of tool names | `default` |
+| `--read-only` | Expose only read-only tools | off |
+| `--profile` | Profile (`local`, `cloud`, or a self-hosted profile); overrides `M9M_PROFILE`/`NEUL_PROFILE`/`current` | resolved |
+| `--trace` | Export OTLP traces to a local LMStore on `localhost:4317` | off |
+| `--data` | Data directory (`M9M_DATA_DIR`) | `~/.m9m/data` |
+| `--db` | SQLite database path | `{data}/m9m.db` |
+| `--postgres` | PostgreSQL URL (`M9M_DB_POSTGRES_URL`) | - |
 | `--plugins` | Plugin directory | `{data}/plugins` |
-| `--version` | Show version and exit | - |
+| `--no-daemon` | Ignore the running daemon's workspace | off |
+| `--api-url` | Remote m9m API (credential from `M9M_API_KEY`) | - |
+
+The global `--workspace NAME` flag points the server at a named workspace's database.
+
+`cmd/mcp-server` remains as a deprecated shim with the old flags. It defaults to `--tools all`.
+
+## Default tool set
+
+`workflow_import`, `workflow_list`, `workflow_get`, `workflow_create`, `workflow_update`, `workflow_delete`, `workflow_validate`, `workflow_activate`, `workflow_deactivate`, `execution_run`, `execution_run_async`, `execution_get`, `execution_list`, `execution_wait`, `execution_cancel`, `execution_logs_get`, `node_list`, `node_get`, `node_search`, `plugin_list`, `plugin_create_js`, `auth_status`, `traces_query`.
+
+Run `--tools all` to get every tool below. The old names (`node_list`, `execution_logs_get`, `slack_send`, `openai_chat`, ...) still work as hidden aliases.
+
+### Importing n8n workflows
+
+`workflow_import` takes the JSON n8n produces ("Download", or `n8n export:workflow`), either one workflow or an array. It reports:
+- node types this engine does not have (see `node_list` for the registered set),
+- non-`main` connections, such as LangChain sub-nodes, which m9m doesn't run,
+- credential references you need to recreate in m9m.
+
+With `dryRun: true` it only checks. It won't save an incompatible workflow unless you pass `force: true`.
 
 ## Available Tools
 
@@ -117,9 +62,9 @@ Explore available node types and their capabilities.
 
 | Tool | Description |
 |------|-------------|
-| `node_types_list` | List all available node types grouped by category |
-| `node_type_get` | Get detailed schema for a specific node type |
-| `node_categories_list` | List all node categories |
+| `node_list` | List all available node types grouped by category |
+| `node_get` | Get detailed schema for a specific node type |
+| `node_category_list` | List all node categories |
 | `node_search` | Search nodes by name or description |
 
 **Example:**
@@ -135,11 +80,11 @@ Execute single operations without creating a full workflow.
 | Tool | Description |
 |------|-------------|
 | `http_request` | Make HTTP requests (GET, POST, PUT, DELETE) |
-| `send_slack` | Send messages to Slack channels |
-| `send_discord` | Send messages to Discord channels |
-| `ai_openai` | Get completions from OpenAI models |
-| `ai_anthropic` | Get completions from Anthropic models |
-| `transform_data` | Transform data using expressions |
+| `slack_send` | Send messages to Slack channels |
+| `discord_send` | Send messages to Discord channels |
+| `openai_chat` | Get completions from OpenAI models |
+| `anthropic_chat` | Get completions from Anthropic models |
+| `data_transform` | Transform data using expressions |
 
 **Example:**
 ```
@@ -195,11 +140,11 @@ Investigate execution issues and performance.
 
 | Tool | Description |
 |------|-------------|
-| `debug_execution_logs` | Get detailed execution logs |
-| `debug_node_output` | Get output from a specific node |
-| `debug_list_events` | List audit events |
-| `debug_performance` | Get performance metrics |
-| `debug_live_status` | Get real-time execution status |
+| `execution_logs_get` | Get detailed execution logs |
+| `execution_node_output_get` | Get output from a specific node |
+| `execution_event_list` | List audit events |
+| `execution_performance_get` | Get performance metrics |
+| `execution_status_get` | Get real-time execution status |
 
 **Log Detail Levels:**
 - `summary` - High-level execution flow
@@ -209,7 +154,7 @@ Investigate execution issues and performance.
 **Example:**
 ```
 You: "My workflow failed, show me what went wrong"
-Claude: [Uses debug_execution_logs with level="detailed" to find the error]
+Claude: [Uses execution_logs_get with level="detailed" to find the error]
 ```
 
 ### 6. Plugin Management (6 tools)
@@ -241,7 +186,7 @@ Besides tools, the server exposes read-only MCP resources. They return JSON (`ap
 | `m9m://workflows/{id}` | The full workflow definition |
 | `m9m://executions` | Up to 50 recent executions and `total` |
 | `m9m://executions/{id}` | A single execution |
-| `m9m://executions/{id}/logs` | Execution logs, as `debug_execution_logs` returns them with `level: "detailed"` |
+| `m9m://executions/{id}/logs` | Execution logs, as `execution_logs_get` returns them with `level: "detailed"` |
 
 `resources/list` returns the two concrete resources (`m9m://workflows`, `m9m://executions`); `resources/templates/list` returns all five templates. Reading an unknown ID returns a resource-not-found error (code `-32006`). For filtering and paging, use the `workflow_list` and `execution_list` tools.
 
@@ -301,7 +246,7 @@ authType: apiKey
                           │ JSON-RPC over stdio
 ┌─────────────────────────▼───────────────────────────────────┐
 │                   MCP Server                                 │
-│              (cmd/mcp-server)                                │
+│              (m9m mcp)                                       │
 ├─────────────────────────────────────────────────────────────┤
 │  ┌─────────────┐  ┌─────────────┐  ┌─────────────────────┐  │
 │  │ Tool        │  │ Transport   │  │ Mode Selection      │  │
@@ -372,15 +317,15 @@ create tickets. Parameters: title (required), description (optional).
 ### MCP Server Not Connecting
 
 1. Verify the path in `claude_desktop_config.json` is absolute
-2. Ensure the binary has execute permissions: `chmod +x mcp-server`
-3. Check logs: `./mcp-server 2>&1 | head -20`
+2. Ensure the binary has execute permissions: `m9m mcp --help` runs (the binary is on PATH)
+3. Check logs: `m9m mcp 2>&1 | head -20`
 
 ### Database Errors
 
 ```bash
 # Reset SQLite database
 rm ./data/m9m.db
-./mcp-server  # Creates fresh database
+m9m mcp  # Creates fresh database
 
 # Test PostgreSQL connection
 psql "postgres://user:pass@localhost/m9m" -c "SELECT 1"

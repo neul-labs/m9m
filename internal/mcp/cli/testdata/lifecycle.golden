@@ -1,0 +1,1155 @@
+--> {"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"golden","version":"1"}}}
+<-- {
+  "jsonrpc": "2.0",
+  "id": 1,
+  "result": {
+    "protocolVersion": "2025-06-18",
+    "capabilities": {
+      "tools": {},
+      "resources": {},
+      "prompts": {},
+      "logging": {}
+    },
+    "serverInfo": {
+      "name": "m9m",
+      "version": "test"
+    },
+    "instructions": "m9m runs n8n-compatible workflow JSON. This server targets a local m9m engine (no account, no network). Typical loop: node_search/node_get to find node types, workflow_validate then workflow_create, execution_run (or execution_run_async + execution_wait), and execution_logs_get to debug failures. Expressions use n8n syntax, e.g. {{ $json.field }}."
+  }
+}
+
+--> {"jsonrpc":"2.0","method":"notifications/initialized"}
+<-- (no response)
+
+--> {"jsonrpc":"2.0","id":2,"method":"tools/list"}
+<-- {
+  "jsonrpc": "2.0",
+  "id": 2,
+  "result": {
+    "tools": [
+      {
+        "name": "auth_status",
+        "title": "Auth status",
+        "description": "Show which m9m profile this MCP server uses (local or cloud), the org, and whether you are logged in. Never returns tokens. To switch, the user runs `m9m login` / `m9m use \u003cprofile\u003e` and restarts the MCP server.",
+        "inputSchema": {
+          "properties": {},
+          "type": "object"
+        },
+        "outputSchema": {
+          "type": "object"
+        },
+        "annotations": {
+          "title": "Auth status",
+          "readOnlyHint": true,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        }
+      },
+      {
+        "name": "execution_cancel",
+        "title": "Cancel execution",
+        "description": "Cancel a running workflow execution.",
+        "inputSchema": {
+          "properties": {
+            "executionId": {
+              "description": "Execution ID to cancel",
+              "type": "string"
+            }
+          },
+          "required": [
+            "executionId"
+          ],
+          "type": "object"
+        },
+        "outputSchema": {
+          "type": "object"
+        },
+        "annotations": {
+          "title": "Cancel execution",
+          "readOnlyHint": false,
+          "destructiveHint": true,
+          "openWorldHint": false
+        }
+      },
+      {
+        "name": "execution_get",
+        "title": "Get execution",
+        "description": "Get details of a workflow execution including status, data, and timing.",
+        "inputSchema": {
+          "properties": {
+            "executionId": {
+              "description": "Execution ID to get",
+              "type": "string"
+            }
+          },
+          "required": [
+            "executionId"
+          ],
+          "type": "object"
+        },
+        "outputSchema": {
+          "type": "object"
+        },
+        "annotations": {
+          "title": "Get execution",
+          "readOnlyHint": true,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        }
+      },
+      {
+        "name": "execution_list",
+        "title": "List executions",
+        "description": "List workflow executions with optional filtering.",
+        "inputSchema": {
+          "properties": {
+            "limit": {
+              "default": 50,
+              "description": "Maximum number of results",
+              "type": "integer"
+            },
+            "offset": {
+              "default": 0,
+              "description": "Offset for pagination",
+              "type": "integer"
+            },
+            "status": {
+              "description": "Filter by status",
+              "enum": [
+                "running",
+                "completed",
+                "failed",
+                "cancelled"
+              ],
+              "type": "string"
+            },
+            "workflowId": {
+              "description": "Filter by workflow ID",
+              "type": "string"
+            }
+          },
+          "type": "object"
+        },
+        "outputSchema": {
+          "type": "object"
+        },
+        "annotations": {
+          "title": "List executions",
+          "readOnlyHint": true,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        }
+      },
+      {
+        "name": "execution_logs_get",
+        "title": "Get execution logs",
+        "description": "Get detailed logs for a workflow execution including node-by-node outputs, timing, and any errors.",
+        "inputSchema": {
+          "properties": {
+            "executionId": {
+              "description": "Execution ID to get logs for",
+              "type": "string"
+            },
+            "level": {
+              "description": "Detail level for logs",
+              "enum": [
+                "summary",
+                "detailed",
+                "verbose"
+              ],
+              "type": "string"
+            },
+            "nodeFilter": {
+              "description": "Filter logs for a specific node name",
+              "type": "string"
+            }
+          },
+          "required": [
+            "executionId"
+          ],
+          "type": "object"
+        },
+        "outputSchema": {
+          "type": "object"
+        },
+        "annotations": {
+          "title": "Get execution logs",
+          "readOnlyHint": true,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        }
+      },
+      {
+        "name": "execution_run",
+        "title": "Run workflow (sync)",
+        "description": "Execute a workflow immediately and return the result. For long-running workflows, use execution_run_async.",
+        "inputSchema": {
+          "properties": {
+            "inputData": {
+              "description": "Input data to pass to the workflow",
+              "items": {
+                "type": "object"
+              },
+              "type": "array"
+            },
+            "workflowId": {
+              "description": "ID of the workflow to execute",
+              "type": "string"
+            }
+          },
+          "required": [
+            "workflowId"
+          ],
+          "type": "object"
+        },
+        "outputSchema": {
+          "type": "object"
+        },
+        "annotations": {
+          "title": "Run workflow (sync)",
+          "readOnlyHint": false,
+          "destructiveHint": false,
+          "openWorldHint": true
+        }
+      },
+      {
+        "name": "execution_run_async",
+        "title": "Run workflow (async)",
+        "description": "Execute a workflow asynchronously. Returns immediately with an execution ID that can be polled for status.",
+        "inputSchema": {
+          "properties": {
+            "inputData": {
+              "description": "Input data to pass to the workflow",
+              "items": {
+                "type": "object"
+              },
+              "type": "array"
+            },
+            "workflowId": {
+              "description": "ID of the workflow to execute",
+              "type": "string"
+            }
+          },
+          "required": [
+            "workflowId"
+          ],
+          "type": "object"
+        },
+        "outputSchema": {
+          "type": "object"
+        },
+        "annotations": {
+          "title": "Run workflow (async)",
+          "readOnlyHint": false,
+          "destructiveHint": false,
+          "openWorldHint": true
+        }
+      },
+      {
+        "name": "execution_wait",
+        "title": "Wait for execution",
+        "description": "Wait for a workflow execution to complete. Polls until completion or timeout.",
+        "inputSchema": {
+          "properties": {
+            "executionId": {
+              "description": "Execution ID to wait for",
+              "type": "string"
+            },
+            "pollMs": {
+              "default": 500,
+              "description": "Polling interval in milliseconds",
+              "type": "integer"
+            },
+            "timeoutMs": {
+              "default": 60000,
+              "description": "Maximum time to wait in milliseconds",
+              "type": "integer"
+            }
+          },
+          "required": [
+            "executionId"
+          ],
+          "type": "object"
+        },
+        "outputSchema": {
+          "type": "object"
+        },
+        "annotations": {
+          "title": "Wait for execution",
+          "readOnlyHint": true,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        }
+      },
+      {
+        "name": "node_get",
+        "title": "Get node type",
+        "description": "Get a node type's details: display name, category, inputs/outputs and parameter properties.",
+        "inputSchema": {
+          "properties": {
+            "nodeType": {
+              "description": "Node type name (e.g., 'n8n-nodes-base.httpRequest')",
+              "type": "string"
+            }
+          },
+          "required": [
+            "nodeType"
+          ],
+          "type": "object"
+        },
+        "outputSchema": {
+          "type": "object"
+        },
+        "annotations": {
+          "title": "Get node type",
+          "readOnlyHint": true,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        }
+      },
+      {
+        "name": "node_list",
+        "title": "List node types",
+        "description": "List the node types registered in this m9m engine (built-in and plugins). Optionally filter by category. Use node_get for a node's parameters.",
+        "inputSchema": {
+          "properties": {
+            "category": {
+              "description": "Filter by category (see node_category_list)",
+              "type": "string"
+            }
+          },
+          "type": "object"
+        },
+        "outputSchema": {
+          "type": "object"
+        },
+        "annotations": {
+          "title": "List node types",
+          "readOnlyHint": true,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        }
+      },
+      {
+        "name": "node_search",
+        "title": "Search node types",
+        "description": "Search registered node types by name, display name or description. Case-insensitive.",
+        "inputSchema": {
+          "properties": {
+            "query": {
+              "description": "Search query (matches against name and description)",
+              "type": "string"
+            }
+          },
+          "required": [
+            "query"
+          ],
+          "type": "object"
+        },
+        "outputSchema": {
+          "type": "object"
+        },
+        "annotations": {
+          "title": "Search node types",
+          "readOnlyHint": true,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        }
+      },
+      {
+        "name": "plugin_create_js",
+        "title": "Create JavaScript node plugin",
+        "description": "Create a custom JavaScript node using the Goja runtime. The node will be immediately available for use in workflows.",
+        "inputSchema": {
+          "properties": {
+            "category": {
+              "description": "Node category",
+              "enum": [
+                "transform",
+                "trigger",
+                "action",
+                "integration"
+              ],
+              "type": "string"
+            },
+            "code": {
+              "description": "JavaScript code with module.exports = { description, execute, validateParameters }.\nExample:\nmodule.exports = {\n  description: { name: 'My Node', description: 'Does something', category: 'transform' },\n  execute: function(inputData, nodeParams) {\n    return inputData.map(item =\u003e ({ json: { ...item.json, processed: true } }));\n  }\n};",
+              "type": "string"
+            },
+            "description": {
+              "description": "Description of what the node does",
+              "type": "string"
+            },
+            "name": {
+              "description": "Node name (will become n8n-nodes-base.\u003cname\u003e)",
+              "type": "string"
+            },
+            "parameters": {
+              "description": "Parameter definitions",
+              "items": {
+                "properties": {
+                  "default": {},
+                  "name": {
+                    "type": "string"
+                  },
+                  "required": {
+                    "type": "boolean"
+                  },
+                  "type": {
+                    "type": "string"
+                  }
+                },
+                "type": "object"
+              },
+              "type": "array"
+            }
+          },
+          "required": [
+            "name",
+            "code"
+          ],
+          "type": "object"
+        },
+        "outputSchema": {
+          "type": "object"
+        },
+        "annotations": {
+          "title": "Create JavaScript node plugin",
+          "readOnlyHint": false,
+          "destructiveHint": false,
+          "openWorldHint": false
+        }
+      },
+      {
+        "name": "plugin_list",
+        "title": "List plugins",
+        "description": "List all installed custom plugins with their types and status.",
+        "inputSchema": {
+          "properties": {
+            "type": {
+              "description": "Filter by plugin type",
+              "enum": [
+                "javascript",
+                "grpc",
+                "rest"
+              ],
+              "type": "string"
+            }
+          },
+          "type": "object"
+        },
+        "outputSchema": {
+          "type": "object"
+        },
+        "annotations": {
+          "title": "List plugins",
+          "readOnlyHint": true,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        }
+      },
+      {
+        "name": "traces_query",
+        "title": "Query traces (LMQL)",
+        "description": "Query m9m traces in LMStore with LMQL (read-only). Results are limited to m9m spans (service.name = \"m9m\") in your org. Spans: workflow.run {name} (m9m.workflow.id, m9m.execution.id), node.execute {type} (m9m.node.name, m9m.node.type), chat {model} (gen_ai.request.model, gen_ai.usage.input_tokens, gen_ai.usage.output_tokens). Example: from spans() | where span.attributes.gen_ai.operation.name = \"chat\" | summarize calls = count(), input_tokens = sum(span.attributes.gen_ai.usage.input_tokens) by span.attributes.gen_ai.request.model. Use `from spans()` or `from traces()`; SQL is not supported.",
+        "inputSchema": {
+          "properties": {
+            "limit": {
+              "default": 100,
+              "description": "Maximum rows to return (max 1000)",
+              "type": "integer"
+            },
+            "query": {
+              "description": "LMQL query, e.g. from spans() | where span.status matches \"^error\" | select span.name, span.attributes.m9m.execution.id",
+              "type": "string"
+            }
+          },
+          "required": [
+            "query"
+          ],
+          "type": "object"
+        },
+        "outputSchema": {
+          "type": "object"
+        },
+        "annotations": {
+          "title": "Query traces (LMQL)",
+          "readOnlyHint": true,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": true
+        }
+      },
+      {
+        "name": "workflow_activate",
+        "title": "Activate workflow",
+        "description": "Activate a workflow so it can respond to triggers.",
+        "inputSchema": {
+          "properties": {
+            "id": {
+              "description": "Workflow ID to activate",
+              "type": "string"
+            }
+          },
+          "required": [
+            "id"
+          ],
+          "type": "object"
+        },
+        "outputSchema": {
+          "type": "object"
+        },
+        "annotations": {
+          "title": "Activate workflow",
+          "readOnlyHint": false,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        }
+      },
+      {
+        "name": "workflow_create",
+        "title": "Create workflow",
+        "description": "Create a new workflow with nodes and connections. Returns the created workflow with its ID.",
+        "inputSchema": {
+          "properties": {
+            "active": {
+              "default": false,
+              "description": "Whether the workflow is active",
+              "type": "boolean"
+            },
+            "connections": {
+              "description": "Node connections mapping source node to targets",
+              "type": "object"
+            },
+            "description": {
+              "description": "Workflow description",
+              "type": "string"
+            },
+            "name": {
+              "description": "Workflow name",
+              "type": "string"
+            },
+            "nodes": {
+              "description": "Array of node definitions",
+              "items": {
+                "properties": {
+                  "name": {
+                    "description": "Node name (unique within workflow)",
+                    "type": "string"
+                  },
+                  "parameters": {
+                    "description": "Node parameters",
+                    "type": "object"
+                  },
+                  "position": {
+                    "description": "Position [x, y]",
+                    "type": "array"
+                  },
+                  "type": {
+                    "description": "Node type (e.g., n8n-nodes-base.httpRequest)",
+                    "type": "string"
+                  }
+                },
+                "type": "object"
+              },
+              "type": "array"
+            },
+            "tags": {
+              "description": "Workflow tags",
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            }
+          },
+          "required": [
+            "name",
+            "nodes"
+          ],
+          "type": "object"
+        },
+        "outputSchema": {
+          "type": "object"
+        },
+        "annotations": {
+          "title": "Create workflow",
+          "readOnlyHint": false,
+          "destructiveHint": false,
+          "openWorldHint": false
+        }
+      },
+      {
+        "name": "workflow_deactivate",
+        "title": "Deactivate workflow",
+        "description": "Deactivate a workflow so it stops responding to triggers.",
+        "inputSchema": {
+          "properties": {
+            "id": {
+              "description": "Workflow ID to deactivate",
+              "type": "string"
+            }
+          },
+          "required": [
+            "id"
+          ],
+          "type": "object"
+        },
+        "outputSchema": {
+          "type": "object"
+        },
+        "annotations": {
+          "title": "Deactivate workflow",
+          "readOnlyHint": false,
+          "destructiveHint": true,
+          "idempotentHint": true,
+          "openWorldHint": false
+        }
+      },
+      {
+        "name": "workflow_delete",
+        "title": "Delete workflow",
+        "description": "Delete a workflow by ID. This action cannot be undone.",
+        "inputSchema": {
+          "properties": {
+            "id": {
+              "description": "Workflow ID to delete",
+              "type": "string"
+            }
+          },
+          "required": [
+            "id"
+          ],
+          "type": "object"
+        },
+        "outputSchema": {
+          "type": "object"
+        },
+        "annotations": {
+          "title": "Delete workflow",
+          "readOnlyHint": false,
+          "destructiveHint": true,
+          "openWorldHint": false
+        }
+      },
+      {
+        "name": "workflow_get",
+        "title": "Get workflow",
+        "description": "Get a specific workflow by ID with full details including nodes and connections.",
+        "inputSchema": {
+          "properties": {
+            "id": {
+              "description": "Workflow ID",
+              "type": "string"
+            }
+          },
+          "required": [
+            "id"
+          ],
+          "type": "object"
+        },
+        "outputSchema": {
+          "type": "object"
+        },
+        "annotations": {
+          "title": "Get workflow",
+          "readOnlyHint": true,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        }
+      },
+      {
+        "name": "workflow_import",
+        "title": "Import n8n workflow JSON",
+        "description": "Import an n8n workflow export (the JSON from n8n's \"Download\" / `n8n export:workflow`) unchanged. Reports node types this m9m engine does not support, non-main (LangChain) connections and credential references. Use dryRun to check compatibility without saving. Accepts a single workflow or an array of workflows.",
+        "inputSchema": {
+          "properties": {
+            "dryRun": {
+              "default": false,
+              "description": "Only report compatibility; do not save",
+              "type": "boolean"
+            },
+            "force": {
+              "default": false,
+              "description": "Save even when unsupported nodes or errors are found",
+              "type": "boolean"
+            },
+            "name": {
+              "description": "Override the workflow name (single workflow only)",
+              "type": "string"
+            },
+            "workflow": {
+              "description": "The n8n workflow JSON: an object, an array of workflow objects, or a JSON string"
+            }
+          },
+          "required": [
+            "workflow"
+          ],
+          "type": "object"
+        },
+        "outputSchema": {
+          "type": "object"
+        },
+        "annotations": {
+          "title": "Import n8n workflow JSON",
+          "readOnlyHint": false,
+          "destructiveHint": false,
+          "openWorldHint": false
+        }
+      },
+      {
+        "name": "workflow_list",
+        "title": "List workflows",
+        "description": "List all workflows with optional filtering by active status, search term, or tags.",
+        "inputSchema": {
+          "properties": {
+            "active": {
+              "description": "Filter by active status",
+              "type": "boolean"
+            },
+            "limit": {
+              "default": 50,
+              "description": "Maximum number of results",
+              "type": "integer"
+            },
+            "offset": {
+              "default": 0,
+              "description": "Offset for pagination",
+              "type": "integer"
+            },
+            "search": {
+              "description": "Search term to filter by name or description",
+              "type": "string"
+            },
+            "tags": {
+              "description": "Filter by tags",
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            }
+          },
+          "type": "object"
+        },
+        "outputSchema": {
+          "type": "object"
+        },
+        "annotations": {
+          "title": "List workflows",
+          "readOnlyHint": true,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        }
+      },
+      {
+        "name": "workflow_update",
+        "title": "Update workflow",
+        "description": "Update an existing workflow. Only provided fields will be updated.",
+        "inputSchema": {
+          "properties": {
+            "connections": {
+              "description": "Updated connections",
+              "type": "object"
+            },
+            "description": {
+              "description": "New description",
+              "type": "string"
+            },
+            "id": {
+              "description": "Workflow ID to update",
+              "type": "string"
+            },
+            "name": {
+              "description": "New workflow name",
+              "type": "string"
+            },
+            "nodes": {
+              "description": "Updated nodes",
+              "items": {
+                "type": "object"
+              },
+              "type": "array"
+            },
+            "tags": {
+              "description": "Updated tags",
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            }
+          },
+          "required": [
+            "id"
+          ],
+          "type": "object"
+        },
+        "outputSchema": {
+          "type": "object"
+        },
+        "annotations": {
+          "title": "Update workflow",
+          "readOnlyHint": false,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        }
+      },
+      {
+        "name": "workflow_validate",
+        "title": "Validate workflow",
+        "description": "Validate a workflow structure before saving. Checks for node types, connections, and potential issues.",
+        "inputSchema": {
+          "properties": {
+            "connections": {
+              "description": "Node connections",
+              "type": "object"
+            },
+            "name": {
+              "description": "Workflow name",
+              "type": "string"
+            },
+            "nodes": {
+              "description": "Array of node definitions",
+              "items": {
+                "type": "object"
+              },
+              "type": "array"
+            }
+          },
+          "required": [
+            "nodes"
+          ],
+          "type": "object"
+        },
+        "outputSchema": {
+          "type": "object"
+        },
+        "annotations": {
+          "title": "Validate workflow",
+          "readOnlyHint": true,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        }
+      }
+    ]
+  }
+}
+
+--> {"jsonrpc":"2.0","id":3,"method":"prompts/list"}
+<-- {
+  "jsonrpc": "2.0",
+  "id": 3,
+  "result": {
+    "prompts": [
+      {
+        "name": "build_workflow",
+        "description": "Design, validate, create and test-run an m9m (n8n-compatible) workflow for a goal.",
+        "arguments": [
+          {
+            "name": "goal",
+            "description": "What the workflow should do",
+            "required": true
+          }
+        ]
+      },
+      {
+        "name": "debug_execution",
+        "description": "Find out why an m9m execution failed and propose a fix.",
+        "arguments": [
+          {
+            "name": "executionId",
+            "description": "The failed execution's ID",
+            "required": true
+          }
+        ]
+      }
+    ]
+  }
+}
+
+--> {"jsonrpc":"2.0","id":4,"method":"tools/call","params":{"name":"workflow_validate","arguments":{"workflow":{"name":"hello","nodes":[{"name":"Start","type":"n8n-nodes-base.start","typeVersion":1,"position":[0,0],"parameters":{}},{"name":"Set","type":"n8n-nodes-base.set","typeVersion":1,"position":[200,0],"parameters":{"assignments":{"assignments":[{"name":"greeting","value":"hello","type":"string"}]}}}],"connections":{"Start":{"main":[[{"node":"Set","type":"main","index":0}]]}}}}}}
+<-- {
+  "jsonrpc": "2.0",
+  "id": 4,
+  "result": {
+    "content": [
+      {
+        "type": "text",
+        "text": "{\n  \"errors\": [\n    \"Workflow must have at least one node\"\n  ],\n  \"valid\": false,\n  \"warnings\": []\n}"
+      }
+    ],
+    "structuredContent": {
+      "errors": [
+        "Workflow must have at least one node"
+      ],
+      "valid": false,
+      "warnings": []
+    }
+  }
+}
+
+--> {"jsonrpc":"2.0","id":5,"method":"tools/call","params":{"name":"workflow_create","arguments":{"name":"hello","nodes":[{"name":"Start","type":"n8n-nodes-base.start","typeVersion":1,"position":[0,0],"parameters":{}},{"name":"Set","type":"n8n-nodes-base.set","typeVersion":1,"position":[200,0],"parameters":{"assignments":{"assignments":[{"name":"greeting","value":"hello","type":"string"}]}}}],"connections":{"Start":{"main":[[{"node":"Set","type":"main","index":0}]]}}}}}
+<-- {
+  "jsonrpc": "2.0",
+  "id": 5,
+  "result": {
+    "content": [
+      {
+        "type": "text",
+        "text": "{\n  \"message\": \"Workflow 'hello' created with ID: <uuid>\",\n  \"success\": true,\n  \"workflow\": {\n    \"id\": \"<uuid>\",\n    \"name\": \"hello\",\n    \"active\": false,\n    \"nodes\": [\n      {\n        \"id\": \"node_0\",\n        \"name\": \"Start\",\n        \"type\": \"n8n-nodes-base.start\",\n        \"typeVersion\": 1,\n        \"position\": [\n          0,\n          0\n        ],\n        \"parameters\": {}\n      },\n      {\n        \"id\": \"node_1\",\n        \"name\": \"Set\",\n        \"type\": \"n8n-nodes-base.set\",\n        \"typeVersion\": 1,\n        \"position\": [\n          200,\n          0\n        ],\n        \"parameters\": {\n          \"assignments\": {\n            \"assignments\": [\n              {\n                \"name\": \"greeting\",\n                \"type\": \"string\",\n                \"value\": \"hello\"\n              }\n            ]\n          }\n        }\n      }\n    ],\n    \"connections\": {\n      \"Start\": {\n        \"main\": [\n          [\n            {\n              \"node\": \"Set\",\n              \"type\": \"main\",\n              \"index\": 0\n            }\n          ]\n        ]\n      }\n    },\n    \"createdAt\": \"<time>\",\n    \"updatedAt\": \"<time>\",\n    \"workspaceId\": \"<uuid>\"\n  }\n}"
+      }
+    ],
+    "structuredContent": {
+      "message": "Workflow 'hello' created with ID: <uuid>",
+      "success": true,
+      "workflow": {
+        "active": false,
+        "connections": {
+          "Start": {
+            "main": [
+              [
+                {
+                  "index": 0,
+                  "node": "Set",
+                  "type": "main"
+                }
+              ]
+            ]
+          }
+        },
+        "createdAt": "<time>",
+        "id": "<uuid>",
+        "name": "hello",
+        "nodes": [
+          {
+            "id": "node_0",
+            "name": "Start",
+            "parameters": {},
+            "position": [
+              0,
+              0
+            ],
+            "type": "n8n-nodes-base.start",
+            "typeVersion": 1
+          },
+          {
+            "id": "node_1",
+            "name": "Set",
+            "parameters": {
+              "assignments": {
+                "assignments": [
+                  {
+                    "name": "greeting",
+                    "type": "string",
+                    "value": "hello"
+                  }
+                ]
+              }
+            },
+            "position": [
+              200,
+              0
+            ],
+            "type": "n8n-nodes-base.set",
+            "typeVersion": 1
+          }
+        ],
+        "updatedAt": "<time>",
+        "workspaceId": "<uuid>"
+      }
+    }
+  }
+}
+
+--> {"jsonrpc":"2.0","id":6,"method":"tools/call","params":{"name":"execution_run","arguments":{"workflowId":"{{wf}}"}}}
+<-- {
+  "jsonrpc": "2.0",
+  "id": 6,
+  "result": {
+    "content": [
+      {
+        "type": "text",
+        "text": "{\n  \"data\": [\n    {\n      \"json\": {\n        \"greeting\": \"hello\"\n      }\n    }\n  ],\n  \"duration\": \"<dur>\",\n  \"executionId\": \"<uuid>\",\n  \"finishedAt\": \"<time>\",\n  \"startedAt\": \"<time>\",\n  \"status\": \"completed\",\n  \"workflowId\": \"<uuid>\"\n}"
+      }
+    ],
+    "structuredContent": {
+      "data": [
+        {
+          "json": {
+            "greeting": "hello"
+          }
+        }
+      ],
+      "duration": "<dur>",
+      "executionId": "<uuid>",
+      "finishedAt": "<time>",
+      "startedAt": "<time>",
+      "status": "completed",
+      "workflowId": "<uuid>"
+    }
+  }
+}
+
+--> {"jsonrpc":"2.0","id":7,"method":"tools/call","params":{"name":"workflow_list","arguments":{}}}
+<-- {
+  "jsonrpc": "2.0",
+  "id": 7,
+  "result": {
+    "content": [
+      {
+        "type": "text",
+        "text": "{\n  \"limit\": 50,\n  \"offset\": 0,\n  \"total\": 1,\n  \"workflows\": [\n    {\n      \"active\": false,\n      \"createdAt\": \"<time>\",\n      \"description\": \"\",\n      \"id\": \"<uuid>\",\n      \"name\": \"hello\",\n      \"nodeCount\": 2,\n      \"tags\": null,\n      \"updatedAt\": \"<time>\"\n    }\n  ]\n}"
+      }
+    ],
+    "structuredContent": {
+      "limit": 50,
+      "offset": 0,
+      "total": 1,
+      "workflows": [
+        {
+          "active": false,
+          "createdAt": "<time>",
+          "description": "",
+          "id": "<uuid>",
+          "name": "hello",
+          "nodeCount": 2,
+          "tags": null,
+          "updatedAt": "<time>"
+        }
+      ]
+    }
+  }
+}
+
+--> {"jsonrpc":"2.0","id":8,"method":"tools/call","params":{"name":"workflow_import","arguments":{"workflow":"{\n  \"name\": \"Webhook to Slack (n8n export)\",\n  \"nodes\": [\n    {\n      \"parameters\": {},\n      \"id\": \"a1b2c3d4-0001-4000-8000-000000000001\",\n      \"name\": \"When clicking 'Test workflow'\",\n      \"type\": \"n8n-nodes-base.manualTrigger\",\n      \"typeVersion\": 1,\n      \"position\": [\n        240,\n        300\n      ]\n    },\n    {\n      \"parameters\": {\n        \"assignments\": {\n          \"assignments\": [\n            {\n              \"id\": \"x1\",\n              \"name\": \"text\",\n              \"value\": \"hello from n8n\",\n              \"type\": \"string\"\n            }\n          ]\n        },\n        \"options\": {}\n      },\n      \"id\": \"a1b2c3d4-0002-4000-8000-000000000002\",\n      \"name\": \"Edit Fields\",\n      \"type\": \"n8n-nodes-base.set\",\n      \"typeVersion\": 3.4,\n      \"position\": [\n        460,\n        300\n      ]\n    },\n    {\n      \"parameters\": {\n        \"channel\": \"#general\",\n        \"text\": \"={{ $json.text }}\"\n      },\n      \"id\": \"a1b2c3d4-0003-4000-8000-000000000003\",\n      \"name\": \"Slack\",\n      \"type\": \"n8n-nodes-base.slack\",\n      \"typeVersion\": 2.2,\n      \"position\": [\n        680.5,\n        300\n      ],\n      \"credentials\": {\n        \"slackApi\": {\n          \"id\": \"7\",\n          \"name\": \"Slack account\"\n        }\n      }\n    },\n    {\n      \"parameters\": {\n        \"operation\": \"append\",\n        \"base\": {\n          \"__rl\": true,\n          \"value\": \"appXXX\",\n          \"mode\": \"id\"\n        },\n        \"table\": {\n          \"__rl\": true,\n          \"value\": \"tblXXX\",\n          \"mode\": \"id\"\n        }\n      },\n      \"id\": \"a1b2c3d4-0004-4000-8000-000000000004\",\n      \"name\": \"Airtable\",\n      \"type\": \"n8n-nodes-base.airtable\",\n      \"typeVersion\": 2.1,\n      \"position\": [\n        900,\n        300\n      ]\n    }\n  ],\n  \"connections\": {\n    \"When clicking 'Test workflow'\": {\n      \"main\": [\n        [\n          {\n            \"node\": \"Edit Fields\",\n            \"type\": \"main\",\n            \"index\": 0\n          }\n        ]\n      ]\n    },\n    \"Edit Fields\": {\n      \"main\": [\n        [\n          {\n            \"node\": \"Slack\",\n            \"type\": \"main\",\n            \"index\": 0\n          }\n        ]\n      ]\n    },\n    \"Slack\": {\n      \"main\": [\n        [\n          {\n            \"node\": \"Airtable\",\n            \"type\": \"main\",\n            \"index\": 0\n          }\n        ]\n      ]\n    }\n  },\n  \"active\": false,\n  \"settings\": {\n    \"executionOrder\": \"v1\"\n  },\n  \"tags\": [\n    {\n      \"name\": \"imported\"\n    }\n  ],\n  \"pinData\": {}\n}","dryRun":true}}}
+<-- {
+  "jsonrpc": "2.0",
+  "id": 8,
+  "result": {
+    "content": [
+      {
+        "type": "text",
+        "text": "Checked 1 workflow(s) (dry run); some are not fully supported (see report.issues)"
+      },
+      {
+        "type": "text",
+        "text": "{\n  \"compatible\": false,\n  \"workflows\": [\n    {\n      \"name\": \"Webhook to Slack (n8n export)\",\n      \"report\": {\n        \"supported\": false,\n        \"nodeCount\": 4,\n        \"unsupportedNodes\": [\n          \"n8n-nodes-base.airtable\"\n        ],\n        \"issues\": [\n          {\n            \"severity\": \"warning\",\n            \"node\": \"Slack\",\n            \"message\": \"references n8n credentials; create matching m9m credentials before running\"\n          },\n          {\n            \"severity\": \"error\",\n            \"message\": \"node type n8n-nodes-base.airtable is not available in this m9m engine (see node_search, or build it with plugin_create_js)\"\n          }\n        ]\n      },\n      \"saved\": false\n    }\n  ]\n}"
+      }
+    ],
+    "structuredContent": {
+      "compatible": false,
+      "workflows": [
+        {
+          "name": "Webhook to Slack (n8n export)",
+          "report": {
+            "issues": [
+              {
+                "message": "references n8n credentials; create matching m9m credentials before running",
+                "node": "Slack",
+                "severity": "warning"
+              },
+              {
+                "message": "node type n8n-nodes-base.airtable is not available in this m9m engine (see node_search, or build it with plugin_create_js)",
+                "severity": "error"
+              }
+            ],
+            "nodeCount": 4,
+            "supported": false,
+            "unsupportedNodes": [
+              "n8n-nodes-base.airtable"
+            ]
+          },
+          "saved": false
+        }
+      ]
+    }
+  }
+}
+
+--> {"jsonrpc":"2.0","id":9,"method":"tools/call","params":{"name":"node_types_list","arguments":{"category":"flow"}}}
+<-- {
+  "jsonrpc": "2.0",
+  "id": 9,
+  "result": {
+    "content": [
+      {
+        "type": "text",
+        "text": "{\n  \"count\": 1,\n  \"nodeTypes\": [\n    {\n      \"name\": \"n8n-nodes-base.switch\",\n      \"displayName\": \"Switch\",\n      \"description\": \"Route data based on conditions\",\n      \"category\": \"Flow Control\"\n    }\n  ]\n}"
+      }
+    ],
+    "structuredContent": {
+      "count": 1,
+      "nodeTypes": [
+        {
+          "category": "Flow Control",
+          "description": "Route data based on conditions",
+          "displayName": "Switch",
+          "name": "n8n-nodes-base.switch"
+        }
+      ]
+    }
+  }
+}
+
+--> {"jsonrpc":"2.0","id":10,"method":"tools/call","params":{"name":"auth_status","arguments":{}}}
+<-- {
+  "jsonrpc": "2.0",
+  "id": 10,
+  "result": {
+    "content": [
+      {
+        "type": "text",
+        "text": "profile=local backend=local:<path> loggedIn=false"
+      },
+      {
+        "type": "text",
+        "text": "{\n  \"profile\": \"local\",\n  \"kind\": \"local\",\n  \"backend\": \"local:<path>\",\n  \"loggedIn\": false,\n  \"hint\": \"Local profile: no account needed. Run `m9m login` then `m9m use cloud` to target m9m-cloud.\"\n}"
+      }
+    ],
+    "structuredContent": {
+      "backend": "<backend>",
+      "hint": "Local profile: no account needed. Run `m9m login` then `m9m use cloud` to target m9m-cloud.",
+      "kind": "local",
+      "loggedIn": false,
+      "profile": "local"
+    }
+  }
+}
+
+--> {"jsonrpc":"2.0","id":11,"method":"tools/call","params":{"name":"no_such_tool","arguments":{}}}
+<-- {
+  "jsonrpc": "2.0",
+  "id": 11,
+  "error": {
+    "code": -32602,
+    "message": "Unknown tool: no_such_tool"
+  }
+}
+
+--> {"jsonrpc":"2.0","id":12,"method":"tools/call","params":{"name":"workflow_get","arguments":{"id":"missing"}}}
+<-- {
+  "jsonrpc": "2.0",
+  "id": 12,
+  "result": {
+    "content": [
+      {
+        "type": "text",
+        "text": "Failed to get workflow: workflow not found: missing"
+      }
+    ],
+    "isError": true
+  }
+}
+

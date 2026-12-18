@@ -1,4 +1,4 @@
-package main
+package cli
 
 import (
 	"bytes"
@@ -8,6 +8,7 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+	"strings"
 	"time"
 
 	"github.com/neul-labs/m9m/internal/connections"
@@ -26,21 +27,42 @@ type RemoteClient struct {
 	httpClient *http.Client
 }
 
-// apiKeyTransport adds the m9m API key to every request.
-type apiKeyTransport struct {
-	apiKey string
-	base   http.RoundTripper
+// TokenFunc returns the bearer credential for the next request: a Neul
+// access token (refreshed as needed) or an m9m/Neul API key. "" sends no
+// Authorization header.
+type TokenFunc func(ctx context.Context) (string, error)
+
+// bearerTransport adds "Authorization: Bearer <token>" to every request.
+// The m9m server accepts JWTs (HS256 or Neul OIDC) and API keys there.
+type bearerTransport struct {
+	token TokenFunc
+	base  http.RoundTripper
 }
 
-func (t *apiKeyTransport) RoundTrip(req *http.Request) (*http.Response, error) {
+func (t *bearerTransport) RoundTrip(req *http.Request) (*http.Response, error) {
+	tok, err := t.token(req.Context())
+	if err != nil {
+		return nil, fmt.Errorf("authenticating to the m9m API: %w (run `m9m login`)", err)
+	}
 	req = req.Clone(req.Context())
-	req.Header.Set("X-API-Key", t.apiKey)
+	if tok != "" {
+		req.Header.Set("Authorization", "Bearer "+tok)
+	}
 	return t.base.RoundTrip(req)
 }
 
-// NewRemoteClient creates a new remote client for cloud mode. A non-empty
-// apiKey is sent as X-API-Key on every request.
-func NewRemoteClient(apiURL string, apiKey string) (*RemoteClient, error) {
+// StaticToken returns a TokenFunc for a fixed API key.
+func StaticToken(key string) TokenFunc {
+	return func(context.Context) (string, error) { return key, nil }
+}
+
+// ErrNotSupportedRemote is returned for storage operations the m9m REST
+// API does not expose (tags, workspaces, raw key-value).
+var ErrNotSupportedRemote = fmt.Errorf("not supported against a remote m9m API")
+
+// NewRemoteClient creates a client for the m9m REST API at apiURL. Every
+// request carries the bearer token from token (may be nil).
+func NewRemoteClient(apiURL string, token TokenFunc) (*RemoteClient, error) {
 	// Validate URL
 	parsed, err := url.Parse(apiURL)
 	if err != nil {
@@ -54,12 +76,12 @@ func NewRemoteClient(apiURL string, apiKey string) (*RemoteClient, error) {
 	httpClient := &http.Client{
 		Timeout: 30 * time.Second,
 	}
-	if apiKey != "" {
-		httpClient.Transport = &apiKeyTransport{apiKey: apiKey, base: http.DefaultTransport}
+	if token != nil {
+		httpClient.Transport = &bearerTransport{token: token, base: http.DefaultTransport}
 	}
 
 	return &RemoteClient{
-		baseURL:    apiURL,
+		baseURL:    strings.TrimRight(apiURL, "/"),
 		httpClient: httpClient,
 	}, nil
 }
@@ -238,108 +260,50 @@ func (c *RemoteClient) DeleteCredential(id string) error {
 
 // Tag operations
 
-func (c *RemoteClient) SaveTag(tag *storage.Tag) error {
-	return c.post("/api/v1/tags", tag, tag)
-}
+// Tags have no REST routes on the m9m server; tag workflows through the
+// workflow's own "tags" field instead.
 
-func (c *RemoteClient) GetTag(id string) (*storage.Tag, error) {
-	var tag storage.Tag
-	if err := c.get(fmt.Sprintf("/api/v1/tags/%s", id), &tag); err != nil {
-		return nil, err
-	}
-	return &tag, nil
-}
+func (c *RemoteClient) SaveTag(tag *storage.Tag) error { return ErrNotSupportedRemote }
 
-func (c *RemoteClient) ListTags() ([]*storage.Tag, error) {
-	var response struct {
-		Tags []*storage.Tag `json:"tags"`
-	}
-	if err := c.get("/api/v1/tags", &response); err == nil {
-		if response.Tags != nil {
-			return response.Tags, nil
-		}
-	}
+func (c *RemoteClient) GetTag(id string) (*storage.Tag, error) { return nil, ErrNotSupportedRemote }
 
-	var tags []*storage.Tag
-	if err := c.get("/api/v1/tags", &tags); err != nil {
-		return nil, err
-	}
-	return tags, nil
-}
+func (c *RemoteClient) ListTags() ([]*storage.Tag, error) { return []*storage.Tag{}, nil }
 
-func (c *RemoteClient) UpdateTag(id string, tag *storage.Tag) error {
-	tag.ID = id
-	return c.put(fmt.Sprintf("/api/v1/tags/%s", id), tag, tag)
-}
+func (c *RemoteClient) UpdateTag(id string, tag *storage.Tag) error { return ErrNotSupportedRemote }
 
-func (c *RemoteClient) DeleteTag(id string) error {
-	return c.delete(fmt.Sprintf("/api/v1/tags/%s", id))
-}
+func (c *RemoteClient) DeleteTag(id string) error { return ErrNotSupportedRemote }
 
 // Workspace operations
-//
-// The remote API surface for workspaces is not yet defined. These stubs let
-// the RemoteClient satisfy storage.WorkflowStorage; once the workspaces
-// REST endpoints are implemented the bodies become real HTTP calls.
+// Workspaces: on a remote server the tenant is decided by the credential
+// (the Neul token's org claim), so the client only ever sees its own
+// default workspace.
 
-func (c *RemoteClient) SaveWorkspace(ws *tenancy.Workspace) error {
-	return c.post("/api/v1/workspaces", ws, nil)
-}
+func (c *RemoteClient) SaveWorkspace(ws *tenancy.Workspace) error { return ErrNotSupportedRemote }
 
 func (c *RemoteClient) GetWorkspace(id string) (*tenancy.Workspace, error) {
-	var ws tenancy.Workspace
-	if err := c.get("/api/v1/workspaces/"+id, &ws); err != nil {
-		return nil, err
+	if id == tenancy.DefaultID {
+		return &tenancy.Workspace{ID: tenancy.DefaultID, Name: "default"}, nil
 	}
-	return &ws, nil
+	return nil, fmt.Errorf("workspace %s: %w", id, ErrNotSupportedRemote)
 }
 
 func (c *RemoteClient) ListWorkspaces() ([]*tenancy.Workspace, error) {
-	var out []*tenancy.Workspace
-	if err := c.get("/api/v1/workspaces", &out); err != nil {
-		return nil, err
-	}
-	return out, nil
+	ws, _ := c.GetWorkspace(tenancy.DefaultID)
+	return []*tenancy.Workspace{ws}, nil
 }
 
-func (c *RemoteClient) DeleteWorkspace(id string) error {
-	return c.delete("/api/v1/workspaces/" + id)
-}
+func (c *RemoteClient) DeleteWorkspace(id string) error { return ErrNotSupportedRemote }
 
-// Raw key-value operations
+// Raw key-value storage is server-internal (webhooks); it is not exposed
+// over REST.
 
-func (c *RemoteClient) SaveRaw(key string, value []byte) error {
-	return c.post("/api/v1/raw/"+key, value, nil)
-}
+func (c *RemoteClient) SaveRaw(key string, value []byte) error { return ErrNotSupportedRemote }
 
-func (c *RemoteClient) GetRaw(key string) ([]byte, error) {
-	resp, err := c.httpClient.Get(c.baseURL + "/api/v1/raw/" + key)
-	if err != nil {
-		return nil, err
-	}
-	defer resp.Body.Close()
+func (c *RemoteClient) GetRaw(key string) ([]byte, error) { return nil, ErrNotSupportedRemote }
 
-	if resp.StatusCode == http.StatusNotFound {
-		return nil, fmt.Errorf("key not found: %s", key)
-	}
-	if resp.StatusCode != http.StatusOK {
-		return nil, fmt.Errorf("API error: %s", resp.Status)
-	}
+func (c *RemoteClient) ListKeys(prefix string) ([]string, error) { return []string{}, nil }
 
-	return io.ReadAll(resp.Body)
-}
-
-func (c *RemoteClient) ListKeys(prefix string) ([]string, error) {
-	var keys []string
-	if err := c.get("/api/v1/raw?prefix="+url.QueryEscape(prefix), &keys); err != nil {
-		return nil, err
-	}
-	return keys, nil
-}
-
-func (c *RemoteClient) DeleteRaw(key string) error {
-	return c.delete("/api/v1/raw/" + key)
-}
+func (c *RemoteClient) DeleteRaw(key string) error { return ErrNotSupportedRemote }
 
 func (c *RemoteClient) Close() error {
 	// HTTP client doesn't need explicit closing

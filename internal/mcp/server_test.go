@@ -22,7 +22,7 @@ func TestHandleRequest(t *testing.T) {
 	}{
 		{"ping", "ping", "", map[string]interface{}{}, 0},
 		{"call", "tools/call", `{"name":"echo","arguments":{"message":"hello"}}`, &CallToolResult{Content: []ContentBlock{TextContent("hello")}}, 0},
-		{"unknown tool", "tools/call", `{"name":"absent"}`, nil, -32601},
+		{"unknown tool", "tools/call", `{"name":"absent"}`, nil, -32602},
 		{"unknown method", "absent", "", nil, -32601},
 		{"invalid arguments", "tools/call", `{"name":"echo","arguments":42}`, nil, -32602},
 		{"read", "resources/read", `{"uri":"m9m://runs/42"}`, &ReadResourceResult{Contents: []ResourceContent{{URI: "m9m://runs/42", Text: "ready"}}}, 0},
