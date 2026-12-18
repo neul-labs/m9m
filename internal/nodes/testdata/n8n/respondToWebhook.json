@@ -1,0 +1,77 @@
+{
+  "name": "Webhook echo with Respond to Webhook",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "echo",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "0b7f2c4e-8a51-4f0e-9d3c-1a2b3c4d5e01",
+      "name": "Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [0, 0],
+      "webhookId": "6f1d8a3e-2b4c-4d5e-8f90-aa11bb22cc33"
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={\n  \"greeting\": \"Hello {{ $json.body.name }}\",\n  \"method\": \"{{ $json.method }}\"\n}",
+        "options": {
+          "responseCode": 201,
+          "responseHeaders": {
+            "entries": [
+              {
+                "name": "X-Powered-By",
+                "value": "m9m"
+              }
+            ]
+          }
+        }
+      },
+      "id": "0b7f2c4e-8a51-4f0e-9d3c-1a2b3c4d5e02",
+      "name": "Respond to Webhook",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [220, 0]
+    },
+    {
+      "parameters": {
+        "content": "## Echo\nReturns a greeting to the caller.",
+        "height": 200,
+        "width": 300
+      },
+      "id": "0b7f2c4e-8a51-4f0e-9d3c-1a2b3c4d5e03",
+      "name": "Sticky Note",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [-40, -220]
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "Respond to Webhook",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "5d6e7f80-1a2b-4c3d-9e8f-0a1b2c3d4e5f",
+  "meta": {
+    "instanceId": "8c0d1e2f3a4b5c6d7e8f9a0b1c2d3e4f5a6b7c8d9e0f1a2b3c4d5e6f7a8b9c0d"
+  },
+  "id": "Q1w2E3r4T5y6U7i8",
+  "tags": []
+}
