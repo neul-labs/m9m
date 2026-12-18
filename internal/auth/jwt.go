@@ -5,6 +5,7 @@ import (
 	"encoding/base64"
 	"errors"
 	"fmt"
+	"github.com/neul-labs/m9m/internal/ids"
 	"time"
 
 	"github.com/golang-jwt/jwt/v5"
@@ -53,6 +54,9 @@ func (m *JWTManager) GenerateToken(user *User) (string, error) {
 			ExpiresAt: jwt.NewNumericDate(expiresAt),
 			NotBefore: jwt.NewNumericDate(now),
 			Issuer:    m.issuer,
+			// A unique ID keeps two tokens issued in the same second
+			// distinct, so revoking one session cannot revoke another.
+			ID: ids.New("jti"),
 		},
 	}
 
@@ -112,6 +116,9 @@ func (m *JWTManager) RefreshToken(tokenString string) (string, error) {
 			ExpiresAt: jwt.NewNumericDate(expiresAt),
 			NotBefore: jwt.NewNumericDate(now),
 			Issuer:    m.issuer,
+			// A unique ID keeps two tokens issued in the same second
+			// distinct, so revoking one session cannot revoke another.
+			ID: ids.New("jti"),
 		},
 	}
 
