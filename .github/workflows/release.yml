@@ -116,6 +116,14 @@ jobs:
           path: artifacts
           merge-multiple: true
 
+      - name: Set up Helm
+        uses: azure/setup-helm@v4
+
+      - name: Package Helm chart
+        run: |
+          helm lint deploy/helm/m9m
+          helm package deploy/helm/m9m --app-version "${{ needs.get-version.outputs.version }}" -d artifacts
+
       - name: Create Release
         id: create_release
         run: |
@@ -134,7 +142,24 @@ jobs:
           ```
 
           ### Binary
-          Download the binary for your platform below.
+          Download the binary for your platform below. It is the only binary:
+          the MCP server is the `m9m mcp` subcommand (there is no separate
+          `mcp-server` download any more).
+
+          ```bash
+          m9m serve   # HTTP server + web UI
+          m9m mcp     # MCP server over stdio for Claude Code and other agents
+          ```
+
+          ### Kubernetes (Helm)
+          The `m9m-*.tgz` chart is attached below (`deploy/helm/m9m` in the repo):
+          ```bash
+          helm install m9m ./m9m-*.tgz --set postgres.bundled=true
+          ```
+          Docker Compose, Terraform (AWS/GCP/Azure) and air-gapped installs:
+          see `deploy/README.md`. The air-gapped bundle
+          `m9m-airgap-${{ needs.get-version.outputs.version }}.tar.gz` is attached
+          once the image build finishes.
 
           ### npm
           ```bash
@@ -211,6 +236,30 @@ jobs:
           cache-to: type=gha,mode=max
           build-args: |
             VERSION=${{ needs.get-version.outputs.version }}
+
+  airgap-bundle:
+    name: Air-gapped Bundle
+    needs: [get-version, release, docker-release]
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up Helm
+        uses: azure/setup-helm@v4
+
+      - name: Build bundle
+        # Pulls the just-pushed m9m image plus LMStore and Postgres (linux/amd64).
+        # TODO: also bundle the LMStore chart (LMSTORE_CHART) once it is published.
+        run: make airgap-bundle VERSION="${{ needs.get-version.outputs.version }}"
+
+      - name: Upload to release
+        run: gh release upload "${{ github.ref_name }}" "deploy/airgap/dist/m9m-airgap-${{ needs.get-version.outputs.version }}.tar.gz" --clobber
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
   npm-publish:
     name: Publish to npm
