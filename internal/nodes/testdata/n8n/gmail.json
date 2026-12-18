@@ -1,0 +1,100 @@
+{
+  "name": "Welcome email via Gmail",
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "c0a80101-0000-4000-8000-000000000001",
+      "name": "When clicking ‘Test workflow’",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "sendTo": "={{ $json.email }}",
+        "subject": "=Welcome aboard, {{ $json.name }}!",
+        "emailType": "text",
+        "message": "=Hi {{ $json.name }},\n\nYour account is ready.",
+        "options": {
+          "ccList": "team@example.com",
+          "appendAttribution": false
+        }
+      },
+      "id": "3f1d9b2e-6a4c-4e8f-9b1a-2c3d4e5f6a71",
+      "name": "Send welcome email",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.1,
+      "position": [
+        220,
+        0
+      ],
+      "webhookId": "a1b2c3d4-1111-4222-8333-444455556666",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "GmailCred00001",
+          "name": "Gmail account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "get",
+        "messageId": "={{ $json.id }}"
+      },
+      "id": "3f1d9b2e-6a4c-4e8f-9b1a-2c3d4e5f6a72",
+      "name": "Get sent message",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.1,
+      "position": [
+        440,
+        0
+      ],
+      "webhookId": "a1b2c3d4-1111-4222-8333-444455556667",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "GmailCred00001",
+          "name": "Gmail account"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "When clicking ‘Test workflow’": {
+      "main": [
+        [
+          {
+            "node": "Send welcome email",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send welcome email": {
+      "main": [
+        [
+          {
+            "node": "Get sent message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "6f1c2a8e-0b7d-4f1e-9a51-000000000001",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "8d6c4a1f0e2b9c7d5a3f1e0b8c6d4a2f0e9b7c5d3a1f8e6c4b2a0d9f7e5c3b1a"
+  },
+  "id": "Wf0001Export",
+  "tags": []
+}

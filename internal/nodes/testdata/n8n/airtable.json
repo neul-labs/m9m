@@ -1,0 +1,170 @@
+{
+  "name": "Add contact to Airtable",
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "c0a80101-0000-4000-8000-000000000004",
+      "name": "When clicking ‘Test workflow’",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "create",
+        "base": {
+          "__rl": true,
+          "value": "appCRM12345",
+          "mode": "list",
+          "cachedResultName": "CRM",
+          "cachedResultUrl": "https://airtable.com/appCRM12345"
+        },
+        "table": {
+          "__rl": true,
+          "value": "https://airtable.com/appCRM12345/tblContacts01/viwGrid",
+          "mode": "url"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "Name": "={{ $json.name }}",
+            "Email": "={{ $json.email.toLowerCase() }}",
+            "Score": "={{ $json.score }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "Name",
+              "displayName": "Name",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "Email",
+              "displayName": "Email",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "Score",
+              "displayName": "Score",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "number",
+              "readOnly": false,
+              "removed": false
+            }
+          ]
+        },
+        "options": {
+          "typecast": true
+        }
+      },
+      "id": "9e4b2d6f-3c5a-4b7e-8f9a-1b2c3d4e5f61",
+      "name": "Create contact",
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 2.1,
+      "position": [
+        220,
+        0
+      ],
+      "credentials": {
+        "airtableTokenApi": {
+          "id": "AirtableCred01",
+          "name": "Airtable Personal Access Token account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "search",
+        "base": {
+          "__rl": true,
+          "value": "appCRM12345",
+          "mode": "list",
+          "cachedResultName": "CRM",
+          "cachedResultUrl": "https://airtable.com/appCRM12345"
+        },
+        "table": {
+          "__rl": true,
+          "value": "https://airtable.com/appCRM12345/tblContacts01/viwGrid",
+          "mode": "url"
+        },
+        "filterByFormula": "={Email} = '{{ $json.Email }}'",
+        "returnAll": false,
+        "limit": 5,
+        "options": {
+          "fields": [
+            "Name",
+            "Email"
+          ]
+        }
+      },
+      "id": "9e4b2d6f-3c5a-4b7e-8f9a-1b2c3d4e5f62",
+      "name": "Find contact",
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 2.1,
+      "position": [
+        440,
+        0
+      ],
+      "credentials": {
+        "airtableTokenApi": {
+          "id": "AirtableCred01",
+          "name": "Airtable Personal Access Token account"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "When clicking ‘Test workflow’": {
+      "main": [
+        [
+          {
+            "node": "Create contact",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create contact": {
+      "main": [
+        [
+          {
+            "node": "Find contact",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "6f1c2a8e-0b7d-4f1e-9a51-000000000004",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "8d6c4a1f0e2b9c7d5a3f1e0b8c6d4a2f0e9b7c5d3a1f8e6c4b2a0d9f7e5c3b1a"
+  },
+  "id": "Wf0004Export",
+  "tags": []
+}

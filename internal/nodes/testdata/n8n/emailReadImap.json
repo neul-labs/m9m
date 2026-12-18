@@ -1,0 +1,73 @@
+{
+  "name": "Forward new mail to Telegram",
+  "nodes": [
+    {
+      "parameters": {
+        "options": {}
+      },
+      "id": "1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c71",
+      "name": "Email Trigger (IMAP)",
+      "type": "n8n-nodes-base.emailReadImap",
+      "typeVersion": 2.1,
+      "position": [
+        0,
+        0
+      ],
+      "credentials": {
+        "imap": {
+          "id": "ImapCred000001",
+          "name": "IMAP account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "chatId": "-1001234567890",
+        "text": "=New mail from {{ $json.from }}: {{ $json.subject }}",
+        "additionalFields": {
+          "appendAttribution": false
+        }
+      },
+      "id": "1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c72",
+      "name": "Notify",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        220,
+        0
+      ],
+      "webhookId": "c3d4e5f6-3333-4444-8555-666677778888",
+      "credentials": {
+        "telegramApi": {
+          "id": "TelegramCred01",
+          "name": "Telegram account"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Email Trigger (IMAP)": {
+      "main": [
+        [
+          {
+            "node": "Notify",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "6f1c2a8e-0b7d-4f1e-9a51-000000000005",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "8d6c4a1f0e2b9c7d5a3f1e0b8c6d4a2f0e9b7c5d3a1f8e6c4b2a0d9f7e5c3b1a"
+  },
+  "id": "Wf0005Export",
+  "tags": []
+}

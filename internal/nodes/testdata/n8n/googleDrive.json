@@ -1,0 +1,118 @@
+{
+  "name": "Upload and share report",
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "c0a80101-0000-4000-8000-000000000002",
+      "name": "When clicking ‘Test workflow’",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "name": "=report-{{ $json.month }}.csv",
+        "driveId": {
+          "__rl": true,
+          "value": "My Drive",
+          "mode": "list",
+          "cachedResultName": "My Drive",
+          "cachedResultUrl": "https://drive.google.com/drive/my-drive"
+        },
+        "folderId": {
+          "__rl": true,
+          "value": "https://drive.google.com/drive/folders/1FoLdErReP0rTs",
+          "mode": "url"
+        },
+        "options": {}
+      },
+      "id": "5b2e8c1a-7d3f-4a9e-8c2b-1d4e6f8a0b21",
+      "name": "Upload file",
+      "type": "n8n-nodes-base.googleDrive",
+      "typeVersion": 3,
+      "position": [
+        220,
+        0
+      ],
+      "credentials": {
+        "googleDriveOAuth2Api": {
+          "id": "DriveCred00001",
+          "name": "Google Drive account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "share",
+        "fileId": {
+          "__rl": true,
+          "value": "={{ $json.id }}",
+          "mode": "id"
+        },
+        "permissionsUi": {
+          "permissionsValues": {
+            "role": "reader",
+            "type": "user",
+            "emailAddress": "boss@example.com"
+          }
+        },
+        "options": {
+          "emailMessage": "=Report {{ $json.name }} is ready"
+        }
+      },
+      "id": "5b2e8c1a-7d3f-4a9e-8c2b-1d4e6f8a0b22",
+      "name": "Share file",
+      "type": "n8n-nodes-base.googleDrive",
+      "typeVersion": 3,
+      "position": [
+        440,
+        0
+      ],
+      "credentials": {
+        "googleDriveOAuth2Api": {
+          "id": "DriveCred00001",
+          "name": "Google Drive account"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "When clicking ‘Test workflow’": {
+      "main": [
+        [
+          {
+            "node": "Upload file",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Upload file": {
+      "main": [
+        [
+          {
+            "node": "Share file",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "6f1c2a8e-0b7d-4f1e-9a51-000000000002",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "8d6c4a1f0e2b9c7d5a3f1e0b8c6d4a2f0e9b7c5d3a1f8e6c4b2a0d9f7e5c3b1a"
+  },
+  "id": "Wf0002Export",
+  "tags": []
+}

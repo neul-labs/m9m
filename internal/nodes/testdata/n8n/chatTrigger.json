@@ -1,0 +1,68 @@
+{
+  "name": "Chat echo to Telegram",
+  "nodes": [
+    {
+      "parameters": {
+        "options": {}
+      },
+      "id": "3c4d5e6f-7a8b-4c9d-8e0f-1a2b3c4d5e91",
+      "name": "When chat message received",
+      "type": "@n8n/n8n-nodes-langchain.chatTrigger",
+      "typeVersion": 1.1,
+      "position": [
+        0,
+        0
+      ],
+      "webhookId": "e5f6a7b8-5555-4666-8777-888899990000"
+    },
+    {
+      "parameters": {
+        "chatId": "42",
+        "text": "=[{{ $json.sessionId }}] {{ $json.chatInput }}",
+        "additionalFields": {
+          "appendAttribution": false
+        }
+      },
+      "id": "3c4d5e6f-7a8b-4c9d-8e0f-1a2b3c4d5e92",
+      "name": "Relay",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        220,
+        0
+      ],
+      "webhookId": "f6a7b8c9-6666-4777-8888-999900001111",
+      "credentials": {
+        "telegramApi": {
+          "id": "TelegramCred01",
+          "name": "Telegram account"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "When chat message received": {
+      "main": [
+        [
+          {
+            "node": "Relay",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "6f1c2a8e-0b7d-4f1e-9a51-000000000007",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "8d6c4a1f0e2b9c7d5a3f1e0b8c6d4a2f0e9b7c5d3a1f8e6c4b2a0d9f7e5c3b1a"
+  },
+  "id": "Wf0007Export",
+  "tags": []
+}
