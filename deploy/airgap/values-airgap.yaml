@@ -1,0 +1,18 @@
+# Values that install.sh applies on top of the chart defaults.
+# install.sh sets image.registry and postgres.image.registry to the internal
+# registry on the command line.
+
+extraEnv:
+  # Turns off update checks, telemetry and every call to *.neullabs.com.
+  - name: NEUL_OFFLINE
+    value: "1"
+
+auth:
+  # An air-gapped cluster cannot reach https://api.neullabs.com. Point OIDC at
+  # an IdP inside the network (install.sh --oidc-issuer), or switch to apiKey
+  # with auth.apiKeys.existingSecret.
+  mode: oidc
+  oidc:
+    issuer: ""
+    audience: m9m
+    tenantClaim: org

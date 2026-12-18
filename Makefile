@@ -148,3 +148,8 @@ help:
 	@echo "  dev                 - Run backend in development mode"
 	@echo ""
 	@echo "  help                - Show this help"
+
+# Air-gapped install bundle (images, chart, install.sh); DRY_RUN=1 skips image pulls
+.PHONY: airgap-bundle
+airgap-bundle:
+	$(MAKE) -C deploy/airgap airgap-bundle

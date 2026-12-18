@@ -1,0 +1,10 @@
+LICENSE-KEY
+
+The licence key is not part of this bundle. Neul Labs supplies it separately.
+
+Save it next to install.sh as a file named LICENSE-KEY, or pass its path:
+
+    ./install.sh --registry registry.internal:5000 --license /path/to/LICENSE-KEY
+
+install.sh stores it in the Kubernetes Secret <release>-license (key: license)
+and sets the chart value license.existingSecret to that Secret.
