@@ -12,10 +12,10 @@ import (
 
 	"github.com/neul-labs/m9m/internal/connections"
 	"github.com/neul-labs/m9m/internal/credentials"
+	"github.com/neul-labs/m9m/internal/expressions"
 	"github.com/neul-labs/m9m/internal/model"
 	"github.com/neul-labs/m9m/internal/nodes/base"
 	"github.com/neul-labs/m9m/internal/reliability"
-	"github.com/neul-labs/m9m/pkg/observability"
 )
 
 // ReliableEngineConfig configures the reliable engine
@@ -102,6 +102,7 @@ func NewReliableWorkflowEngine(config *ReliableEngineConfig) *ReliableWorkflowEn
 		baseEngine: &workflowEngineImpl{
 			nodeRegistry:     make(NodeRegistry),
 			connectionRouter: connections.NewConnectionRouter(),
+			mode:             expressions.ModeManual,
 		},
 		config:           config,
 		circuitBreakers:  make(map[string]*reliability.CircuitBreaker),
@@ -176,129 +177,21 @@ func (e *ReliableWorkflowEngine) executeWorkflow(
 	e.executionMetrics.TotalExecutions++
 	e.executionMetrics.mu.Unlock()
 
-	// Handle empty workflow
-	if len(workflow.Nodes) == 0 {
-		return &ExecutionResult{Data: inputData}, nil
-	}
+	return e.baseEngine.run(ctx, workflow, inputData, e.invokeReliably)
+}
 
-	// Validate workflow
-	if err := e.baseEngine.connectionRouter.ValidateConnections(workflow); err != nil {
-		return nil, fmt.Errorf("invalid workflow connections: %w", err)
-	}
-
-	hasCycles, err := e.baseEngine.connectionRouter.HasCycles(workflow)
+// invokeReliably runs one node invocation with retries, circuit breaker
+// and bulkhead, and keeps the node metrics.
+func (e *ReliableWorkflowEngine) invokeReliably(ctx context.Context, node *model.Node, executor base.NodeExecutor, input []model.DataItem, params map[string]interface{}) ([][]model.DataItem, error) {
+	outputs, err := e.executeNodeWithReliability(ctx, node, executor, input, params)
+	e.executionMetrics.mu.Lock()
 	if err != nil {
-		return nil, fmt.Errorf("error checking for workflow cycles: %w", err)
-	}
-	if hasCycles {
-		return nil, fmt.Errorf("workflow contains cycles - cannot execute")
-	}
-
-	// Resolve credentials
-	if e.baseEngine.credentialManager != nil {
-		if err := e.baseEngine.credentialManager.ResolveWorkflowCredentials(workflow); err != nil {
-			return nil, fmt.Errorf("failed to resolve workflow credentials: %w", err)
-		}
-	}
-
-	// Get execution order
-	executionOrder, err := e.baseEngine.connectionRouter.GetExecutionOrder(workflow)
-	if err != nil {
-		return nil, fmt.Errorf("failed to determine execution order: %w", err)
-	}
-
-	// Execute nodes
-	nodeResults := make(map[string][]model.DataItem)
-	startingNodes := e.baseEngine.findStartingNodes(workflow)
-	for _, nodeName := range startingNodes {
-		nodeResults[nodeName] = inputData
-	}
-
-	// Execute each node with reliability features
-	for _, nodeName := range executionOrder {
-		select {
-		case <-ctx.Done():
-			return nil, ctx.Err()
-		default:
-		}
-
-		var node *model.Node
-		for i := range workflow.Nodes {
-			if workflow.Nodes[i].Name == nodeName {
-				node = &workflow.Nodes[i]
-				break
-			}
-		}
-
-		if node == nil {
-			return nil, fmt.Errorf("node %s not found in workflow", nodeName)
-		}
-
-		executor, err := e.GetNodeExecutor(node.Type)
-		if err != nil {
-			return nil, fmt.Errorf("failed to get executor for node %s: %w", node.Name, err)
-		}
-
-		if err := executor.ValidateParameters(node.Parameters); err != nil {
-			return nil, fmt.Errorf("invalid parameters for node %s: %w", node.Name, err)
-		}
-
-		inputDataForNode := nodeResults[nodeName]
-		if inputDataForNode == nil {
-			inputDataForNode = []model.DataItem{{JSON: make(map[string]interface{})}}
-		}
-
-		finalNodeParams := node.Parameters
-		if e.baseEngine.credentialManager != nil {
-			finalNodeParams, err = e.baseEngine.credentialManager.InjectCredentialsIntoNodeParameters(node.ID, node.Parameters)
-			if err != nil {
-				return &ExecutionResult{
-					Error: fmt.Errorf("error injecting credentials for node %s: %w", node.Name, err),
-				}, nil
-			}
-		}
-
-		// Execute with reliability features
-		nodeCtx, nodeSpan := observability.StartNodeExecute(ctx, node.Name, node.Type)
-		outputData, err := e.executeNodeWithReliability(nodeCtx, node, executor, inputDataForNode, finalNodeParams)
-		observability.EndSpan(nodeSpan, err)
-		if err != nil {
-			e.executionMetrics.mu.Lock()
-			e.executionMetrics.FailedNodes++
-			e.executionMetrics.mu.Unlock()
-
-			return &ExecutionResult{
-				Error: fmt.Errorf("error executing node %s: %w", node.Name, err),
-			}, nil
-		}
-
-		e.executionMetrics.mu.Lock()
+		e.executionMetrics.FailedNodes++
+	} else {
 		e.executionMetrics.SuccessfulNodes++
-		e.executionMetrics.mu.Unlock()
-
-		nodeResults[nodeName] = outputData
-
-		routedData, err := e.baseEngine.connectionRouter.RouteData(nodeName, workflow, outputData)
-		if err != nil {
-			return nil, fmt.Errorf("error routing data from node %s: %w", node.Name, err)
-		}
-
-		for targetNode, data := range routedData {
-			if nodeResults[targetNode] == nil {
-				nodeResults[targetNode] = data
-			} else {
-				nodeResults[targetNode] = append(nodeResults[targetNode], data...)
-			}
-		}
 	}
-
-	var finalResult []model.DataItem
-	if len(executionOrder) > 0 {
-		lastNodeName := executionOrder[len(executionOrder)-1]
-		finalResult = nodeResults[lastNodeName]
-	}
-
-	return &ExecutionResult{Data: finalResult}, nil
+	e.executionMetrics.mu.Unlock()
+	return outputs, err
 }
 
 // executeNodeWithReliability executes a node with retry, circuit breaker, and bulkhead
@@ -308,7 +201,7 @@ func (e *ReliableWorkflowEngine) executeNodeWithReliability(
 	executor base.NodeExecutor,
 	inputData []model.DataItem,
 	params map[string]interface{},
-) ([]model.DataItem, error) {
+) ([][]model.DataItem, error) {
 	ctx := parentCtx
 	if ctx == nil {
 		ctx = context.Background()
@@ -326,7 +219,7 @@ func (e *ReliableWorkflowEngine) executeNodeWithReliability(
 	e.mu.RUnlock()
 
 	// Capture result from execution to avoid double execution
-	var result []model.DataItem
+	var result [][]model.DataItem
 	var resultErr error
 
 	// Core execution function - captures result in closure
@@ -336,10 +229,16 @@ func (e *ReliableWorkflowEngine) executeNodeWithReliability(
 			return execCtx.Err()
 		default:
 		}
-		if contextExecutor, ok := executor.(base.ContextAwareNodeExecutor); ok {
-			result, resultErr = contextExecutor.ExecuteWithContext(execCtx, inputData, params)
+		if multi, ok := executor.(base.MultiOutputNodeExecutor); ok {
+			result, resultErr = multi.ExecuteOutputs(inputData, params)
+		} else if contextExecutor, ok := executor.(base.ContextAwareNodeExecutor); ok {
+			var out []model.DataItem
+			out, resultErr = contextExecutor.ExecuteWithContext(execCtx, inputData, params)
+			result = [][]model.DataItem{out}
 		} else {
-			result, resultErr = executor.Execute(inputData, params)
+			var out []model.DataItem
+			out, resultErr = executor.Execute(inputData, params)
+			result = [][]model.DataItem{out}
 		}
 		return resultErr
 	}

@@ -12,9 +12,9 @@ import (
 
 	"github.com/neul-labs/m9m/internal/connections"
 	"github.com/neul-labs/m9m/internal/credentials"
+	"github.com/neul-labs/m9m/internal/expressions"
 	"github.com/neul-labs/m9m/internal/model"
 	"github.com/neul-labs/m9m/internal/nodes/base"
-	"github.com/neul-labs/m9m/pkg/observability"
 )
 
 // ExecutionResult represents the result of a workflow execution
@@ -67,6 +67,8 @@ type workflowEngineImpl struct {
 	nodeRegistry      NodeRegistry
 	credentialManager *credentials.CredentialManager
 	connectionRouter  connections.ConnectionRouter
+	// mode is the n8n execution mode expressions see ($execution.mode).
+	mode expressions.WorkflowExecuteMode
 }
 
 // NewWorkflowEngine creates a new workflow engine
@@ -74,6 +76,7 @@ func NewWorkflowEngine() WorkflowEngine {
 	return &workflowEngineImpl{
 		nodeRegistry:     make(NodeRegistry),
 		connectionRouter: connections.NewConnectionRouter(),
+		mode:             expressions.ModeManual,
 	}
 }
 
@@ -148,173 +151,7 @@ func (e *workflowEngineImpl) ExecuteWorkflowWithContext(ctx context.Context, wor
 }
 
 func (e *workflowEngineImpl) executeWorkflow(ctx context.Context, workflow *model.Workflow, inputData []model.DataItem) (*ExecutionResult, error) {
-
-	// Handle empty workflow
-	if len(workflow.Nodes) == 0 {
-		return &ExecutionResult{
-			Data: inputData,
-		}, nil
-	}
-
-	// Validate workflow connections
-	if err := e.connectionRouter.ValidateConnections(workflow); err != nil {
-		return nil, fmt.Errorf("invalid workflow connections: %w", err)
-	}
-
-	// Check for cycles in workflow
-	hasCycles, err := e.connectionRouter.HasCycles(workflow)
-	if err != nil {
-		return nil, fmt.Errorf("error checking for workflow cycles: %w", err)
-	}
-
-	if hasCycles {
-		return nil, fmt.Errorf("workflow contains cycles - cannot execute")
-	}
-
-	// Resolve workflow credentials if credential manager is available
-	if e.credentialManager != nil {
-		err := e.credentialManager.ResolveWorkflowCredentials(workflow)
-		if err != nil {
-			return nil, fmt.Errorf("failed to resolve workflow credentials: %w", err)
-		}
-	}
-
-	// Get execution order for nodes
-	executionOrder, err := e.connectionRouter.GetExecutionOrder(workflow)
-	if err != nil {
-		return nil, fmt.Errorf("failed to determine execution order: %w", err)
-	}
-
-	// Execute nodes in order
-	nodeResults := make(map[string][]model.DataItem)
-
-	// Build node lookup map for O(1) access (instead of O(n) linear search)
-	nodeMap := make(map[string]*model.Node, len(workflow.Nodes))
-	for i := range workflow.Nodes {
-		nodeMap[workflow.Nodes[i].Name] = &workflow.Nodes[i]
-	}
-
-	// Initialize with input data for starting nodes (nodes with no incoming connections)
-	startingNodes := e.findStartingNodes(workflow)
-
-	// Set input data for starting nodes
-	for _, nodeName := range startingNodes {
-		nodeResults[nodeName] = inputData
-	}
-	hasIncoming := nodesWithIncomingConnections(workflow)
-
-	// Execute each node in order
-	for _, nodeName := range executionOrder {
-		select {
-		case <-ctx.Done():
-			return nil, ctx.Err()
-		default:
-		}
-
-		// Get the node by name using O(1) lookup
-		node := nodeMap[nodeName]
-		if node == nil {
-			return nil, fmt.Errorf("node %s not found in workflow", nodeName)
-		}
-
-		// Get the executor for this node type
-		executor, err := e.GetNodeExecutor(node.Type)
-		if err != nil {
-			return nil, fmt.Errorf("failed to get executor for node %s: %w", node.Name, err)
-		}
-
-		// Validate parameters
-		if err := executor.ValidateParameters(node.Parameters); err != nil {
-			return nil, fmt.Errorf("invalid parameters for node %s: %w", node.Name, err)
-		}
-
-		// Get input data for this node
-		inputDataForNode := nodeResults[nodeName]
-		if hasIncoming[nodeName] && len(inputDataForNode) == 0 {
-			// As in n8n, a node whose upstream produced no items (an IF
-			// branch nobody took, say) does not run.
-			nodeResults[nodeName] = []model.DataItem{}
-			continue
-		}
-		if inputDataForNode == nil {
-			// No specific input data, use empty input
-			inputDataForNode = []model.DataItem{{JSON: make(map[string]interface{})}}
-		}
-
-		// Prepare node parameters with credentials if credential manager is available
-		finalNodeParams := node.Parameters
-		if e.credentialManager != nil {
-			var err error
-			finalNodeParams, err = e.credentialManager.InjectCredentialsIntoNodeParameters(node.ID, node.Parameters)
-			if err != nil {
-				return &ExecutionResult{
-					Data:  nil,
-					Error: fmt.Errorf("error injecting credentials for node %s: %w", node.Name, err),
-				}, nil // Return as result.Error, not as function error
-			}
-		}
-
-		// Execute the node, passing the input data and node parameters
-		nodeCtx, nodeSpan := observability.StartNodeExecute(ctx, node.Name, node.Type)
-		var (
-			outputData []model.DataItem
-			routedData map[string][]model.DataItem
-		)
-		if multi, ok := executor.(base.MultiOutputNodeExecutor); ok {
-			var outputs [][]model.DataItem
-			outputs, err = executeOutputsWithContext(nodeCtx, multi, inputDataForNode, finalNodeParams)
-			observability.EndSpan(nodeSpan, err)
-			if err != nil {
-				return &ExecutionResult{
-					Data:  nil,
-					Error: fmt.Errorf("error executing node %s: %w", node.Name, err),
-				}, nil
-			}
-			if len(outputs) > 0 {
-				outputData = outputs[0]
-			}
-			routedData = routeOutputs(workflow, nodeName, outputs)
-		} else {
-			outputData, err = e.executeNodeWithContext(nodeCtx, executor, inputDataForNode, finalNodeParams)
-			observability.EndSpan(nodeSpan, err)
-			if err != nil {
-				return &ExecutionResult{
-					Data:  nil,
-					Error: fmt.Errorf("error executing node %s: %w", node.Name, err),
-				}, nil // Return as result.Error, not as function error
-			}
-
-			// Route data to connected nodes
-			routedData, err = e.connectionRouter.RouteData(nodeName, workflow, outputData)
-			if err != nil {
-				return nil, fmt.Errorf("error routing data from node %s: %w", node.Name, err)
-			}
-		}
-
-		// Store output data for this node
-		nodeResults[nodeName] = outputData
-
-		// Add routed data to node results
-		for targetNode, data := range routedData {
-			if nodeResults[targetNode] == nil {
-				nodeResults[targetNode] = data
-			} else {
-				// Append data if node already has data
-				nodeResults[targetNode] = append(nodeResults[targetNode], data...)
-			}
-		}
-	}
-
-	// Return the result from the last node in execution order
-	var finalResult []model.DataItem
-	if len(executionOrder) > 0 {
-		lastNodeName := executionOrder[len(executionOrder)-1]
-		finalResult = nodeResults[lastNodeName]
-	}
-
-	return &ExecutionResult{
-		Data: finalResult,
-	}, nil
+	return e.run(ctx, workflow, inputData, e.invokeNode)
 }
 
 func (e *workflowEngineImpl) executeNodeWithContext(
