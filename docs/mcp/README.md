@@ -77,12 +77,20 @@ Runs a complete m9m instance locally with persistent storage.
 
 Connects to a remote m9m API server, delegating all operations.
 
+The m9m server requires sign-in, so give the MCP server an API key (create
+one in the web UI or with `POST /api/v1/api-keys`, see
+[API Authentication](../../documentation/docs/api/authentication.md)). It is
+sent as `X-API-Key` on every request.
+
 ```bash
 # Connect to cloud m9m instance
-./mcp-server --api-url https://m9m.example.com
+M9M_API_KEY=... ./mcp-server --api-url https://m9m.example.com
+
+# Or read the key from a file
+M9M_API_KEY_FILE=/run/secrets/m9m_api_key ./mcp-server --api-url https://m9m.example.com
 
 # Connect to local m9m API server
-./mcp-server --api-url http://localhost:8080
+M9M_API_KEY=... ./mcp-server --api-url http://localhost:8080
 ```
 
 **Use Cloud Mode when:**

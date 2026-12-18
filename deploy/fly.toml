@@ -1,5 +1,12 @@
 # fly.toml - Fly.io deployment configuration for m9m
 # Deploy with: fly launch
+#
+# The image runs `m9m serve --host 0.0.0.0` with sign-in required. Before the
+# first deploy, set the signing secret and the first admin so sign-up is never
+# open:
+#   fly secrets set M9M_JWT_SECRET=$(openssl rand -hex 32) \
+#     M9M_ADMIN_EMAIL=admin@example.com M9M_ADMIN_PASSWORD='<a strong password>'
+# Mount a volume at /app/data to keep workflows and users across deploys.
 
 app = "m9m"
 primary_region = "iad"
@@ -11,7 +18,6 @@ kill_timeout = "5s"
 
 [env]
   M9M_PORT = "8080"
-  M9M_HOST = "0.0.0.0"
   M9M_LOG_LEVEL = "info"
 
 [http_service]

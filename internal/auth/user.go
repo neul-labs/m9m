@@ -69,7 +69,7 @@ type APIKey struct {
 	ID        string    `json:"id"`
 	UserID    string    `json:"userId"`
 	Name      string    `json:"name"`
-	Key       string    `json:"key"` // Hashed in storage
+	Key       string    `json:"key,omitempty"` // SHA-256 hash in storage; cleared by Sanitize
 	Prefix    string    `json:"prefix"` // First 8 chars for identification
 	ExpiresAt *time.Time `json:"expiresAt,omitempty"`
 	LastUsed  *time.Time `json:"lastUsed,omitempty"`
@@ -150,5 +150,12 @@ func (r UserRole) HasPermission(permission string) bool {
 func (u *User) Sanitize() *User {
 	copy := *u
 	copy.Password = ""
+	return &copy
+}
+
+// Sanitize returns a copy of the API key without its stored hash.
+func (k *APIKey) Sanitize() *APIKey {
+	copy := *k
+	copy.Key = ""
 	return &copy
 }

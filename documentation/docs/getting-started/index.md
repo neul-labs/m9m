@@ -25,8 +25,9 @@ m9m is a high-performance workflow automation platform that provides:
 # Install with Go
 go install github.com/neul-labs/m9m/cmd/m9m@latest
 
-# Start the server
+# Start the server on http://127.0.0.1:8080
 m9m serve
+# Open it and create the first account: it becomes the admin, and sign-up closes
 ```
 
 ### Option 2: Docker

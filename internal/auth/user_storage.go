@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"strings"
 	"sync"
 	"time"
 
@@ -439,6 +440,27 @@ type PersistentUserStorage struct {
 	mu              sync.RWMutex
 }
 
+// storedUser is the persisted form of a User. User.Password is hidden from
+// JSON so API responses never carry it; storage has to keep it explicitly.
+type storedUser struct {
+	User
+	PasswordHash string `json:"passwordHash"`
+}
+
+func marshalUser(user *User) ([]byte, error) {
+	return json.Marshal(storedUser{User: *user, PasswordHash: user.Password})
+}
+
+func unmarshalUser(data []byte) (*User, error) {
+	var stored storedUser
+	if err := json.Unmarshal(data, &stored); err != nil {
+		return nil, err
+	}
+	user := stored.User
+	user.Password = stored.PasswordHash
+	return &user, nil
+}
+
 // NewPersistentUserStorage creates a persistent user storage
 func NewPersistentUserStorage(workflowStorage storage.WorkflowStorage) *PersistentUserStorage {
 	return &PersistentUserStorage{
@@ -462,7 +484,7 @@ func (s *PersistentUserStorage) SaveUser(user *User) error {
 	}
 	user.UpdatedAt = now
 
-	data, err := json.Marshal(user)
+	data, err := marshalUser(user)
 	if err != nil {
 		return fmt.Errorf("failed to marshal user: %w", err)
 	}
@@ -485,18 +507,23 @@ func (s *PersistentUserStorage) GetUser(id string) (*User, error) {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
 
+	return s.getUser(id)
+}
+
+// getUser reads a user; the caller holds s.mu.
+func (s *PersistentUserStorage) getUser(id string) (*User, error) {
 	key := fmt.Sprintf("user:%s", id)
 	data, err := s.workflowStorage.GetRaw(key)
 	if err != nil {
 		return nil, fmt.Errorf("user not found: %s", id)
 	}
 
-	var user User
-	if err := json.Unmarshal(data, &user); err != nil {
+	user, err := unmarshalUser(data)
+	if err != nil {
 		return nil, fmt.Errorf("failed to unmarshal user: %w", err)
 	}
 
-	return &user, nil
+	return user, nil
 }
 
 func (s *PersistentUserStorage) GetUserByEmail(email string) (*User, error) {
@@ -509,7 +536,7 @@ func (s *PersistentUserStorage) GetUserByEmail(email string) (*User, error) {
 		return nil, fmt.Errorf("user not found with email: %s", email)
 	}
 
-	return s.GetUser(string(userID))
+	return s.getUser(string(userID))
 }
 
 func (s *PersistentUserStorage) ListUsers() ([]*User, error) {
@@ -528,12 +555,12 @@ func (s *PersistentUserStorage) ListUsers() ([]*User, error) {
 			continue
 		}
 
-		var user User
-		if err := json.Unmarshal(data, &user); err != nil {
+		user, err := unmarshalUser(data)
+		if err != nil {
 			continue
 		}
 
-		users = append(users, &user)
+		users = append(users, user)
 	}
 
 	return users, nil
@@ -661,16 +688,30 @@ func (s *PersistentUserStorage) DeleteUserSessions(userID string) error {
 	return nil
 }
 
-// Stub implementations for other methods (similar pattern)
+// API keys are stored as "apikey:<id>", with "apikey_prefix:<prefix>" pointing
+// at the ID so a presented key can be found without scanning.
+
 func (s *PersistentUserStorage) SaveAPIKey(apiKey *APIKey) error {
-	data, _ := json.Marshal(apiKey)
-	return s.workflowStorage.SaveRaw(fmt.Sprintf("apikey:%s", apiKey.Key), data)
+	if apiKey.ID == "" {
+		return errors.New("API key ID cannot be empty")
+	}
+	data, err := json.Marshal(apiKey)
+	if err != nil {
+		return fmt.Errorf("failed to marshal API key: %w", err)
+	}
+	if err := s.workflowStorage.SaveRaw("apikey:"+apiKey.ID, data); err != nil {
+		return err
+	}
+	if apiKey.Prefix != "" {
+		return s.workflowStorage.SaveRaw("apikey_prefix:"+apiKey.Prefix, []byte(apiKey.ID))
+	}
+	return nil
 }
 
-func (s *PersistentUserStorage) GetAPIKey(key string) (*APIKey, error) {
-	data, err := s.workflowStorage.GetRaw(fmt.Sprintf("apikey:%s", key))
+func (s *PersistentUserStorage) getAPIKeyByID(id string) (*APIKey, error) {
+	data, err := s.workflowStorage.GetRaw("apikey:" + id)
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("API key not found")
 	}
 	var apiKey APIKey
 	if err := json.Unmarshal(data, &apiKey); err != nil {
@@ -679,16 +720,67 @@ func (s *PersistentUserStorage) GetAPIKey(key string) (*APIKey, error) {
 	return &apiKey, nil
 }
 
+func (s *PersistentUserStorage) listAPIKeys() ([]*APIKey, error) {
+	keys, err := s.workflowStorage.ListKeys("apikey:")
+	if err != nil {
+		return nil, err
+	}
+	var out []*APIKey
+	for _, key := range keys {
+		apiKey, err := s.getAPIKeyByID(strings.TrimPrefix(key, "apikey:"))
+		if err != nil {
+			continue
+		}
+		out = append(out, apiKey)
+	}
+	return out, nil
+}
+
+// GetAPIKey finds an API key by its stored (hashed) value.
+func (s *PersistentUserStorage) GetAPIKey(key string) (*APIKey, error) {
+	keys, err := s.listAPIKeys()
+	if err != nil {
+		return nil, err
+	}
+	for _, apiKey := range keys {
+		if apiKey.Key == key {
+			return apiKey, nil
+		}
+	}
+	return nil, fmt.Errorf("API key not found")
+}
+
 func (s *PersistentUserStorage) GetAPIKeyByPrefix(prefix string) (*APIKey, error) {
-	return nil, errors.New("not implemented - use GetAPIKey with full key")
+	id, err := s.workflowStorage.GetRaw("apikey_prefix:" + prefix)
+	if err != nil {
+		return nil, fmt.Errorf("API key not found with prefix: %s", prefix)
+	}
+	return s.getAPIKeyByID(string(id))
 }
 
 func (s *PersistentUserStorage) ListUserAPIKeys(userID string) ([]*APIKey, error) {
-	return []*APIKey{}, nil // Simplified
+	keys, err := s.listAPIKeys()
+	if err != nil {
+		return nil, err
+	}
+	out := []*APIKey{}
+	for _, apiKey := range keys {
+		if apiKey.UserID == userID {
+			out = append(out, apiKey)
+		}
+	}
+	return out, nil
 }
 
 func (s *PersistentUserStorage) DeleteAPIKey(id string) error {
-	return s.workflowStorage.DeleteRaw(fmt.Sprintf("apikey:%s", id))
+	apiKey, err := s.getAPIKeyByID(id)
+	if err != nil {
+		return fmt.Errorf("API key not found: %s", id)
+	}
+	if apiKey.Prefix != "" {
+		_ = s.workflowStorage.DeleteRaw("apikey_prefix:" + apiKey.Prefix)
+	}
+	return s.workflowStorage.DeleteRaw("apikey:" + id)
 }
 
 func (s *PersistentUserStorage) SaveInviteToken(invite *InviteToken) error {

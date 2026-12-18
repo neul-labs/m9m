@@ -24,7 +24,7 @@ database.type   → M9M_DATABASE_TYPE
 
 | Variable | Default | Description |
 |----------|---------|-------------|
-| `M9M_HOST` | `0.0.0.0` | Server bind address |
+| `M9M_HOST` | `127.0.0.1` | Server bind address (`m9m serve` reads `--host`) |
 | `M9M_PORT` | `8080` | Server port |
 | `M9M_DEV_MODE` | `false` | Enable development mode |
 
@@ -53,8 +53,11 @@ database.type   → M9M_DATABASE_TYPE
 
 | Variable | Default | Description |
 |----------|---------|-------------|
-| `M9M_JWT_SECRET` | - | JWT signing secret |
-| `M9M_JWT_EXPIRATION` | `24h` | JWT expiration |
+| `M9M_JWT_SECRET` | generated | Signs sign-in tokens (min. 32 chars). If neither this nor `M9M_JWT_SECRET_FILE` is set, a secret is generated into the data directory (`jwt_secret`, mode `0600`) |
+| `M9M_JWT_SECRET_FILE` | - | File holding the JWT secret |
+| `M9M_ADMIN_EMAIL` | - | With `M9M_ADMIN_PASSWORD`, creates the first admin at startup if no user exists |
+| `M9M_ADMIN_PASSWORD` / `M9M_ADMIN_PASSWORD_FILE` | - | Password for `M9M_ADMIN_EMAIL` |
+| `M9M_API_KEY` / `M9M_API_KEY_FILE` | - | API key the MCP server sends in cloud mode |
 | `M9M_ENCRYPTION_KEY` | - | Credential encryption key |
 
 ### Logging

@@ -26,8 +26,21 @@ type RemoteClient struct {
 	httpClient *http.Client
 }
 
-// NewRemoteClient creates a new remote client for cloud mode
-func NewRemoteClient(apiURL string) (*RemoteClient, error) {
+// apiKeyTransport adds the m9m API key to every request.
+type apiKeyTransport struct {
+	apiKey string
+	base   http.RoundTripper
+}
+
+func (t *apiKeyTransport) RoundTrip(req *http.Request) (*http.Response, error) {
+	req = req.Clone(req.Context())
+	req.Header.Set("X-API-Key", t.apiKey)
+	return t.base.RoundTrip(req)
+}
+
+// NewRemoteClient creates a new remote client for cloud mode. A non-empty
+// apiKey is sent as X-API-Key on every request.
+func NewRemoteClient(apiURL string, apiKey string) (*RemoteClient, error) {
 	// Validate URL
 	parsed, err := url.Parse(apiURL)
 	if err != nil {
@@ -38,11 +51,16 @@ func NewRemoteClient(apiURL string) (*RemoteClient, error) {
 		return nil, fmt.Errorf("API URL must use http or https scheme")
 	}
 
+	httpClient := &http.Client{
+		Timeout: 30 * time.Second,
+	}
+	if apiKey != "" {
+		httpClient.Transport = &apiKeyTransport{apiKey: apiKey, base: http.DefaultTransport}
+	}
+
 	return &RemoteClient{
-		baseURL: apiURL,
-		httpClient: &http.Client{
-			Timeout: 30 * time.Second,
-		},
+		baseURL:    apiURL,
+		httpClient: httpClient,
 	}, nil
 }
 

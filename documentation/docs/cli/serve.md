@@ -24,18 +24,36 @@ The `serve` command starts m9m as a full server, providing:
 - Scheduled workflow execution
 - Job queue for async processing
 
+## Security defaults
+
+- The server listens on `127.0.0.1` only. Pass `--host 0.0.0.0` (or a
+  specific address) to accept connections from other machines.
+- The API requires sign-in. The first account you create becomes the admin
+  and closes sign-up; after that an admin adds users. To create the admin
+  without opening sign-up at all, set `M9M_ADMIN_EMAIL` and
+  `M9M_ADMIN_PASSWORD` (or `M9M_ADMIN_PASSWORD_FILE`) before the first start.
+- Session tokens are signed with `M9M_JWT_SECRET` or the file named by
+  `M9M_JWT_SECRET_FILE`. Without either, the server generates a secret on
+  first start and saves it as `jwt_secret` in the data directory (mode `0600`).
+- `--no-auth` turns sign-in off, and is refused unless `--host` is a loopback
+  address.
+
+See [API Authentication](../api/authentication.md) for tokens, API keys and
+user management.
+
 ## Flags
 
 | Flag | Default | Description |
 |------|---------|-------------|
 | `--port` | `8080` | Server port |
-| `--host` | `0.0.0.0` | Server bind address |
+| `--host` | `127.0.0.1` | Address to listen on; use `0.0.0.0` for all interfaces |
+| `--no-auth` | `false` | Disable sign-in; only allowed on a loopback `--host` |
 | `--db` | `~/.m9m/data/m9m.db` | SQLite database path |
 | `--postgres` | - | PostgreSQL connection URL |
 | `--queue` | `sqlite` | Queue type (memory, sqlite) |
 | `--queue-db` | `~/.m9m/data/queue.db` | Queue SQLite database path |
 | `--workers` | `4` | Number of worker threads |
-| `--metrics-port` | `0` | Metrics port (0 = disabled) |
+| `--metrics-port` | `0` | Metrics port (0 = disabled); listens on `--host` |
 | `--dev` | `false` | Enable development mode |
 
 ## Examples
@@ -43,14 +61,17 @@ The `serve` command starts m9m as a full server, providing:
 ### Basic Usage
 
 ```bash
-# Start with defaults
+# Start with defaults (127.0.0.1:8080, sign-in required)
 m9m serve
 
 # Custom port
 m9m serve --port 3000
 
-# Bind to localhost only
-m9m serve --host 127.0.0.1 --port 8080
+# Accept connections from other machines (sign-in still required)
+m9m serve --host 0.0.0.0
+
+# Local experiments without sign-in (loopback only)
+m9m serve --no-auth
 ```
 
 ### Database Configuration
@@ -87,6 +108,9 @@ m9m serve --dev
 
 ```bash
 # Full production configuration
+export M9M_JWT_SECRET_FILE=/run/secrets/m9m_jwt_secret
+export M9M_ADMIN_EMAIL=admin@example.com
+export M9M_ADMIN_PASSWORD_FILE=/run/secrets/m9m_admin_password
 m9m serve \
   --host 0.0.0.0 \
   --port 8080 \
@@ -104,24 +128,25 @@ Once running, the server provides:
 | Endpoint | Description |
 |----------|-------------|
 | `http://host:port/` | Web UI |
-| `http://host:port/api/v1` | REST API |
+| `http://host:port/api/v1` | REST API (sign-in required) |
 | `http://host:port/health` | Health check |
 | `http://host:port/webhook/*` | Webhook triggers |
-| `http://host:port/metrics` | Prometheus metrics |
+| `http://host:metrics-port/metrics` | Prometheus metrics (with `--metrics-port`) |
 
 ## Output
 
 ```
 [m9m] Starting m9m server v1.0.0
 [m9m] Using SQLite storage: /home/user/.m9m/data/m9m.db
+[m9m] Authentication enabled (JWT secret: /home/user/.m9m/data/jwt_secret (generated))
 [m9m] Using SQLite job queue: /home/user/.m9m/data/queue.db
 [m9m] Started 4 workers for job processing
-[m9m] Development mode enabled (permissive CORS)
 [m9m] Web UI enabled (embedded: true)
-[m9m] Server listening on http://0.0.0.0:8080
-[m9m] Web UI: http://0.0.0.0:8080
-[m9m] API: http://0.0.0.0:8080/api/v1
-[m9m] Health: http://0.0.0.0:8080/health
+[m9m] Server listening on http://127.0.0.1:8080
+[m9m] Web UI: http://127.0.0.1:8080
+[m9m] API: http://127.0.0.1:8080/api/v1
+[m9m] Health: http://127.0.0.1:8080/health
+[m9m] No accounts yet: open http://127.0.0.1:8080 and create one. The first account becomes the admin, and sign-up closes after it.
 ```
 
 ## Graceful Shutdown
@@ -162,10 +187,14 @@ curl http://localhost:9090/metrics
 ## Docker Usage
 
 ```bash
+# The image's default command is
+#   serve --host 0.0.0.0 --db /app/data/m9m.db --queue-db /app/data/queue.db
+# so users, data and the generated JWT secret live in the /app/data volume.
 docker run -p 8080:8080 \
   -v m9m-data:/app/data \
-  ghcr.io/neul-labs/m9m:latest \
-  serve --port 8080
+  -e M9M_ADMIN_EMAIL=admin@example.com \
+  -e M9M_ADMIN_PASSWORD=change-me-Str0ng! \
+  ghcr.io/neul-labs/m9m:latest
 ```
 
 ## See Also

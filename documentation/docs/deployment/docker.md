@@ -14,8 +14,19 @@ Deploy m9m using Docker.
 docker run -d \
   --name m9m \
   -p 8080:8080 \
+  -v m9m-data:/app/data \
+  -e M9M_ADMIN_EMAIL=admin@example.com \
+  -e M9M_ADMIN_PASSWORD='<a strong password>' \
   neul-labs/m9m:latest
 ```
+
+The image runs `m9m serve --host 0.0.0.0 --db /app/data/m9m.db --queue-db
+/app/data/queue.db`: it listens on all interfaces inside the container and
+requires sign-in. `M9M_ADMIN_EMAIL` and `M9M_ADMIN_PASSWORD` create the first
+admin at startup, so sign-up is never open; without them, the first person to
+sign up in the web UI becomes the admin. The JWT signing secret comes from
+`M9M_JWT_SECRET`, or is generated into `/app/data` on first start. See
+[API Authentication](../api/authentication.md).
 
 ## Docker Images
 
@@ -34,7 +45,7 @@ docker run -d \
   --name m9m \
   -p 8080:8080 \
   -e M9M_LOG_LEVEL=info \
-  -e M9M_JWT_SECRET=your-secret \
+  -e M9M_JWT_SECRET="$(openssl rand -hex 32)" \
   neul-labs/m9m:latest
 ```
 
@@ -44,7 +55,7 @@ docker run -d \
 docker run -d \
   --name m9m \
   -p 8080:8080 \
-  -v m9m-data:/data \
+  -v m9m-data:/app/data \
   neul-labs/m9m:latest
 ```
 
@@ -233,13 +244,14 @@ volumes:
 | Variable | Default | Description |
 |----------|---------|-------------|
 | `M9M_PORT` | 8080 | Server port |
-| `M9M_HOST` | 0.0.0.0 | Listen address |
+| `M9M_HOST` | 0.0.0.0 in the image (`--host`) | Listen address; `m9m serve` defaults to 127.0.0.1 |
 | `M9M_DATABASE_TYPE` | sqlite | Database type |
 | `M9M_DATABASE_URL` | /data/m9m.db | Connection string |
 | `M9M_QUEUE_TYPE` | memory | Queue backend |
 | `M9M_QUEUE_URL` | - | Queue connection |
 | `M9M_WORKERS` | 3 | Worker count |
-| `M9M_JWT_SECRET` | - | JWT signing key |
+| `M9M_JWT_SECRET` | generated into `/app/data` | JWT signing key (min. 32 chars); also `M9M_JWT_SECRET_FILE` |
+| `M9M_ADMIN_EMAIL` / `M9M_ADMIN_PASSWORD` | - | First admin, created at startup; also `M9M_ADMIN_PASSWORD_FILE` |
 | `M9M_LOG_LEVEL` | info | Log verbosity |
 | `M9M_LOG_FORMAT` | text | Log format |
 

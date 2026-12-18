@@ -6,19 +6,26 @@ services:
     name: m9m
     env: docker
     dockerfilePath: ./Dockerfile
-    dockerCommand: ./m9m --mode control
+    # Listen on all interfaces so Render can route to it; sign-in stays on.
+    dockerCommand: ./m9m serve --host 0.0.0.0 --db /app/data/m9m.db --queue-db /app/data/queue.db
     region: oregon
     plan: starter
     healthCheckPath: /health
     envVars:
       - key: M9M_PORT
         value: 8080
-      - key: M9M_HOST
-        value: 0.0.0.0
       - key: M9M_LOG_LEVEL
         value: info
       - key: M9M_DB_TYPE
         value: sqlite
+      # Signs sign-in tokens; generated once by Render.
+      - key: M9M_JWT_SECRET
+        generateValue: true
+      # The first admin, created at startup so sign-up is never open.
+      - key: M9M_ADMIN_EMAIL
+        sync: false
+      - key: M9M_ADMIN_PASSWORD
+        sync: false
       - key: M9M_COPILOT_PROVIDER
         sync: false
       - key: M9M_COPILOT_API_KEY

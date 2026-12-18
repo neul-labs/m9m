@@ -6,7 +6,7 @@
   },
   "deploy": {
     "numReplicas": 1,
-    "startCommand": "./m9m --mode control",
+    "startCommand": "./m9m serve --host 0.0.0.0 --db /app/data/m9m.db --queue-db /app/data/queue.db",
     "healthcheckPath": "/health",
     "healthcheckTimeout": 30,
     "restartPolicyType": "ON_FAILURE",

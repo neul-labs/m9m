@@ -59,7 +59,6 @@ HEALTHCHECK --interval=30s --timeout=3s --start-period=5s --retries=3 \
 
 # Environment variables with defaults
 ENV N8N_GO_PORT=8080 \
-    N8N_GO_HOST=0.0.0.0 \
     N8N_GO_LOG_LEVEL=info \
     N8N_GO_METRICS_PORT=9090 \
     N8N_GO_DATA_DIR=/app/data \
@@ -68,6 +67,12 @@ ENV N8N_GO_PORT=8080 \
 # Volume for persistent data
 VOLUME ["/app/data", "/app/logs", "/app/config"]
 
-# Run the application
+# Run the application.
+# m9m listens on 127.0.0.1 by default; inside a container it must listen on all
+# interfaces to be reachable through the published port. Authentication stays
+# on: the first account created becomes the admin (set M9M_ADMIN_EMAIL and
+# M9M_ADMIN_PASSWORD or M9M_ADMIN_PASSWORD_FILE to create it at startup), and
+# session tokens are signed with M9M_JWT_SECRET / M9M_JWT_SECRET_FILE, or with a
+# secret generated into /app/data on first start.
 ENTRYPOINT ["/app/m9m"]
-CMD ["serve"]
+CMD ["serve", "--host", "0.0.0.0", "--db", "/app/data/m9m.db", "--queue-db", "/app/data/queue.db"]

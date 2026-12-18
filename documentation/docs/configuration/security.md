@@ -8,6 +8,15 @@ keywords: "m9m configuration, environment variables, server config, database con
 
 Configure authentication, authorization, and security settings.
 
+## Defaults
+
+`m9m serve` listens on `127.0.0.1` and requires sign-in for the API. The first
+account becomes the admin and closes sign-up; set `M9M_ADMIN_EMAIL` and
+`M9M_ADMIN_PASSWORD` to create it at startup instead. Sign-in tokens are signed
+with `M9M_JWT_SECRET` / `M9M_JWT_SECRET_FILE`, or with a secret generated into
+the data directory on first start. `--no-auth` is refused unless `--host` is a
+loopback address. See [API Authentication](../api/authentication.md).
+
 ## JWT Authentication
 
 ```yaml
