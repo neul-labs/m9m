@@ -1,0 +1,145 @@
+# m9m Helm values.
+#
+# The top-level keys image, auth, postgres, otel, ingress, autoscaling,
+# serviceMonitor and license follow the Neul deployment contract
+# (api-neullabs-com/contracts/deploy.md) and are identical across m9m,
+# agentmatic and onto. Keys under `m9m:` and the Kubernetes plumbing below
+# them are specific to this chart.
+
+# -- Image is <registry>/<repository>:<tag>. Air-gapped installs override
+# image.registry with their internal registry.
+image:
+  registry: ghcr.io/neul-labs
+  repository: m9m
+  tag: ""                 # defaults to the chart appVersion
+  pullPolicy: IfNotPresent
+
+auth:
+  # oidc | apiKey | none. `none` is refused by this chart: m9m only allows it
+  # on a loopback address, and a pod must listen on 0.0.0.0.
+  mode: oidc
+  oidc:
+    issuer: https://api.neullabs.com
+    audience: m9m-cloud
+    tenantClaim: org
+  apiKeys:
+    # Secret with key `keys`: newline-separated nk_ API keys accepted by the
+    # server. Mounted at /etc/m9m/api-keys/keys (M9M_API_KEYS_FILE).
+    existingSecret: ""
+
+postgres:
+  # true: run Postgres in-chart (StatefulSet, single replica). For trials.
+  bundled: false
+  # Secret with key `url` (postgres://user:pass@host:5432/db?sslmode=require).
+  # Mounted as a file and passed via M9M_DB_POSTGRES_URL_FILE. Takes
+  # precedence over the bundled database.
+  existingSecret: ""
+  # Bundled Postgres only.
+  image:
+    registry: docker.io/library
+    repository: postgres
+    tag: 16-alpine
+  database: m9m
+  username: m9m
+  persistence:
+    size: 10Gi
+    storageClass: ""
+  resources: {}
+
+otel:
+  # LMStore OTLP endpoint, e.g. http://lmstore.observability:4317. Empty = off.
+  endpoint: ""
+  protocol: grpc          # grpc | http/protobuf
+  # Secret with key `headers`, e.g. "authorization=Bearer <ingest key>".
+  headersSecret: ""
+
+ingress:
+  enabled: false
+  className: ""
+  host: ""
+  tls: true
+  # Secret holding the certificate; default <fullname>-tls (cert-manager can
+  # fill it via annotations below).
+  tlsSecretName: ""
+  annotations: {}
+
+autoscaling:
+  enabled: false
+  minReplicas: 2
+  maxReplicas: 10
+  targetCPUUtilizationPercentage: 75
+
+serviceMonitor:
+  enabled: false
+  interval: 30s
+  labels: {}
+
+license:
+  # Secret with key `license` (enterprise / air-gapped). Mounted at
+  # /etc/m9m/license/license (M9M_LICENSE_FILE).
+  existingSecret: ""
+
+# ---------------------------------------------------------------------------
+# m9m-specific settings
+# ---------------------------------------------------------------------------
+m9m:
+  logLevel: info
+  workers: 4
+  metricsPort: 9090
+  # Secret with keys `jwt-secret` and `encryption-key`. When empty the chart
+  # creates one with random values and keeps it across upgrades. Every replica
+  # must share the same values.
+  existingSecret: ""
+  # Optional first local admin (break-glass). Secret keys: `email`, `password`.
+  adminSecret: ""
+  # Extra CORS origins (comma-separated). The ingress host is added.
+  allowedOrigins: ""
+  # Writable scratch space (emptyDir) for the job queue and generated files.
+  dataVolume:
+    sizeLimit: 1Gi
+
+# Extra environment variables, e.g. [{name: NEUL_OFFLINE, value: "1"}].
+extraEnv: []
+extraEnvFrom: []
+
+replicaCount: 1
+imagePullSecrets: []
+nameOverride: ""
+fullnameOverride: ""
+
+serviceAccount:
+  create: true
+  name: ""
+  annotations: {}
+
+service:
+  type: ClusterIP
+  port: 80
+
+podAnnotations: {}
+podLabels: {}
+
+podSecurityContext:
+  runAsNonRoot: true
+  runAsUser: 1000
+  runAsGroup: 1000
+  fsGroup: 1000
+  seccompProfile:
+    type: RuntimeDefault
+
+securityContext:
+  allowPrivilegeEscalation: false
+  readOnlyRootFilesystem: true
+  capabilities:
+    drop: [ALL]
+
+resources:
+  requests:
+    cpu: 100m
+    memory: 128Mi
+  limits:
+    memory: 1Gi
+
+nodeSelector: {}
+tolerations: []
+affinity: {}

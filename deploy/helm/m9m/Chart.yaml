@@ -1,0 +1,13 @@
+apiVersion: v2
+name: m9m
+description: m9m, the n8n-compatible workflow engine (m9m serve), with optional bundled Postgres
+type: application
+version: 0.1.0
+appVersion: "0.2.1"
+home: https://github.com/neul-labs/m9m
+sources:
+  - https://github.com/neul-labs/m9m
+keywords: [workflow, automation, n8n, neul]
+maintainers:
+  - name: Neul Labs
+    url: https://neullabs.com

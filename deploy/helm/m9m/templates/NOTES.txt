@@ -1,0 +1,35 @@
+m9m {{ default .Chart.AppVersion .Values.image.tag }} is installed as release {{ .Release.Name }} in namespace {{ .Release.Namespace }}.
+
+{{- if .Values.ingress.enabled }}
+
+Open: {{ ternary "https" "http" .Values.ingress.tls }}://{{ .Values.ingress.host }}
+{{- else }}
+
+No ingress. To reach it locally:
+  kubectl -n {{ .Release.Namespace }} port-forward svc/{{ include "m9m.fullname" . }} 8080:{{ .Values.service.port }}
+  open http://localhost:8080
+{{- end }}
+
+Sign-in: auth.mode={{ .Values.auth.mode }}
+{{- if eq .Values.auth.mode "oidc" }}
+  issuer={{ .Values.auth.oidc.issuer }} audience={{ .Values.auth.oidc.audience }} tenantClaim={{ .Values.auth.oidc.tenantClaim }}
+{{- end }}
+
+Storage:
+{{- if .Values.postgres.existingSecret }}
+  Postgres from secret {{ .Values.postgres.existingSecret }} (key: url).
+{{- else if .Values.postgres.bundled }}
+  Bundled Postgres ({{ include "m9m.postgres.fullname" . }}). Fine for trials; use a managed database for production.
+{{- else }}
+  WARNING: no Postgres configured. m9m uses SQLite on an emptyDir and data is lost when the pod restarts.
+  Set postgres.existingSecret (key: url) or postgres.bundled=true.
+{{- end }}
+
+Tracing:
+{{- if .Values.otel.endpoint }}
+  OTLP ({{ .Values.otel.protocol }}) to {{ .Values.otel.endpoint }}{{ if .Values.otel.headersSecret }}, headers from secret {{ .Values.otel.headersSecret }}{{ end }}.
+{{- else }}
+  off (set otel.endpoint to an LMStore OTLP endpoint to enable).
+{{- end }}
+
+Health: /health (liveness), /ready (readiness). Metrics: :{{ .Values.m9m.metricsPort }}/metrics.
