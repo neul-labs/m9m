@@ -181,71 +181,74 @@ func (p *WorkflowDataProxy) createJsonProxy() goja.Value {
 	return p.vm.ToValue(item.JSON)
 }
 
-// createInputProxy creates the $input context variable
+// n8nItem renders a data item the way n8n hands it to code: {json, binary?,
+// pairedItem?}.
+func n8nItem(item model.DataItem) map[string]interface{} {
+	out := map[string]interface{}{"json": item.JSON}
+	if item.JSON == nil {
+		out["json"] = map[string]interface{}{}
+	}
+	if len(item.Binary) > 0 {
+		out["binary"] = item.Binary
+	}
+	if item.PairedItem != nil {
+		out["pairedItem"] = item.PairedItem
+	}
+	return out
+}
+
+// N8nItems renders data items as n8n's [{json, ...}] list.
+func N8nItems(items []model.DataItem) []interface{} {
+	out := make([]interface{}, len(items))
+	for i, item := range items {
+		out[i] = n8nItem(item)
+	}
+	return out
+}
+
+// createInputProxy creates the $input context variable. As in n8n, items are
+// {json, binary?, pairedItem?} objects: $input.all()[0].json.name,
+// $input.first().json, $input.item.json.
 func (p *WorkflowDataProxy) createInputProxy() goja.Value {
 	inputProxy := p.vm.NewObject()
 
-	// $input.all() - all items from all connections
+	connectionArg := func(call goja.FunctionCall, pos int) int {
+		if len(call.Arguments) > pos && !goja.IsUndefined(call.Arguments[pos]) {
+			return int(call.Arguments[pos].ToInteger())
+		}
+		return 0
+	}
+
+	// $input.all() - all items from the input
 	_ = inputProxy.Set("all", p.vm.ToValue(func(call goja.FunctionCall) goja.Value {
-		var connectionIndex int = 0
-		if len(call.Arguments) > 0 {
-			connectionIndex = int(call.Arguments[0].ToInteger())
-		}
-
-		inputData := p.getInputConnectionData(connectionIndex)
-		jsonData := make([]interface{}, len(inputData))
-		for i, item := range inputData {
-			jsonData[i] = item.JSON
-		}
-		return p.vm.ToValue(jsonData)
+		return p.vm.ToValue(N8nItems(p.getInputConnectionData(connectionArg(call, 0))))
 	}))
 
-	// $input.first() - first item from connection
+	// $input.first() - first item from the input
 	_ = inputProxy.Set("first", p.vm.ToValue(func(call goja.FunctionCall) goja.Value {
-		var connectionIndex int = 0
-		if len(call.Arguments) > 0 {
-			connectionIndex = int(call.Arguments[0].ToInteger())
-		}
-
-		inputData := p.getInputConnectionData(connectionIndex)
+		inputData := p.getInputConnectionData(connectionArg(call, 0))
 		if len(inputData) > 0 {
-			return p.vm.ToValue(inputData[0].JSON)
+			return p.vm.ToValue(n8nItem(inputData[0]))
 		}
 		return goja.Undefined()
 	}))
 
-	// $input.last() - last item from connection
+	// $input.last() - last item from the input
 	_ = inputProxy.Set("last", p.vm.ToValue(func(call goja.FunctionCall) goja.Value {
-		var connectionIndex int = 0
-		if len(call.Arguments) > 0 {
-			connectionIndex = int(call.Arguments[0].ToInteger())
-		}
-
-		inputData := p.getInputConnectionData(connectionIndex)
+		inputData := p.getInputConnectionData(connectionArg(call, 0))
 		if len(inputData) > 0 {
-			return p.vm.ToValue(inputData[len(inputData)-1].JSON)
+			return p.vm.ToValue(n8nItem(inputData[len(inputData)-1]))
 		}
 		return goja.Undefined()
 	}))
 
-	// $input.item - specific item by index
-	_ = inputProxy.Set("item", p.vm.ToValue(func(call goja.FunctionCall) goja.Value {
-		var itemIndex int = p.itemIndex
-		var connectionIndex int = 0
+	// $input.item - the current item (a property, as in n8n)
+	if p.itemIndex >= 0 && p.itemIndex < len(p.connectionInputData) {
+		_ = inputProxy.Set("item", p.vm.ToValue(n8nItem(p.connectionInputData[p.itemIndex])))
+	}
 
-		if len(call.Arguments) > 0 {
-			itemIndex = int(call.Arguments[0].ToInteger())
-		}
-		if len(call.Arguments) > 1 {
-			connectionIndex = int(call.Arguments[1].ToInteger())
-		}
-
-		inputData := p.getInputConnectionData(connectionIndex)
-		if itemIndex >= 0 && itemIndex < len(inputData) {
-			return p.vm.ToValue(inputData[itemIndex].JSON)
-		}
-		return goja.Undefined()
-	}))
+	// $input.params - the current node's parameters
+	_ = inputProxy.Set("params", p.vm.ToValue(p.siblingParameters))
 
 	return inputProxy
 }
