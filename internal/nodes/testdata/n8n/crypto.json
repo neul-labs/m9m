@@ -1,0 +1,83 @@
+{
+  "name": "Sign webhook payload",
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "ed44fdad-a9bb-9e3d-2ac0-3fb2c472845f",
+      "name": "When clicking ‘Test workflow’",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "action": "hmac",
+        "type": "SHA256",
+        "value": "={{ $json.payload }}",
+        "dataPropertyName": "signature",
+        "secret": "s3cret"
+      },
+      "id": "c698b3a4-c76c-f09a-60eb-827fba77162d",
+      "name": "Crypto",
+      "type": "n8n-nodes-base.crypto",
+      "typeVersion": 1,
+      "position": [
+        220,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "value": "={{ $json.payload }}",
+        "dataPropertyName": "md5"
+      },
+      "id": "02b177b1-8272-42e1-423f-0615b66b650d",
+      "name": "Crypto1",
+      "type": "n8n-nodes-base.crypto",
+      "typeVersion": 1,
+      "position": [
+        440,
+        0
+      ]
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "When clicking ‘Test workflow’": {
+      "main": [
+        [
+          {
+            "node": "Crypto",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Crypto": {
+      "main": [
+        [
+          {
+            "node": "Crypto1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "2c4e75d4-2bfd-64ef-d28f-85a0f5875698",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "1d31abfba997cb9d58649c202da47cee1a2663555b4d2114d9e8e47cc652fe3d"
+  },
+  "id": "5ae9b7f211e23aac",
+  "tags": []
+}

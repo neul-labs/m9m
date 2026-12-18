@@ -2,6 +2,9 @@ package nodes
 
 import (
 	"context"
+	"crypto/hmac"
+	"crypto/sha256"
+	"encoding/hex"
 	"path/filepath"
 	"testing"
 
@@ -162,4 +165,56 @@ func TestN8nGoldenStickyNote(t *testing.T) {
 	out := golden(t, "stickyNote", orders()[:1])
 	require.Len(t, out, 1)
 	assert.Equal(t, "A1", out[0].JSON["orderId"])
+}
+
+func TestN8nGoldenDateTime(t *testing.T) {
+	out := golden(t, "dateTime", []model.DataItem{{JSON: map[string]interface{}{"invoice": "INV-1", "issuedAt": "2024-01-15T10:00:00Z"}}})
+	require.Len(t, out, 1)
+	assert.Equal(t, "INV-1", out[0].JSON["invoice"])
+	assert.Equal(t, "2024-02-14T10:00:00.000Z", out[0].JSON["dueAt"])
+	assert.Equal(t, "14 Feb 2024", out[0].JSON["dueLabel"])
+}
+
+func TestN8nGoldenCrypto(t *testing.T) {
+	out := golden(t, "crypto", []model.DataItem{{JSON: map[string]interface{}{"payload": "hello"}}})
+	require.Len(t, out, 1)
+	// HMAC-SHA256("s3cret", "hello") and MD5("hello").
+	assert.Equal(t, hmacHex("s3cret", "hello"), out[0].JSON["signature"])
+	assert.Equal(t, "5d41402abc4b2a76b9719d911017c592", out[0].JSON["md5"])
+}
+
+func TestN8nGoldenMarkdown(t *testing.T) {
+	out := golden(t, "markdown", []model.DataItem{{JSON: map[string]interface{}{"notes": "# Release 1.2\n\n* Faster **imports**\n* Fixed [bug](https://example.com/1)"}}})
+	require.Len(t, out, 1)
+	assert.Contains(t, out[0].JSON["html"], `<h1 id="release12">Release 1.2</h1>`)
+	assert.Contains(t, out[0].JSON["html"], `<li>Faster <strong>imports</strong></li>`)
+	assert.Equal(t, "# Release 1.2\n\n* Faster **imports**\n* Fixed [bug](https://example.com/1)", out[0].JSON["roundTrip"])
+}
+
+func TestN8nGoldenHTML(t *testing.T) {
+	page := `<html><body><h1 class="product">Desk Lamp</h1><span class="price">$25</span><img src="/1.jpg"><img src="/2.jpg"></body></html>`
+	out := golden(t, "html", []model.DataItem{{JSON: map[string]interface{}{"data": page}}})
+	require.Len(t, out, 1)
+	assert.Equal(t, `<table><thead><tr><th>Images</th><th>Name</th><th>Price</th></tr></thead><tbody><tr><td>[&#34;/1.jpg&#34;,&#34;/2.jpg&#34;]</td><td>Desk Lamp</td><td>$25</td></tr></tbody></table>`, out[0].JSON["table"])
+}
+
+func TestN8nGoldenXML(t *testing.T) {
+	feed := `<?xml version="1.0" encoding="UTF-8"?><feed><entry id="1"><title>One</title></entry><entry id="2"><title>Two</title></entry></feed>`
+	wf := loadWorkflow(t, goldenPath("xml"))
+	// Stop after the parse to check the JSON, then run the round trip.
+	parsed := runWorkflow(t, &model.Workflow{Name: wf.Name, Nodes: wf.Nodes[:2], Connections: map[string]model.Connections{"When clicking ‘Test workflow’": wf.Connections["When clicking ‘Test workflow’"]}}, []model.DataItem{{JSON: map[string]interface{}{"body": feed}}})
+	require.Len(t, parsed, 1)
+	assert.Equal(t, map[string]interface{}{"feed": map[string]interface{}{"entry": []interface{}{
+		map[string]interface{}{"id": "1", "title": "One"},
+		map[string]interface{}{"id": "2", "title": "Two"},
+	}}}, parsed[0].JSON)
+	out := runWorkflow(t, wf, []model.DataItem{{JSON: map[string]interface{}{"body": feed}}})
+	require.Len(t, out, 1)
+	assert.Equal(t, "<feed>\n  <entry>\n    <id>1</id>\n    <title>One</title>\n  </entry>\n  <entry>\n    <id>2</id>\n    <title>Two</title>\n  </entry>\n</feed>", out[0].JSON["data"])
+}
+
+func hmacHex(key, msg string) string {
+	mac := hmac.New(sha256.New, []byte(key))
+	mac.Write([]byte(msg))
+	return hex.EncodeToString(mac.Sum(nil))
 }

@@ -5,6 +5,7 @@ import (
 	"github.com/neul-labs/m9m/internal/nodes/core"
 	"github.com/neul-labs/m9m/internal/nodes/timer"
 	"github.com/neul-labs/m9m/internal/nodes/transform"
+	"github.com/neul-labs/m9m/internal/nodes/utility"
 )
 
 // registerCoreExtraNodes registers the n8n core utility nodes (Sticky Note,
@@ -15,6 +16,13 @@ func registerCoreExtraNodes(register func(node base.NodeExecutor, ids ...string)
 	register(core.NewExecuteWorkflowTriggerNode(), "n8n-nodes-base.executeWorkflowTrigger")
 	registerFileNodes(register)
 	register(timer.NewScheduleTriggerNode(), "n8n-nodes-base.scheduleTrigger")
+
+	// Data utility nodes
+	register(utility.NewDateTimeNode(), "n8n-nodes-base.dateTime")
+	register(utility.NewCryptoNode(), "n8n-nodes-base.crypto")
+	register(utility.NewMarkdownNode(), "n8n-nodes-base.markdown")
+	register(utility.NewHTMLNode(), "n8n-nodes-base.html")
+	register(utility.NewXMLNode(), "n8n-nodes-base.xml")
 
 	// Item-list nodes
 	register(transform.NewLimitNode(), "n8n-nodes-base.limit")

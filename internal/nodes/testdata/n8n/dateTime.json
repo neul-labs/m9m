@@ -1,0 +1,93 @@
+{
+  "name": "Invoice due dates",
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "0dcb86f2-0770-ff0d-b69a-78418ace2eaf",
+      "name": "When clicking ‘Test workflow’",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "addToDate",
+        "magnitude": "={{ $json.issuedAt }}",
+        "duration": 30,
+        "outputFieldName": "dueAt",
+        "options": {
+          "includeInputFields": true,
+          "timezone": "UTC"
+        }
+      },
+      "id": "fe186c92-beb4-53eb-6397-2dbda918c9db",
+      "name": "Add 30 days",
+      "type": "n8n-nodes-base.dateTime",
+      "typeVersion": 2,
+      "position": [
+        220,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "formatDate",
+        "date": "={{ $json.dueAt }}",
+        "format": "custom",
+        "customFormat": "dd LLL yyyy",
+        "outputFieldName": "dueLabel",
+        "options": {
+          "includeInputFields": true,
+          "timezone": "UTC"
+        }
+      },
+      "id": "6767f12a-7703-976b-fcd3-dc216554bfa6",
+      "name": "Format due date",
+      "type": "n8n-nodes-base.dateTime",
+      "typeVersion": 2,
+      "position": [
+        440,
+        0
+      ]
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "When clicking ‘Test workflow’": {
+      "main": [
+        [
+          {
+            "node": "Add 30 days",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Add 30 days": {
+      "main": [
+        [
+          {
+            "node": "Format due date",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "7652ede5-8504-cbcb-d160-5514afddc581",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "1d31abfba997cb9d58649c202da47cee1a2663555b4d2114d9e8e47cc652fe3d"
+  },
+  "id": "dcf569ee792f4231",
+  "tags": []
+}
