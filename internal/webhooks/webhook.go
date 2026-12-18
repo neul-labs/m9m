@@ -6,8 +6,12 @@ import (
 
 // Webhook represents a webhook configuration
 type Webhook struct {
-	ID              string                 `json:"id"`
-	WorkflowID      string                 `json:"workflowId"`
+	ID         string `json:"id"`
+	WorkflowID string `json:"workflowId"`
+	// TenantID owns the webhook; its workflow runs in that tenant. Empty is
+	// the default tenant. Paths are unique per server: a path held by one
+	// tenant cannot be registered by another.
+	TenantID        string                 `json:"tenantId,omitempty"`
 	NodeID          string                 `json:"nodeId"`
 	Path            string                 `json:"path"`            // URL path (e.g., "/my-webhook")
 	Method          string                 `json:"method"`          // GET, POST, PUT, DELETE, etc.

@@ -626,7 +626,11 @@ func TestMakeWebhookKey(t *testing.T) {
 
 func TestIsWebhookNode(t *testing.T) {
 	assert.True(t, isWebhookNode("n8n-nodes-base.webhook"))
-	assert.True(t, isWebhookNode("custom-Webhook-trigger"))
+	assert.True(t, isWebhookNode("n8n-nodes-base.formTrigger"))
+	assert.True(t, isWebhookNode("@n8n/n8n-nodes-langchain.chatTrigger"))
+	// Respond to Webhook is not a trigger, even though its name says webhook.
+	assert.False(t, isWebhookNode("n8n-nodes-base.respondToWebhook"))
+	assert.False(t, isWebhookNode("custom-Webhook-trigger"))
 	assert.False(t, isWebhookNode("n8n-nodes-base.httpRequest"))
 	assert.False(t, isWebhookNode("set"))
 }

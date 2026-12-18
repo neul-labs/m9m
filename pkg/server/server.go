@@ -155,6 +155,10 @@ func New(ctx context.Context, cfg Config) (*Server, error) {
 
 	apiServer := api.NewAPIServerWithConfig(eng, sched, store, &api.APIServerConfig{MaxPaginationLimit: 100})
 	apiServer.SetJobQueue(jobQueue)
+	_ = sched.Start()
+	s.closers = append(s.closers, func() { _ = sched.Stop() })
+	stopBackground := apiServer.EnableBackground(ctx, api.BackgroundOptions{Pool: pool, Credentials: credMgr, Logger: cfg.Logger})
+	s.closers = append(s.closers, stopBackground)
 
 	opts := api.AuthOptions{RequireTenant: cfg.RequireTenant}
 	if cfg.PublicURL != "" {

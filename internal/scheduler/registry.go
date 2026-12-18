@@ -8,7 +8,9 @@ import (
 	"github.com/robfig/cron/v3"
 )
 
-var cronParser = cron.NewParser(cron.Minute | cron.Hour | cron.Dom | cron.Month | cron.Dow | cron.Descriptor)
+// cronParser accepts 5-field specs and, for n8n Schedule Trigger rules
+// with seconds, 6-field specs ("sec min hour dom month dow").
+var cronParser = cron.NewParser(cron.SecondOptional | cron.Minute | cron.Hour | cron.Dom | cron.Month | cron.Dow | cron.Descriptor)
 
 // AddSchedule adds a new scheduled workflow
 func (s *WorkflowScheduler) AddSchedule(config *ScheduleConfig) error {
@@ -177,6 +179,28 @@ func (s *WorkflowScheduler) GetSchedule(scheduleID string) (*ScheduleConfig, err
 	return &configCopy, nil
 }
 
+// ListSchedulesForTenant returns the schedules owned by tenant (schedules
+// with no tenant belong to the default tenant).
+func (s *WorkflowScheduler) ListSchedulesForTenant(tenant string) []*ScheduleConfig {
+	out := []*ScheduleConfig{}
+	for _, c := range s.ListSchedules() {
+		if c.Tenant() == tenancyOrDefault(tenant) {
+			out = append(out, c)
+		}
+	}
+	return out
+}
+
+// RemoveWorkflowSchedules removes the schedules a workflow's trigger nodes
+// created for tenant (those with TriggerNode set).
+func (s *WorkflowScheduler) RemoveWorkflowSchedules(tenant, workflowID string) {
+	for _, c := range s.ListSchedulesForTenant(tenant) {
+		if c.WorkflowID == workflowID && c.TriggerNode != "" {
+			_ = s.RemoveSchedule(c.ID)
+		}
+	}
+}
+
 // ListSchedules returns all schedules
 func (s *WorkflowScheduler) ListSchedules() []*ScheduleConfig {
 	s.mutex.RLock()
@@ -209,7 +233,7 @@ func parseCronSchedule(cronExpr, timezone string) (cron.Schedule, *time.Location
 }
 
 func (s *WorkflowScheduler) newCronJob(scheduleID, cronExpr string, location *time.Location) (*cron.Cron, error) {
-	cronJob := cron.New(cron.WithLocation(location), cron.WithChain(
+	cronJob := cron.New(cron.WithParser(cronParser), cron.WithLocation(location), cron.WithChain(
 		cron.Recover(cron.DefaultLogger),
 		cron.DelayIfStillRunning(cron.DefaultLogger),
 	))

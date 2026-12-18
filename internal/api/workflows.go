@@ -3,6 +3,7 @@ package api
 import (
 	"encoding/json"
 	"fmt"
+	"github.com/neul-labs/m9m/internal/tenancy"
 	"net/http"
 	"time"
 
@@ -114,6 +115,10 @@ func (s *APIServer) UpdateWorkflow(w http.ResponseWriter, r *http.Request) {
 		s.sendError(w, storageErrorStatus(err, http.StatusInternalServerError), "Failed to update workflow", err)
 		return
 	}
+	if err := s.syncTriggers(r, id); err != nil {
+		s.sendError(w, http.StatusConflict, "Workflow saved but its triggers could not start", err)
+		return
+	}
 
 	s.sendJSON(w, http.StatusOK, workflow)
 }
@@ -125,6 +130,9 @@ func (s *APIServer) DeleteWorkflow(w http.ResponseWriter, r *http.Request) {
 		s.sendError(w, http.StatusNotFound, "Workflow not found", err)
 		return
 	}
+	if s.triggers != nil {
+		s.triggers.Remove(requestTenant(r), id)
+	}
 
 	w.WriteHeader(http.StatusNoContent)
 }
@@ -134,6 +142,12 @@ func (s *APIServer) ActivateWorkflow(w http.ResponseWriter, r *http.Request) {
 
 	if err := s.store(r).ActivateWorkflow(id); err != nil {
 		s.sendError(w, http.StatusNotFound, "Workflow not found", err)
+		return
+	}
+	if err := s.syncTriggers(r, id); err != nil {
+		// As in n8n, a workflow whose triggers cannot start stays inactive.
+		_ = s.store(r).DeactivateWorkflow(id)
+		s.sendError(w, http.StatusConflict, "Workflow could not be activated", err)
 		return
 	}
 
@@ -149,6 +163,9 @@ func (s *APIServer) DeactivateWorkflow(w http.ResponseWriter, r *http.Request) {
 	if err := s.store(r).DeactivateWorkflow(id); err != nil {
 		s.sendError(w, http.StatusNotFound, "Workflow not found", err)
 		return
+	}
+	if s.triggers != nil {
+		s.triggers.Remove(requestTenant(r), id)
 	}
 
 	s.sendJSON(w, http.StatusOK, map[string]interface{}{
@@ -209,4 +226,21 @@ func (s *APIServer) DuplicateWorkflow(w http.ResponseWriter, r *http.Request) {
 	}
 
 	s.sendJSON(w, http.StatusCreated, duplicate)
+}
+
+// requestTenant is the request's tenant (the default tenant when unset).
+func requestTenant(r *http.Request) string {
+	if id, ok := tenancy.FromContext(r.Context()); ok && id != "" {
+		return id
+	}
+	return tenancy.DefaultID
+}
+
+// syncTriggers starts or stops a workflow's triggers to match its stored
+// active flag.
+func (s *APIServer) syncTriggers(r *http.Request, id string) error {
+	if s.triggers == nil {
+		return nil
+	}
+	return s.triggers.Sync(r.Context(), requestTenant(r), id)
 }

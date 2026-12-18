@@ -398,12 +398,11 @@ var localIdentityPrefixes = []string{
 	"/api/v1/auth/", "/api/v1/users", "/api/v1/invites", "/api/v1/api-keys",
 }
 
-// globalPrefixes serve data that is not yet tenant-scoped (the scheduler,
-// job queue, dead-letter queue, live push and process-wide metrics). They
-// are only available to the default tenant so that other tenants cannot see
-// each other's activity.
+// globalPrefixes serve process-wide data (metrics and detailed health).
+// They are only available to the default tenant. Schedules, jobs, the
+// dead-letter queue, push and webhooks are tenant-scoped and open to every
+// tenant.
 var globalPrefixes = []string{
-	"/api/v1/schedules", "/api/v1/jobs", "/api/v1/dlq", "/api/v1/push",
 	"/api/v1/metrics", "/api/v1/performance", "/api/v1/health/detailed",
 }
 
@@ -424,11 +423,6 @@ func denyReason(role auth.UserRole, method, tenantID, httpMethod, p string) stri
 		}
 	}
 	if !tenancy.IsDefault(tenantID) {
-		// Async runs go through the shared job queue, whose results are not
-		// tenant-scoped yet.
-		if strings.HasPrefix(p, "/api/v1/workflows/") && strings.HasSuffix(p, "/execute-async") {
-			return "Forbidden: asynchronous execution is not available to this tenant yet"
-		}
 		for _, prefix := range globalPrefixes {
 			if hasPathPrefix(p, prefix) {
 				return "Forbidden: this endpoint is not available to this tenant"
@@ -530,7 +524,7 @@ func isPublicEndpoint(p string) bool {
 	// Webhook endpoints are called by third parties; they have their own
 	// authentication. Only the trigger paths are public, not the webhook
 	// management API under /api/v1/webhooks.
-	for _, prefix := range []string{"/webhook/", "/webhook-test/", "/api/v1/webhooks/test/"} {
+	for _, prefix := range []string{"/webhook/", "/webhook-test/", "/form/", "/api/v1/webhooks/test/"} {
 		if strings.HasPrefix(p, prefix) {
 			return true
 		}

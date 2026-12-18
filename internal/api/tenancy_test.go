@@ -179,10 +179,15 @@ func TestTenancyIsolation_OIDC(t *testing.T) {
 			code, _ = b.do("DELETE", "/api/v1/credentials/"+cred.ID, nil)
 			assert.Equal(t, http.StatusNotFound, code)
 
-			// Unscoped endpoints are closed to non-default tenants; local
+			// Process-wide endpoints are closed to non-default tenants;
+			// tenant-scoped ones (schedules, jobs, DLQ) are open; local
 			// identity management is closed to OIDC principals.
-			code, _ = b.do("GET", "/api/v1/schedules", nil)
+			code, _ = b.do("GET", "/api/v1/metrics", nil)
 			assert.Equal(t, http.StatusForbidden, code)
+			code, _ = b.do("GET", "/api/v1/schedules", nil)
+			assert.Equal(t, http.StatusOK, code)
+			code, _ = b.do("GET", "/api/v1/dlq", nil)
+			assert.Equal(t, http.StatusOK, code)
 			code, _ = b.do("GET", "/api/v1/users", nil)
 			assert.Equal(t, http.StatusForbidden, code)
 
@@ -233,6 +238,8 @@ func TestRBAC_DenyReason(t *testing.T) {
 	assert.Empty(t, denyReason(auth.RoleMember, auth.MethodOIDC, "org_a", "POST", "/api/v1/workflows"))
 	assert.Empty(t, denyReason(auth.RoleAdmin, auth.MethodOIDC, "org_a", "DELETE", "/api/v1/workflows/x"))
 	assert.NotEmpty(t, denyReason(auth.RoleAdmin, auth.MethodOIDC, "org_a", "GET", "/api/v1/api-keys"))
-	assert.NotEmpty(t, denyReason(auth.RoleAdmin, auth.MethodOIDC, "org_a", "POST", "/api/v1/workflows/x/execute-async"))
+	assert.Empty(t, denyReason(auth.RoleAdmin, auth.MethodOIDC, "org_a", "POST", "/api/v1/workflows/x/execute-async"))
+	assert.Empty(t, denyReason(auth.RoleAdmin, auth.MethodOIDC, "org_a", "GET", "/api/v1/schedules"))
+	assert.NotEmpty(t, denyReason(auth.RoleAdmin, auth.MethodOIDC, "org_a", "GET", "/api/v1/metrics"))
 	assert.Empty(t, denyReason(auth.RoleAdmin, auth.MethodJWT, tenancy.DefaultID, "GET", "/api/v1/schedules"))
 }

@@ -4,6 +4,8 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"github.com/neul-labs/m9m/internal/runs"
+	"github.com/neul-labs/m9m/internal/tenancy"
 	"net/http"
 	"strconv"
 	"time"
@@ -74,6 +76,7 @@ func (s *APIServer) ExecuteWorkflow(w http.ResponseWriter, r *http.Request) {
 		s.sendError(w, storageErrorStatus(err, http.StatusInternalServerError), "Failed to update execution", err)
 		return
 	}
+	runs.Notify(requestTenant(r), execution)
 
 	s.sendJSON(w, http.StatusOK, execution)
 }
@@ -140,6 +143,7 @@ func (s *APIServer) ExecuteWorkflowAsync(w http.ResponseWriter, r *http.Request)
 	jobID := ids.New("job")
 	job := &queue.Job{
 		ID:         jobID,
+		TenantID:   requestTenant(r),
 		WorkflowID: id,
 		Workflow:   workflow,
 		InputData:  inputData,
@@ -180,17 +184,35 @@ func (s *APIServer) ListJobs(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	jobs, err := s.jobQueue.ListJobs(status, limit)
+	all, err := s.jobQueue.ListJobs(status, 10000)
 	if err != nil {
 		s.sendError(w, http.StatusInternalServerError, "Failed to list jobs", err)
 		return
 	}
+	tenant := requestTenant(r)
+	jobs := make([]*queue.Job, 0, len(all))
+	pending, running := 0, 0
+	for _, j := range all {
+		if tenantOrDefault(j.Tenant()) != tenant {
+			continue
+		}
+		switch j.Status {
+		case queue.JobStatusPending:
+			pending++
+		case queue.JobStatusRunning:
+			running++
+		}
+		if limit <= 0 || len(jobs) < limit {
+			jobs = append(jobs, j)
+		}
+	}
 
+	// Counts are the caller's tenant's, not the server's.
 	s.sendJSON(w, http.StatusOK, map[string]interface{}{
 		"jobs":    jobs,
 		"count":   len(jobs),
-		"pending": s.jobQueue.GetPendingCount(),
-		"running": s.jobQueue.GetRunningCount(),
+		"pending": pending,
+		"running": running,
 	})
 }
 
@@ -202,7 +224,7 @@ func (s *APIServer) GetJob(w http.ResponseWriter, r *http.Request) {
 
 	id := mux.Vars(r)["id"]
 	job, err := s.jobQueue.GetJob(id)
-	if err != nil {
+	if err != nil || tenantOrDefault(job.Tenant()) != requestTenant(r) {
 		s.sendError(w, http.StatusNotFound, "Job not found", err)
 		return
 	}
@@ -381,4 +403,11 @@ func (s *APIServer) CancelExecution(w http.ResponseWriter, r *http.Request) {
 		"executionId": id,
 		"status":      "cancel_requested",
 	})
+}
+
+func tenantOrDefault(t string) string {
+	if t == "" {
+		return tenancy.DefaultID
+	}
+	return t
 }

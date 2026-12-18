@@ -3,6 +3,7 @@ package webhooks
 import (
 	"crypto/subtle"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"log"
@@ -10,6 +11,9 @@ import (
 	"strings"
 
 	"github.com/gorilla/mux"
+
+	"github.com/neul-labs/m9m/internal/storage"
+	"github.com/neul-labs/m9m/internal/tenancy"
 )
 
 // Handler handles incoming webhook HTTP requests
@@ -32,6 +36,8 @@ func (h *Handler) RegisterRoutes(router *mux.Router) {
 	// Production webhooks
 	router.HandleFunc("/webhook/{path:.*}", h.HandleProductionWebhook).Methods("GET", "POST", "PUT", "DELETE", "PATCH", "OPTIONS")
 	router.HandleFunc("/webhook-test/{path:.*}", h.HandleTestWebhook).Methods("GET", "POST", "PUT", "DELETE", "PATCH", "OPTIONS")
+	// n8n serves Form Trigger submissions at /form/<path>.
+	router.HandleFunc("/form/{path:.*}", h.HandleProductionWebhook).Methods("POST", "OPTIONS")
 
 	// Webhook management API
 	api := router.PathPrefix("/api/v1").Subrouter()
@@ -83,7 +89,7 @@ func (h *Handler) handleWebhookRequest(w http.ResponseWriter, r *http.Request, i
 	}
 
 	// Execute webhook
-	response, err := h.manager.ExecuteWebhook(webhook, webhookRequest)
+	response, err := h.manager.ExecuteWebhookContext(r.Context(), webhook, webhookRequest)
 	if err != nil {
 		log.Printf("⚠️  Webhook execution failed: %v", err)
 		http.Error(w, fmt.Sprintf("Webhook execution failed: %v", err), http.StatusInternalServerError)
@@ -96,11 +102,19 @@ func (h *Handler) handleWebhookRequest(w http.ResponseWriter, r *http.Request, i
 	log.Printf("✅ Webhook executed successfully: %s %s", r.Method, path)
 }
 
-// ListWebhooks lists all webhooks
+// requestTenant is the caller's tenant (set by the API auth middleware).
+func requestTenant(r *http.Request) string {
+	if id, ok := tenancy.FromContext(r.Context()); ok && id != "" {
+		return id
+	}
+	return tenancy.DefaultID
+}
+
+// ListWebhooks lists the caller's tenant's webhooks.
 func (h *Handler) ListWebhooks(w http.ResponseWriter, r *http.Request) {
 	workflowID := r.URL.Query().Get("workflowId")
 
-	webhooks, err := h.manager.ListWebhooks(workflowID)
+	webhooks, err := h.manager.ListWebhooksForTenant(requestTenant(r), workflowID)
 	if err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 		return
@@ -113,16 +127,26 @@ func (h *Handler) ListWebhooks(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
-// CreateWebhook creates a new webhook
+// CreateWebhook creates a webhook in the caller's tenant for one of its
+// workflows.
 func (h *Handler) CreateWebhook(w http.ResponseWriter, r *http.Request) {
 	var webhook Webhook
 	if err := json.NewDecoder(r.Body).Decode(&webhook); err != nil {
 		http.Error(w, "Invalid request body", http.StatusBadRequest)
 		return
 	}
+	webhook.TenantID = requestTenant(r)
+	if _, err := storage.ForTenant(h.manager.workflowStorage, webhook.TenantID).GetWorkflow(webhook.WorkflowID); err != nil {
+		http.Error(w, "Workflow not found", http.StatusNotFound)
+		return
+	}
 
 	if err := h.manager.RegisterWebhook(&webhook); err != nil {
-		http.Error(w, err.Error(), http.StatusBadRequest)
+		status := http.StatusBadRequest
+		if errors.Is(err, ErrPathInUse) {
+			status = http.StatusConflict
+		}
+		http.Error(w, err.Error(), status)
 		return
 	}
 
@@ -131,31 +155,37 @@ func (h *Handler) CreateWebhook(w http.ResponseWriter, r *http.Request) {
 	_ = json.NewEncoder(w).Encode(webhook)
 }
 
-// GetWebhook retrieves a webhook by ID
-func (h *Handler) GetWebhook(w http.ResponseWriter, r *http.Request) {
-	vars := mux.Vars(r)
-	webhookID := vars["id"]
+// ownWebhook returns the webhook if the caller's tenant owns it.
+func (h *Handler) ownWebhook(r *http.Request) (*Webhook, bool) {
+	webhook, err := h.manager.GetWebhook(mux.Vars(r)["id"])
+	if err != nil || !sameTenant(webhook.TenantID, requestTenant(r)) {
+		return nil, false
+	}
+	return webhook, true
+}
 
-	webhook, err := h.manager.GetWebhook(webhookID)
-	if err != nil {
+// GetWebhook retrieves one of the caller's tenant's webhooks.
+func (h *Handler) GetWebhook(w http.ResponseWriter, r *http.Request) {
+	webhook, ok := h.ownWebhook(r)
+	if !ok {
 		http.Error(w, "Webhook not found", http.StatusNotFound)
 		return
 	}
-
 	w.Header().Set("Content-Type", "application/json")
 	_ = json.NewEncoder(w).Encode(webhook)
 }
 
-// DeleteWebhook deletes a webhook
+// DeleteWebhook deletes one of the caller's tenant's webhooks.
 func (h *Handler) DeleteWebhook(w http.ResponseWriter, r *http.Request) {
-	vars := mux.Vars(r)
-	webhookID := vars["id"]
-
-	if err := h.manager.UnregisterWebhook(webhookID); err != nil {
+	webhook, ok := h.ownWebhook(r)
+	if !ok {
+		http.Error(w, "Webhook not found", http.StatusNotFound)
+		return
+	}
+	if err := h.manager.UnregisterWebhook(webhook.ID); err != nil {
 		http.Error(w, err.Error(), http.StatusNotFound)
 		return
 	}
-
 	w.WriteHeader(http.StatusNoContent)
 }
 
@@ -219,6 +249,9 @@ func (h *Handler) authenticateRequest(r *http.Request, webhook *Webhook) error {
 
 		expectedUsername := getAuthData(webhook.AuthData, "username", "")
 		expectedPassword := getAuthData(webhook.AuthData, "password", "")
+		if expectedUsername == "" && expectedPassword == "" {
+			return fmt.Errorf("basic auth is not configured (no credential)")
+		}
 
 		// SECURITY: Use constant-time comparison to prevent timing attacks
 		usernameMatch := subtle.ConstantTimeCompare([]byte(username), []byte(expectedUsername)) == 1
@@ -242,6 +275,9 @@ func (h *Handler) authenticateRequest(r *http.Request, webhook *Webhook) error {
 		}
 
 		expectedKey := getAuthData(webhook.AuthData, "apiKey", "")
+		if expectedKey == "" {
+			return fmt.Errorf("API key auth is not configured")
+		}
 
 		// SECURITY: Use constant-time comparison to prevent timing attacks
 		if subtle.ConstantTimeCompare([]byte(apiKey), []byte(expectedKey)) != 1 {
@@ -252,6 +288,9 @@ func (h *Handler) authenticateRequest(r *http.Request, webhook *Webhook) error {
 		// Custom header authentication
 		headerName := getAuthData(webhook.AuthData, "headerName", "Authorization")
 		headerValue := getAuthData(webhook.AuthData, "headerValue", "")
+		if headerValue == "" {
+			return fmt.Errorf("header auth is not configured (no credential)")
+		}
 
 		actualValue := r.Header.Get(headerName)
 

@@ -8,6 +8,7 @@ import (
 	"github.com/neul-labs/m9m/internal/engine"
 	"github.com/neul-labs/m9m/internal/model"
 	"github.com/neul-labs/m9m/internal/storage"
+	"github.com/neul-labs/m9m/internal/tenancy"
 	"github.com/robfig/cron/v3"
 )
 
@@ -42,6 +43,22 @@ type ScheduleConfig struct {
 	CreatedAt    time.Time              `json:"createdAt"`
 	UpdatedAt    time.Time              `json:"updatedAt"`
 	CreatedBy    string                 `json:"createdBy,omitempty"`
+	// TenantID owns the schedule; its workflow is loaded and run in that
+	// tenant. Empty is the default tenant.
+	TenantID string `json:"tenantId,omitempty"`
+	// TriggerNode is set for schedules created by activating a workflow
+	// with a Schedule Trigger or Cron node: only that node's branch runs.
+	TriggerNode string `json:"triggerNode,omitempty"`
+}
+
+// Tenant returns the schedule's tenant, the default tenant when empty.
+func (c *ScheduleConfig) Tenant() string { return tenancyOrDefault(c.TenantID) }
+
+func tenancyOrDefault(t string) string {
+	if t == "" {
+		return tenancy.DefaultID
+	}
+	return t
 }
 
 // ExecutionHistory tracks execution history for a schedule

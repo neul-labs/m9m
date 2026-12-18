@@ -168,6 +168,7 @@ func (q *SQLiteJobQueue) scanJob(rows *sql.Rows) (*Job, error) {
 	return &Job{
 		ID:         id,
 		WorkflowID: workflowID,
+		TenantID:   workflow.WorkspaceID,
 		Workflow:   &workflow,
 		InputData:  inputData,
 		Priority:   priority,
@@ -197,6 +198,14 @@ func (q *SQLiteJobQueue) Enqueue(job *Job) error {
 	}
 	if job.MaxRetries == 0 {
 		job.MaxRetries = 3
+	}
+
+	// The tenant travels inside the workflow JSON (WorkspaceID), so the
+	// jobs table needs no extra column.
+	if job.TenantID != "" && job.Workflow != nil && job.Workflow.WorkspaceID != job.TenantID {
+		wf := *job.Workflow
+		wf.WorkspaceID = job.TenantID
+		job.Workflow = &wf
 	}
 
 	// Persist to SQLite first
@@ -428,6 +437,7 @@ func (q *SQLiteJobQueue) GetJob(jobID string) (*Job, error) {
 	job := &Job{
 		ID:         id,
 		WorkflowID: workflowID,
+		TenantID:   workflow.WorkspaceID,
 		Workflow:   &workflow,
 		Priority:   priority,
 		Status:     JobStatus(status),

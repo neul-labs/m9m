@@ -9,6 +9,8 @@ import (
 	"github.com/neul-labs/m9m/internal/engine"
 	"github.com/neul-labs/m9m/internal/ids"
 	"github.com/neul-labs/m9m/internal/model"
+	"github.com/neul-labs/m9m/internal/runs"
+	"github.com/neul-labs/m9m/internal/storage"
 )
 
 // WorkerPool processes jobs from a JobQueue using multiple workers
@@ -21,7 +23,21 @@ type WorkerPool struct {
 	cancel     context.CancelFunc
 	started    bool
 	mu         sync.Mutex
+
+	// store, when set, receives an execution record per job attempt in the
+	// job's tenant.
+	store storage.WorkflowStorage
+	// onDeadLetter, when set, is called for a job that failed its last
+	// retry.
+	onDeadLetter func(job *Job, err error)
 }
+
+// SetStorage records each job attempt as an execution (mode "async") in the
+// job's tenant.
+func (p *WorkerPool) SetStorage(store storage.WorkflowStorage) { p.store = store }
+
+// OnDeadLetter registers fn for jobs that exhausted their retries.
+func (p *WorkerPool) OnDeadLetter(fn func(job *Job, err error)) { p.onDeadLetter = fn }
 
 // NewWorkerPool creates a new worker pool
 func NewWorkerPool(queue JobQueue, eng engine.WorkflowEngine, numWorkers int) *WorkerPool {
@@ -113,9 +129,12 @@ func (p *WorkerPool) processJob(workerID int, job *Job) {
 	log.Printf("Worker %d: processing job %s (workflow: %s)", workerID, job.ID, job.WorkflowID)
 	startTime := time.Now()
 
-	// Execute the workflow
-	result, err := p.engine.ExecuteWorkflow(job.Workflow, job.InputData)
-	executionErr := engine.ResolveExecutionError(result, err)
+	// Execute the workflow in the job's tenant.
+	_, result, executionErr := runs.Execute(p.ctx, p.store, p.engine, job.Workflow, job.InputData, runs.Options{
+		Tenant:   job.Tenant(),
+		Mode:     "async",
+		Metadata: map[string]interface{}{"jobId": job.ID, "attempt": job.RetryCount + 1},
+	})
 
 	duration := time.Since(startTime)
 
@@ -123,6 +142,11 @@ func (p *WorkerPool) processJob(workerID int, job *Job) {
 		log.Printf("Worker %d: job %s failed after %v: %v", workerID, job.ID, duration, executionErr)
 		if nackErr := p.queue.Nack(job.ID, executionErr); nackErr != nil {
 			log.Printf("Worker %d: failed to nack job %s: %v", workerID, job.ID, nackErr)
+		}
+		if p.onDeadLetter != nil {
+			if j, err := p.queue.GetJob(job.ID); err == nil && j.Status == JobStatusFailed {
+				p.onDeadLetter(j, executionErr)
+			}
 		}
 		return
 	}

@@ -6,8 +6,8 @@ import (
 	"log"
 	"time"
 
-	"github.com/neul-labs/m9m/internal/engine"
 	"github.com/neul-labs/m9m/internal/model"
+	"github.com/neul-labs/m9m/internal/runs"
 )
 
 // executeScheduledWorkflow executes a scheduled workflow
@@ -46,7 +46,7 @@ func (s *WorkflowScheduler) executeScheduledWorkflow(scheduleID string) {
 		defer cancel()
 	}
 
-	workflow, loadErr := s.loadWorkflow(config.WorkflowID)
+	workflow, loadErr := s.loadWorkflow(config)
 	if loadErr != nil {
 		s.completeExecution(scheduleID, execution.ID, "failed", loadErr.Error(), nil)
 		log.Printf("Failed to load workflow %s: %v", config.WorkflowID, loadErr)
@@ -59,8 +59,13 @@ func (s *WorkflowScheduler) executeScheduledWorkflow(scheduleID string) {
 	}
 
 	startTime := time.Now()
-	result, execErr := engine.ExecuteWorkflowWithContext(ctx, s.engine, workflow, inputData)
-	err := engine.ResolveExecutionError(result, execErr)
+	// Run in the schedule's tenant and record the execution there.
+	_, result, err := runs.Execute(ctx, s.storage, s.engine, workflow, inputData, runs.Options{
+		Tenant:      config.Tenant(),
+		Mode:        "trigger",
+		ExecutionID: execution.ID,
+		Metadata:    map[string]interface{}{"scheduleId": scheduleID},
+	})
 	duration := time.Since(startTime)
 
 	if err != nil {

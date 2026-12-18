@@ -340,7 +340,7 @@ func TestLoadWorkflow_NoStorage(t *testing.T) {
 	eng := &MockWorkflowEngine{}
 	scheduler := NewWorkflowScheduler(eng)
 
-	workflow, err := scheduler.loadWorkflow("workflow-1")
+	workflow, err := scheduler.loadWorkflow(&ScheduleConfig{WorkflowID: "workflow-1"})
 	assert.Error(t, err)
 	assert.Nil(t, workflow)
 }
@@ -357,7 +357,7 @@ func TestLoadWorkflow_WithStorage(t *testing.T) {
 	}
 	_ = store.SaveWorkflow(workflow)
 
-	loaded, err := scheduler.loadWorkflow("workflow-1")
+	loaded, err := scheduler.loadWorkflow(&ScheduleConfig{WorkflowID: "workflow-1"})
 	require.NoError(t, err)
 	assert.Equal(t, "workflow-1", loaded.ID)
 }
@@ -368,7 +368,7 @@ func TestLoadWorkflow_NotFound(t *testing.T) {
 	store := storage.NewMemoryStorage()
 	scheduler.SetStorage(store)
 
-	_, err := scheduler.loadWorkflow("nonexistent")
+	_, err := scheduler.loadWorkflow(&ScheduleConfig{WorkflowID: "nonexistent"})
 	assert.Error(t, err)
 }
 

@@ -7,6 +7,7 @@ import (
 
 	"github.com/neul-labs/m9m/internal/engine"
 	"github.com/neul-labs/m9m/internal/model"
+	"github.com/neul-labs/m9m/internal/runs"
 	"github.com/neul-labs/m9m/internal/storage"
 	"github.com/robfig/cron/v3"
 )
@@ -59,10 +60,17 @@ func (s *WorkflowScheduler) Stop() error {
 	return nil
 }
 
-// loadWorkflow loads a workflow by ID from storage
-func (s *WorkflowScheduler) loadWorkflow(workflowID string) (*model.Workflow, error) {
+// loadWorkflow loads a schedule's workflow from its tenant's storage.
+func (s *WorkflowScheduler) loadWorkflow(config *ScheduleConfig) (*model.Workflow, error) {
 	if s.storage == nil {
 		return nil, fmt.Errorf("storage not configured - call SetStorage first")
 	}
-	return s.storage.GetWorkflow(workflowID)
+	wf, err := storage.ForTenant(s.storage, config.Tenant()).GetWorkflow(config.WorkflowID)
+	if err != nil {
+		return nil, err
+	}
+	if config.TriggerNode != "" {
+		wf = runs.FromTrigger(wf, config.TriggerNode)
+	}
+	return wf, nil
 }

@@ -9,9 +9,13 @@ import (
 
 	"github.com/gorilla/websocket"
 	"github.com/neul-labs/m9m/internal/engine"
+	"github.com/neul-labs/m9m/internal/model"
 	"github.com/neul-labs/m9m/internal/queue"
+	"github.com/neul-labs/m9m/internal/reliability"
+	"github.com/neul-labs/m9m/internal/runs"
 	"github.com/neul-labs/m9m/internal/scheduler"
 	"github.com/neul-labs/m9m/internal/storage"
+	"github.com/neul-labs/m9m/internal/triggers"
 )
 
 // APIServerConfig configures the API server
@@ -50,8 +54,18 @@ type APIServer struct {
 	storage   storage.WorkflowStorage
 	jobQueue  queue.JobQueue
 	upgrader  websocket.Upgrader
-	wsClients map[string]*websocket.Conn
+	wsClients map[string]*wsClient
+	wsMu      sync.RWMutex
+	wsWriteMu sync.Mutex
 	config    *APIServerConfig
+
+	// triggers, when set, starts and stops workflow triggers (webhooks,
+	// schedules) on activate, deactivate, update and delete.
+	triggers *triggers.Manager
+	// dlq holds async jobs that failed their last retry.
+	dlq *reliability.DeadLetterQueue
+	// stopObserver removes the run observer that feeds push clients.
+	stopObserver func()
 
 	executionMu      sync.RWMutex
 	executionCancels map[string]context.CancelFunc
@@ -72,7 +86,7 @@ func NewAPIServerWithConfig(eng engine.WorkflowEngine, scheduler *scheduler.Work
 		engine:    eng,
 		scheduler: scheduler,
 		storage:   storage,
-		wsClients: make(map[string]*websocket.Conn),
+		wsClients: make(map[string]*wsClient),
 		config:    config,
 
 		executionCancels: make(map[string]context.CancelFunc),
@@ -107,4 +121,25 @@ func NewAPIServerWithConfig(eng engine.WorkflowEngine, scheduler *scheduler.Work
 // SetJobQueue sets the job queue for async execution
 func (s *APIServer) SetJobQueue(jq queue.JobQueue) {
 	s.jobQueue = jq
+}
+
+// SetTriggers makes activation start and stop workflow triggers.
+func (s *APIServer) SetTriggers(m *triggers.Manager) { s.triggers = m }
+
+// SetDLQ sets the dead-letter queue behind /api/v1/dlq.
+func (s *APIServer) SetDLQ(d *reliability.DeadLetterQueue) { s.dlq = d }
+
+// DLQ returns the dead-letter queue (nil when not set).
+func (s *APIServer) DLQ() *reliability.DeadLetterQueue { return s.dlq }
+
+// ObserveRuns pushes every finished background run (schedules, async jobs,
+// webhooks) to the push clients of its tenant. Call the returned function
+// to stop.
+func (s *APIServer) ObserveRuns() func() {
+	if s.stopObserver == nil {
+		s.stopObserver = runs.AddObserver(func(tenant string, exec *model.WorkflowExecution) {
+			s.broadcastToTenant(tenant, exec)
+		})
+	}
+	return s.stopObserver
 }

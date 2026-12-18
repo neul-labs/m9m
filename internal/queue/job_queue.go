@@ -26,8 +26,11 @@ const (
 
 // Job represents a workflow execution job
 type Job struct {
-	ID          string           `json:"id"`
-	WorkflowID  string           `json:"workflow_id"`
+	ID         string `json:"id"`
+	WorkflowID string `json:"workflow_id"`
+	// TenantID owns the job. Persistent queues keep it in
+	// Workflow.WorkspaceID; use Tenant() to read it.
+	TenantID    string           `json:"tenant_id,omitempty"`
 	Workflow    *model.Workflow  `json:"workflow"`
 	InputData   []model.DataItem `json:"input_data"`
 	Priority    int              `json:"priority"` // Higher = more urgent
@@ -39,6 +42,21 @@ type Job struct {
 	CreatedAt   time.Time        `json:"created_at"`
 	StartedAt   *time.Time       `json:"started_at,omitempty"`
 	CompletedAt *time.Time       `json:"completed_at,omitempty"`
+}
+
+// Tenant returns the job's tenant: TenantID, else the workflow's
+// WorkspaceID, else "" (the default tenant).
+func (j *Job) Tenant() string {
+	if j == nil {
+		return ""
+	}
+	if j.TenantID != "" {
+		return j.TenantID
+	}
+	if j.Workflow != nil {
+		return j.Workflow.WorkspaceID
+	}
+	return ""
 }
 
 // JobResult contains the result of a job execution

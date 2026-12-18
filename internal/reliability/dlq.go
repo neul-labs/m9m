@@ -7,12 +7,16 @@ import (
 	"fmt"
 	"sync"
 	"time"
+
+	"github.com/neul-labs/m9m/internal/tenancy"
 )
 
 // DeadLetterItem represents an item in the dead letter queue
 type DeadLetterItem struct {
-	ID            string                 `json:"id"`
-	WorkflowID    string                 `json:"workflowId"`
+	ID         string `json:"id"`
+	WorkflowID string `json:"workflowId"`
+	// TenantID owns the item; the API only shows a tenant its own items.
+	TenantID      string                 `json:"tenantId,omitempty"`
 	ExecutionID   string                 `json:"executionId"`
 	NodeName      string                 `json:"nodeName,omitempty"`
 	Error         string                 `json:"error"`
@@ -153,6 +157,9 @@ func (dlq *DeadLetterQueue) List(filter *DLQFilter) []*DeadLetterItem {
 
 // DLQFilter defines filtering criteria
 type DLQFilter struct {
+	// TenantID, when set, restricts the list to one tenant ("" items belong
+	// to the default tenant; pass the default tenant ID to see them).
+	TenantID   string
 	WorkflowID string
 	Status     DLQStatus
 	ErrorType  string
@@ -162,6 +169,9 @@ type DLQFilter struct {
 
 // Matches checks if an item matches the filter
 func (f *DLQFilter) Matches(item *DeadLetterItem) bool {
+	if f.TenantID != "" && tenantOrDefault(item.TenantID) != f.TenantID {
+		return false
+	}
 	if f.WorkflowID != "" && item.WorkflowID != f.WorkflowID {
 		return false
 	}
@@ -510,4 +520,11 @@ func (hc *HealthChecker) Stop() {
 // CheckNow runs all health checks immediately
 func (hc *HealthChecker) CheckNow() {
 	hc.checkAll()
+}
+
+func tenantOrDefault(t string) string {
+	if t == "" {
+		return tenancy.DefaultID
+	}
+	return t
 }

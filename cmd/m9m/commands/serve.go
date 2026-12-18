@@ -285,6 +285,12 @@ func runServe(cmd *cobra.Command, args []string) {
 
 	apiServer := api.NewAPIServerWithConfig(eng, sched, store, apiConfig)
 	apiServer.SetJobQueue(jobQueue)
+	// Tenant-scoped triggers (webhooks, schedules), async execution
+	// records, the dead-letter queue and push updates.
+	stopBackground := apiServer.EnableBackground(context.Background(), api.BackgroundOptions{
+		Pool: workerPool, Credentials: credMgr, Logger: logger,
+	})
+	defer stopBackground()
 
 	// Serve embedded web UI
 	// In dev mode, you can pass a path to serve from filesystem for hot-reload

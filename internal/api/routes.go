@@ -1,6 +1,10 @@
 package api
 
-import "github.com/gorilla/mux"
+import (
+	"github.com/gorilla/mux"
+
+	"github.com/neul-labs/m9m/internal/webhooks"
+)
 
 // RegisterRoutes registers all API routes.
 func (s *APIServer) RegisterRoutes(router *mux.Router) {
@@ -71,12 +75,18 @@ func (s *APIServer) RegisterRoutes(router *mux.Router) {
 	api.HandleFunc("/copilot/chat", s.CopilotChat).Methods("POST", "OPTIONS")
 
 	api.HandleFunc("/dlq", s.ListDLQ).Methods("GET", "OPTIONS")
+	api.HandleFunc("/dlq/stats", s.GetDLQStats).Methods("GET", "OPTIONS")
 	api.HandleFunc("/dlq/{id}", s.GetDLQItem).Methods("GET", "OPTIONS")
 	api.HandleFunc("/dlq/{id}/retry", s.RetryDLQItem).Methods("POST", "OPTIONS")
 	api.HandleFunc("/dlq/{id}/discard", s.DiscardDLQItem).Methods("POST", "OPTIONS")
-	api.HandleFunc("/dlq/stats", s.GetDLQStats).Methods("GET", "OPTIONS")
 
 	api.HandleFunc("/health/detailed", s.DetailedHealth).Methods("GET", "OPTIONS")
 	api.HandleFunc("/performance", s.GetPerformanceStats).Methods("GET", "OPTIONS")
 	api.HandleFunc("/push", s.HandleWebSocket).Methods("GET")
+
+	// Webhook, form and chat triggers of active workflows, plus the
+	// tenant-scoped /api/v1/webhooks management API.
+	if s.triggers != nil && s.triggers.Webhooks() != nil {
+		webhooks.NewHandler(s.triggers.Webhooks()).RegisterRoutes(router)
+	}
 }
