@@ -53,6 +53,16 @@ type OIDCConfig struct {
 	JWKSURL string
 }
 
+// IntrospectionConfig enables Neul org API keys (nk_…), verified at the
+// issuer's POST /v1/keys/introspect with this product's introspection token
+// (decision #1). Active answers are cached for at most 60 seconds.
+type IntrospectionConfig struct {
+	// URL defaults to {OIDC.Issuer}/v1/keys/introspect.
+	URL string
+	// Token is the product's introspection token (NEUL_INTROSPECT_TOKEN).
+	Token string
+}
+
 // Config configures a Server.
 type Config struct {
 	// Storage: PostgresURL, else SQLite at DBPath, else {DataDir}/m9m.db.
@@ -62,6 +72,12 @@ type Config struct {
 
 	// OIDC enables bearer-token authentication. Required unless Insecure.
 	OIDC *OIDCConfig
+	// Introspection, when set, also accepts nk_ org API keys.
+	Introspection *IntrospectionConfig
+	// APIKeysFile names a file of "name:sha256hex[:role]" lines (the Helm
+	// auth.apiKeys.existingSecret, decision #12). Keys authenticate in the
+	// default tenant, so a RequireTenant worker rejects them.
+	APIKeysFile string
 	// RequireTenant binds the server to one org (a per-tenant worker);
 	// tokens for other orgs get 403.
 	RequireTenant string
@@ -154,6 +170,26 @@ func New(ctx context.Context, cfg Config) (*Server, error) {
 			return nil, fmt.Errorf("server: %w", err)
 		}
 		opts.OIDC = v
+	}
+	if cfg.Introspection != nil {
+		ic := auth.IntrospectionConfig{URL: cfg.Introspection.URL, Token: cfg.Introspection.Token}
+		if cfg.OIDC != nil {
+			ic.Issuer, ic.Audience = cfg.OIDC.Issuer, cfg.OIDC.Audience
+		}
+		ki, err := auth.NewKeyIntrospector(ic)
+		if err != nil {
+			s.Close()
+			return nil, fmt.Errorf("server: %w", err)
+		}
+		opts.Introspector = ki
+	}
+	if cfg.APIKeysFile != "" {
+		keys, err := auth.LoadStaticKeys(cfg.APIKeysFile)
+		if err != nil {
+			s.Close()
+			return nil, fmt.Errorf("server: %w", err)
+		}
+		opts.StaticKeys = keys
 	}
 
 	s.handler = api.NewHandler(apiServer, nil, opts, routes{s})

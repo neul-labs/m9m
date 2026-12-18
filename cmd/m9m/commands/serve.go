@@ -69,6 +69,15 @@ RS256 with a kid, carry aud m9m-cloud (M9M_OIDC_AUDIENCE) and a tenant claim
 from the issuer's discovery document unless M9M_OIDC_JWKS_URL is set. Local
 sign-in and API keys keep working and use the default tenant.
 
+Neul org API keys (nk_...) sent as "Authorization: Bearer" or X-API-Key are
+verified at the issuer's /v1/keys/introspect when NEUL_INTROSPECT_TOKEN (or
+NEUL_INTROSPECT_TOKEN_FILE) is set; active answers are cached for 60s.
+Tokens are checked against both their role and their scp (m9m:read,
+m9m:write): the role decides, the scope can only narrow it.
+M9M_API_KEYS_FILE names a file of "name:sha256hex[:role]" lines (the Helm
+auth.apiKeys.existingSecret); M9M_LICENSE_FILE names a license JWT that is
+read and reported but not enforced.
+
 Examples:
   m9m serve                      Start on 127.0.0.1:8080
   m9m serve --port 3000          Start on custom port
@@ -176,6 +185,17 @@ func runServe(cmd *cobra.Command, args []string) {
 		authOptions.OIDC = verifier
 		logger.Printf("OIDC enabled (issuer %s, audience %s, tenant claim %s)",
 			authSettings.OIDC.Issuer, authSettings.OIDC.Audience, authSettings.OIDC.TenantClaim)
+	}
+	if authSettings.Mode != authModeNone {
+		issuer := ""
+		if authSettings.Mode == authModeOIDC {
+			issuer = authSettings.OIDC.Issuer
+		}
+		extras, err := auth.ServerExtrasFromEnv(issuer, authSettings.OIDC.Audience, logger.Printf)
+		if err != nil {
+			logger.Fatalf("Failed to set up authentication: %v", err)
+		}
+		authOptions.Introspector, authOptions.StaticKeys = extras.Introspector, extras.StaticKeys
 	}
 	if authSettings.Mode == authModeNone {
 		logger.Printf("WARNING: authentication is disabled (--no-auth). Anyone who can reach %s can use the API.", serveHost)

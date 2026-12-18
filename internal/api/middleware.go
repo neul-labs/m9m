@@ -229,6 +229,23 @@ type AuthOptions struct {
 	// WWW-Authenticate resource_metadata (OAuth protected resource
 	// metadata, as MCP clients expect).
 	ResourceMetadataURL string
+	// Introspector, when set, verifies Neul org API keys (nk_…) sent as
+	// Authorization: Bearer or X-API-Key through the issuer's
+	// /v1/keys/introspect (decision #1). Their org and roles are used like
+	// JWT claims.
+	Introspector *auth.KeyIntrospector
+	// StaticKeys are operator-provisioned keys from M9M_API_KEYS_FILE
+	// (decision #12). They authenticate in the default tenant.
+	StaticKeys *auth.StaticKeySet
+}
+
+// presentedKey returns the API credential from Authorization: Bearer or
+// X-API-Key (decision #1: Bearer is canonical, X-API-Key is accepted).
+func presentedKey(r *http.Request) string {
+	if b, ok := bearerFromRequest(r); ok {
+		return b
+	}
+	return strings.TrimSpace(r.Header.Get("X-API-Key"))
 }
 
 // MCPPath is where the remote MCP endpoint (streamable HTTP) is mounted.
@@ -274,12 +291,26 @@ func AuthMiddlewareWithOptions(authManager *auth.AuthManager, opts AuthOptions) 
 				tenantID   = tenancy.DefaultID
 				err        error
 			)
+			var scope string
+			key := presentedKey(r)
+			var staticKey *auth.StaticKey
+			if opts.StaticKeys != nil {
+				staticKey, _ = opts.StaticKeys.Match(key)
+			}
 			if bearer, ok := bearerFromRequest(r); ok && opts.OIDC != nil && auth.IsOIDCToken(bearer) {
 				var p *auth.OIDCPrincipal
 				p, err = opts.OIDC.Verify(r.Context(), bearer)
 				if err == nil {
-					user, authMethod, tenantID = p.User(), auth.MethodOIDC, p.Tenant
+					user, authMethod, tenantID, scope = p.User(), auth.MethodOIDC, p.Tenant, p.Scope
 				}
+			} else if opts.Introspector != nil && auth.IsOrgKey(key) {
+				var p *auth.OIDCPrincipal
+				p, err = opts.Introspector.Introspect(r.Context(), key)
+				if err == nil {
+					user, authMethod, tenantID, scope = p.User(), auth.MethodOrgKey, p.Tenant, p.Scope
+				}
+			} else if staticKey != nil {
+				user, authMethod = staticKey.User(), auth.MethodStaticKey
 			} else if authManager != nil {
 				user, authMethod, err = authManager.AuthenticateRequest(r, allowQueryToken)
 			} else {
@@ -304,8 +335,17 @@ func AuthMiddlewareWithOptions(authManager *auth.AuthManager, opts AuthOptions) 
 				return
 			}
 
-			role := auth.UserRole(user.Role)
+			// Decision #2: the role decides, scp can only narrow it.
+			role, scopeOK := auth.EffectiveRole(auth.UserRole(user.Role), scope)
+			if string(role) != user.Role {
+				narrowed := *user
+				narrowed.Role = string(role)
+				user = &narrowed
+			}
 			msg := denyReason(role, authMethod, tenantID, r.Method, cleaned)
+			if !scopeOK {
+				msg = "Forbidden: the token's scope does not include " + auth.ScopeRead
+			}
 			if msg == "" && opts.RequireTenant != "" && tenantID != opts.RequireTenant {
 				msg = "Forbidden: this server serves a different organization"
 			}
@@ -376,10 +416,10 @@ func hasPathPrefix(p, prefix string) bool {
 
 // denyReason returns why the request is forbidden, or "" to allow it.
 func denyReason(role auth.UserRole, method, tenantID, httpMethod, p string) string {
-	if method == auth.MethodOIDC {
+	if method == auth.MethodOIDC || method == auth.MethodOrgKey || method == auth.MethodStaticKey {
 		for _, prefix := range localIdentityPrefixes {
 			if hasPathPrefix(p, prefix) {
-				return "Forbidden: users, API keys and sessions are managed by your identity provider"
+				return "Forbidden: users, API keys and sessions are managed by your identity provider or operator"
 			}
 		}
 	}
