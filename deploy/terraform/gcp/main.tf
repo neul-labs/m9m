@@ -176,7 +176,7 @@ resource "helm_release" "m9m" {
       tls         = true
       annotations = var.ingress_annotations
     }
-    autoscaling = var.autoscaling
+    hpa = var.hpa
   })], var.extra_values)
 
   depends_on = [google_sql_user.m9m]

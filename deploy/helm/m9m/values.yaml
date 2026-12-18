@@ -1,18 +1,22 @@
 # m9m Helm values.
 #
-# The top-level keys image, auth, postgres, otel, ingress, autoscaling,
+# The top-level keys image, airgap, auth, postgres, otel, ingress, hpa,
 # serviceMonitor and license follow the Neul deployment contract
 # (api-neullabs-com/contracts/deploy.md) and are identical across m9m,
 # agentmatic and onto. Keys under `m9m:` and the Kubernetes plumbing below
 # them are specific to this chart.
 
-# -- Image is <registry>/<repository>:<tag>. Air-gapped installs override
-# image.registry with their internal registry.
+# -- Image is <registry>/<repository>:<tag>.
 image:
   registry: ghcr.io/neul-labs
   repository: m9m
   tag: ""                 # defaults to the chart appVersion
   pullPolicy: IfNotPresent
+
+airgap:
+  # When set, replaces image.registry and postgres.image.registry, so an
+  # air-gapped install only names its internal registry once.
+  imageRegistry: ""
 
 auth:
   # oidc | apiKey | none. `none` is refused by this chart: m9m only allows it
@@ -23,8 +27,15 @@ auth:
     audience: m9m-cloud
     tenantClaim: org
   apiKeys:
-    # Secret with key `keys`: newline-separated nk_ API keys accepted by the
-    # server. Mounted at /etc/m9m/api-keys/keys (M9M_API_KEYS_FILE).
+    # Secret with key `api-keys`: newline-separated `name:sha256hex` lines
+    # (the SHA-256 of each accepted key; an optional third field sets the
+    # role, default member). Mounted at /etc/m9m/api-keys/api-keys
+    # (M9M_API_KEYS_FILE). Keys authenticate in the default tenant.
+    existingSecret: ""
+  introspection:
+    # Secret with key `token`: this product's introspection token, which
+    # enables Neul org API keys (nk_…) verified at
+    # {auth.oidc.issuer}/v1/keys/introspect (NEUL_INTROSPECT_TOKEN_FILE).
     existingSecret: ""
 
 postgres:
@@ -63,11 +74,14 @@ ingress:
   tlsSecretName: ""
   annotations: {}
 
-autoscaling:
+hpa:
   enabled: false
   minReplicas: 2
   maxReplicas: 10
   targetCPUUtilizationPercentage: 75
+
+# Deprecated alias of `hpa` (same keys). Keys set here override `hpa`.
+autoscaling: {}
 
 serviceMonitor:
   enabled: false
@@ -75,8 +89,8 @@ serviceMonitor:
   labels: {}
 
 license:
-  # Secret with key `license` (enterprise / air-gapped). Mounted at
-  # /etc/m9m/license/license (M9M_LICENSE_FILE).
+  # Secret with key `license.jwt` (enterprise / air-gapped). Mounted at
+  # /etc/m9m/license/license.jwt (M9M_LICENSE_FILE). Read, not enforced yet.
   existingSecret: ""
 
 # ---------------------------------------------------------------------------

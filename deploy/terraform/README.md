@@ -21,7 +21,7 @@ storage (add a `backend` block) before using them for production.
 - If `otel_headers` is set, a Secret `<name>-otel-headers` (key `headers`),
   which the chart gets as `otel.headersSecret`.
 - A `helm_release` whose values follow the Neul deployment contract: `image`,
-  `auth`, `postgres`, `otel`, `ingress`, `autoscaling`. Use `extra_values`
+  `auth`, `postgres`, `otel`, `ingress`, `hpa`. Use `extra_values`
   (a list of YAML strings) for anything else, such as `serviceMonitor`,
   `license` or `extraEnv`.
 

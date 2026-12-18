@@ -111,7 +111,8 @@ variable "ingress_host" {
   default     = ""
 }
 
-variable "autoscaling" {
+variable "hpa" {
+  description = "Chart hpa.* values (the canonical name; the chart still accepts autoscaling.* as a deprecated alias)."
   type = object({
     enabled     = optional(bool, true)
     minReplicas = optional(number, 2)

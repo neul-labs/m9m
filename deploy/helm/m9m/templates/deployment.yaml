@@ -6,7 +6,7 @@ metadata:
   labels:
     {{- include "m9m.labels" . | nindent 4 }}
 spec:
-  {{- if not .Values.autoscaling.enabled }}
+  {{- if not (include "m9m.hpa" . | fromYaml).enabled }}
   replicas: {{ .Values.replicaCount }}
   {{- end }}
   {{- if not $pgSecret }}
@@ -69,7 +69,11 @@ spec:
             {{- end }}
             {{- if .Values.auth.apiKeys.existingSecret }}
             - name: M9M_API_KEYS_FILE
-              value: /etc/m9m/api-keys/keys
+              value: /etc/m9m/api-keys/api-keys
+            {{- end }}
+            {{- if .Values.auth.introspection.existingSecret }}
+            - name: NEUL_INTROSPECT_TOKEN_FILE
+              value: /etc/m9m/introspect/token
             {{- end }}
             - name: M9M_JWT_SECRET_FILE
               value: /etc/m9m/app/jwt-secret
@@ -95,7 +99,7 @@ spec:
             {{- end }}
             {{- if .Values.license.existingSecret }}
             - name: M9M_LICENSE_FILE
-              value: /etc/m9m/license/license
+              value: /etc/m9m/license/license.jwt
             {{- end }}
             - name: OTEL_SERVICE_NAME
               value: m9m
@@ -155,6 +159,9 @@ spec:
             {{- if .Values.auth.apiKeys.existingSecret }}
             - { name: api-keys, mountPath: /etc/m9m/api-keys, readOnly: true }
             {{- end }}
+            {{- if .Values.auth.introspection.existingSecret }}
+            - { name: introspect, mountPath: /etc/m9m/introspect, readOnly: true }
+            {{- end }}
             {{- if .Values.m9m.adminSecret }}
             - { name: admin, mountPath: /etc/m9m/admin, readOnly: true }
             {{- end }}
@@ -183,7 +190,13 @@ spec:
         - name: api-keys
           secret:
             secretName: {{ . }}
-            items: [{ key: keys, path: keys }]
+            items: [{ key: api-keys, path: api-keys }]
+        {{- end }}
+        {{- with .Values.auth.introspection.existingSecret }}
+        - name: introspect
+          secret:
+            secretName: {{ . }}
+            items: [{ key: token, path: token }]
         {{- end }}
         {{- with .Values.m9m.adminSecret }}
         - name: admin
@@ -195,7 +208,7 @@ spec:
         - name: license
           secret:
             secretName: {{ . }}
-            items: [{ key: license, path: license }]
+            items: [{ key: license.jwt, path: license.jwt }]
         {{- end }}
       {{- with .Values.nodeSelector }}
       nodeSelector:

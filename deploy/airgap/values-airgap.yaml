@@ -1,6 +1,6 @@
 # Values that install.sh applies on top of the chart defaults.
-# install.sh sets image.registry and postgres.image.registry to the internal
-# registry on the command line.
+# install.sh sets airgap.imageRegistry (which overrides image.registry and
+# postgres.image.registry) to the internal registry on the command line.
 
 extraEnv:
   # Turns off update checks, telemetry and every call to *.neullabs.com.

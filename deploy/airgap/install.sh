@@ -12,7 +12,7 @@
 #   1. docker load each images/*.tar, retag it to <registry>/<repo>:<tag>, push.
 #   2. Create the licence Secret if a licence file is given.
 #   3. helm upgrade --install the m9m chart (and LMStore if its chart is in
-#      charts/) with image.registry=<registry> and values-airgap.yaml, which
+#      charts/) with airgap.imageRegistry=<registry> and values-airgap.yaml, which
 #      sets NEUL_OFFLINE=1.
 set -euo pipefail
 
@@ -74,9 +74,8 @@ fi
 HELM_ARGS=(
   --namespace "$NAMESPACE"
   -f "$HERE/values-airgap.yaml"
-  --set "image.registry=$REGISTRY"
+  --set "airgap.imageRegistry=$REGISTRY"
   --set "image.tag=${TAG[m9m]}"
-  --set "postgres.image.registry=$REGISTRY"
   --set "postgres.image.tag=${TAG[postgres]}"
 )
 
@@ -85,7 +84,7 @@ if [ -n "$LICENSE" ]; then
   echo "+ kubectl -n $NAMESPACE apply secret $RELEASE-license (from $LICENSE)"
   if [ "$DRY_RUN" != 1 ]; then
     kubectl -n "$NAMESPACE" create secret generic "$RELEASE-license" \
-      --from-file=license="$LICENSE" --dry-run=client -o yaml | kubectl apply -f -
+      --from-file=license.jwt="$LICENSE" --dry-run=client -o yaml | kubectl apply -f -
   fi
   HELM_ARGS+=(--set "license.existingSecret=$RELEASE-license")
 else

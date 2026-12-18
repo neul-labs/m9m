@@ -121,7 +121,7 @@ kubectl create secret generic m9m-otel --from-literal=headers='authorization=Bea
 helm install m9m deploy/helm/m9m \
   --set postgres.existingSecret=m9m-db \
   --set ingress.enabled=true,ingress.className=nginx,ingress.host=m9m.example.com \
-  --set autoscaling.enabled=true \
+  --set hpa.enabled=true \
   --set otel.endpoint=http://lmstore.observability:4317,otel.headersSecret=m9m-otel
 ```
 
@@ -129,14 +129,16 @@ The values every Neul chart exposes:
 
 | value | maps to |
 |---|---|
-| `image.{registry,repository,tag}` | container image (`registry` is the air-gap override) |
+| `image.{registry,repository,tag}` | container image |
+| `airgap.imageRegistry` | replaces `image.registry` (and the bundled Postgres registry) when set |
 | `auth.mode` (`oidc`, `apiKey`; `none` is refused) | `M9M_AUTH_MODE` |
 | `auth.oidc.{issuer,audience,tenantClaim}` | `M9M_OIDC_ISSUER`, `M9M_OIDC_AUDIENCE`, `M9M_OIDC_TENANT_CLAIM` |
-| `auth.apiKeys.existingSecret` (key `keys`) | `M9M_API_KEYS_FILE` |
+| `auth.apiKeys.existingSecret` (key `api-keys`: newline-separated `name:sha256hex[:role]`) | `M9M_API_KEYS_FILE` |
+| `auth.introspection.existingSecret` (key `token`) | `NEUL_INTROSPECT_TOKEN_FILE`: accept `nk_` org keys via the issuer's `/v1/keys/introspect` |
 | `postgres.existingSecret` (key `url`) / `postgres.bundled` | `M9M_DB_POSTGRES_URL_FILE`; otherwise SQLite on an emptyDir |
 | `otel.endpoint` / `otel.headersSecret` (key `headers`) | `OTEL_EXPORTER_OTLP_ENDPOINT` / `OTEL_EXPORTER_OTLP_HEADERS` |
-| `ingress`, `autoscaling`, `serviceMonitor` | Ingress, HPA (CPU), ServiceMonitor (metrics port 9090) |
-| `license.existingSecret` (key `license`) | `M9M_LICENSE_FILE` |
+| `ingress`, `hpa.{enabled,minReplicas,maxReplicas}`, `serviceMonitor` | Ingress, HPA (CPU), ServiceMonitor (metrics port 9090). `autoscaling.*` is a deprecated alias of `hpa.*`. |
+| `license.existingSecret` (key `license.jwt`) | `M9M_LICENSE_FILE` (read and reported, not enforced yet) |
 
 Chart-specific settings live under `m9m:`. The JWT and credential encryption
 keys are generated into a Secret that is kept across upgrades, or you can

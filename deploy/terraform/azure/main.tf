@@ -182,7 +182,7 @@ resource "helm_release" "m9m" {
       tls         = true
       annotations = var.ingress_annotations
     }
-    autoscaling = var.autoscaling
+    hpa = var.hpa
   })], var.extra_values)
 
   depends_on = [azurerm_postgresql_flexible_server_database.m9m]

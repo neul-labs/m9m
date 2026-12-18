@@ -6,5 +6,5 @@ Save it next to install.sh as a file named LICENSE-KEY, or pass its path:
 
     ./install.sh --registry registry.internal:5000 --license /path/to/LICENSE-KEY
 
-install.sh stores it in the Kubernetes Secret <release>-license (key: license)
+install.sh stores it in the Kubernetes Secret <release>-license (key: license.jwt)
 and sets the chart value license.existingSecret to that Secret.

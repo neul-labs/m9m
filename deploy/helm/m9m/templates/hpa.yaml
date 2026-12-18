@@ -1,4 +1,5 @@
-{{- if .Values.autoscaling.enabled }}
+{{- $hpa := include "m9m.hpa" . | fromYaml }}
+{{- if $hpa.enabled }}
 apiVersion: autoscaling/v2
 kind: HorizontalPodAutoscaler
 metadata:
@@ -10,13 +11,13 @@ spec:
     apiVersion: apps/v1
     kind: Deployment
     name: {{ include "m9m.fullname" . }}
-  minReplicas: {{ .Values.autoscaling.minReplicas }}
-  maxReplicas: {{ .Values.autoscaling.maxReplicas }}
+  minReplicas: {{ $hpa.minReplicas }}
+  maxReplicas: {{ $hpa.maxReplicas }}
   metrics:
     - type: Resource
       resource:
         name: cpu
         target:
           type: Utilization
-          averageUtilization: {{ .Values.autoscaling.targetCPUUtilizationPercentage }}
+          averageUtilization: {{ $hpa.targetCPUUtilizationPercentage }}
 {{- end }}

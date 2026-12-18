@@ -37,10 +37,18 @@ app.kubernetes.io/component: server
 {{- end }}
 {{- end }}
 
+{{/* The effective HPA settings: `hpa` (canonical) with any keys from the
+deprecated `autoscaling` alias laid over it. */}}
+{{- define "m9m.hpa" -}}
+{{- $alias := .Values.autoscaling | default dict -}}
+{{- toYaml (merge (deepCopy $alias) (.Values.hpa | default dict)) -}}
+{{- end }}
+
 {{- define "m9m.image" -}}
 {{- $tag := default .Chart.AppVersion .Values.image.tag -}}
-{{- if .Values.image.registry -}}
-{{- printf "%s/%s:%s" (trimSuffix "/" .Values.image.registry) .Values.image.repository $tag -}}
+{{- $registry := default .Values.image.registry ((.Values.airgap | default dict).imageRegistry) -}}
+{{- if $registry -}}
+{{- printf "%s/%s:%s" (trimSuffix "/" $registry) .Values.image.repository $tag -}}
 {{- else -}}
 {{- printf "%s:%s" .Values.image.repository $tag -}}
 {{- end -}}
@@ -48,8 +56,9 @@ app.kubernetes.io/component: server
 
 {{- define "m9m.postgres.image" -}}
 {{- $p := .Values.postgres.image -}}
-{{- if $p.registry -}}
-{{- printf "%s/%s:%s" (trimSuffix "/" $p.registry) $p.repository $p.tag -}}
+{{- $registry := default $p.registry ((.Values.airgap | default dict).imageRegistry) -}}
+{{- if $registry -}}
+{{- printf "%s/%s:%s" (trimSuffix "/" $registry) $p.repository $p.tag -}}
 {{- else -}}
 {{- printf "%s:%s" $p.repository $p.tag -}}
 {{- end -}}
@@ -97,7 +106,7 @@ app.kubernetes.io/component: server
 {{- if and (eq .Values.auth.mode "apiKey") (not .Values.auth.apiKeys.existingSecret) -}}
 {{- fail "auth.mode=apiKey requires auth.apiKeys.existingSecret" -}}
 {{- end -}}
-{{- if and (not (include "m9m.postgres.urlSecret" .)) (or .Values.autoscaling.enabled (gt (int .Values.replicaCount) 1)) -}}
+{{- if and (not (include "m9m.postgres.urlSecret" .)) (or (include "m9m.hpa" . | fromYaml).enabled (gt (int .Values.replicaCount) 1)) -}}
 {{- fail "more than one replica needs Postgres: set postgres.existingSecret or postgres.bundled=true" -}}
 {{- end -}}
 {{- if and .Values.ingress.enabled (not .Values.ingress.host) -}}

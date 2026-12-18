@@ -33,3 +33,7 @@ Tracing:
 {{- end }}
 
 Health: /health (liveness), /ready (readiness). Metrics: :{{ .Values.m9m.metricsPort }}/metrics.
+{{- if .Values.autoscaling }}
+
+DEPRECATED: `autoscaling.*` is an alias of `hpa.*` (the Neul values contract). Rename it to `hpa`.
+{{- end }}
