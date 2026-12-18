@@ -222,3 +222,7 @@ func toInt(v interface{}) (int, bool) {
 	}
 	return 0, false
 }
+
+// ResolvesOwnExpressions tells the engine to pass raw parameters: the node
+// resolves them against the first input item itself.
+func (n *RespondToWebhookNode) ResolvesOwnExpressions() bool { return true }
