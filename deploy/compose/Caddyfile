@@ -1,0 +1,34 @@
+# Caddy obtains and renews TLS certificates for M9M_DOMAIN automatically
+# (Let's Encrypt / ZeroSSL). The domain's DNS must point at this host and
+# ports 80 and 443 must be reachable from the internet. For an internal CA,
+# replace the global block with `local_certs` or a `tls <cert> <key>` line.
+{
+	email {$ACME_EMAIL}
+}
+
+{$M9M_DOMAIN} {
+	encode zstd gzip
+
+	# m9m serves the UI, REST API (/api/v1), webhooks and the websocket
+	# connection on one port.
+	reverse_proxy m9m:8080 {
+		header_up X-Forwarded-Proto {scheme}
+	}
+
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		X-Content-Type-Options nosniff
+		Referrer-Policy strict-origin-when-cross-origin
+		-Server
+	}
+
+	# Prometheus metrics stay internal.
+	@metrics path /metrics
+	respond @metrics 404
+}
+
+# Optional: expose the LMStore UI and query API on its own domain. Set
+# LMSTORE_DOMAIN in .env and uncomment. LMStore checks its own API keys.
+# {$LMSTORE_DOMAIN} {
+# 	reverse_proxy lmstore:8080
+# }
