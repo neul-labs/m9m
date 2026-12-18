@@ -31,7 +31,10 @@ Use this skill when the user asks for outcomes that require multiple m9m surface
 
 ## MCP-First, REST-Fallback
 
-- Prefer MCP tools when connected to `mcp-server`.
+- Prefer MCP tools when the `m9m` MCP server is connected. It is started with `m9m mcp` (stdio).
+  Without the binary on PATH, use `npx -y m9m-cli mcp`. Set it up with `m9m setup claude` or `m9m setup codex`.
+- Tool names are `<noun>_<verb>`: `workflow_*`, `execution_*`, `node_*`, `plugin_*`, `traces_query`, `auth_status`.
+- `m9m mcp` follows the active profile (`m9m use local|cloud`). Call `auth_status` when results look like they come from the wrong instance.
 - If MCP is unavailable, use REST endpoints in `documentation/docs/api/*.md`.
 - Keep the same lifecycle semantics between MCP and REST.
 
