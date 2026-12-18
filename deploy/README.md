@@ -2,6 +2,31 @@
 
 Deploy **m9m — the n8n alternative without the bugs** — with one click. Drop-in n8n alternative in Go: 1.3–2.4× faster workflow execution in our [performance report](../docs/performance-report.md), lower memory, deterministic execution, no Node.js required.
 
+## What is in this directory
+
+`deploy/` has the same shape as the other Neul runtimes (agentmatic, onto), so a
+team that has deployed one can deploy them all.
+
+```
+deploy/
+  compose/          Production Docker Compose: m9m + Postgres + Caddy (TLS) + LMStore
+  helm/m9m/         Helm chart (values follow the Neul deployment contract)
+  terraform/
+    aws/            VPC + EKS + RDS PostgreSQL, installs the chart
+    gcp/            VPC + GKE Autopilot + Cloud SQL, installs the chart
+    azure/          VNet + AKS + PostgreSQL Flexible Server, installs the chart
+  airgap/           `make airgap-bundle` and install.sh for offline clusters
+  fly.toml, render.yaml, railway.json, kubernetes.yaml   one-click / plain manifests
+```
+
+| target | start here |
+|---|---|
+| one VM with a domain | [`compose/README.md`](compose/README.md) |
+| an existing Kubernetes cluster | `helm install m9m deploy/helm/m9m --set postgres.bundled=true` |
+| a new cloud account | [`terraform/README.md`](terraform/README.md) |
+| no internet access | `make airgap-bundle` (below) |
+| a PaaS | Railway, Fly.io, Render (below) |
+
 ## Before you deploy: sign-in
 
 `m9m serve` listens on `127.0.0.1` and requires sign-in by default. The
@@ -73,12 +98,77 @@ kubectl get pods -n m9m
 kubectl get svc -n m9m
 ```
 
-## Helm Chart (Coming Soon)
+## Docker Compose (single host, TLS)
 
 ```bash
-helm repo add m9m https://charts.m9m.io
-helm install m9m m9m/m9m
+cd deploy/compose && cp .env.example .env   # set the domain and secrets
+docker compose up -d
 ```
+
+Caddy gets certificates automatically. m9m stores data in Postgres and sends
+traces to the LMStore sidecar over OTLP (`OTEL_EXPORTER_OTLP_ENDPOINT`). See
+[compose/README.md](compose/README.md).
+
+## Helm
+
+```bash
+# trial: bundled Postgres, port-forward to reach it
+helm install m9m deploy/helm/m9m --set postgres.bundled=true
+
+# production: managed Postgres, ingress, autoscaling, traces to LMStore
+kubectl create secret generic m9m-db --from-literal=url='postgres://...?sslmode=require'
+kubectl create secret generic m9m-otel --from-literal=headers='authorization=Bearer <ingest key>'
+helm install m9m deploy/helm/m9m \
+  --set postgres.existingSecret=m9m-db \
+  --set ingress.enabled=true,ingress.className=nginx,ingress.host=m9m.example.com \
+  --set autoscaling.enabled=true \
+  --set otel.endpoint=http://lmstore.observability:4317,otel.headersSecret=m9m-otel
+```
+
+The values every Neul chart exposes:
+
+| value | maps to |
+|---|---|
+| `image.{registry,repository,tag}` | container image (`registry` is the air-gap override) |
+| `auth.mode` (`oidc`, `apiKey`; `none` is refused) | `M9M_AUTH_MODE` |
+| `auth.oidc.{issuer,audience,tenantClaim}` | `M9M_OIDC_ISSUER`, `M9M_OIDC_AUDIENCE`, `M9M_OIDC_TENANT_CLAIM` |
+| `auth.apiKeys.existingSecret` (key `keys`) | `M9M_API_KEYS_FILE` |
+| `postgres.existingSecret` (key `url`) / `postgres.bundled` | `M9M_DB_POSTGRES_URL_FILE`; otherwise SQLite on an emptyDir |
+| `otel.endpoint` / `otel.headersSecret` (key `headers`) | `OTEL_EXPORTER_OTLP_ENDPOINT` / `OTEL_EXPORTER_OTLP_HEADERS` |
+| `ingress`, `autoscaling`, `serviceMonitor` | Ingress, HPA (CPU), ServiceMonitor (metrics port 9090) |
+| `license.existingSecret` (key `license`) | `M9M_LICENSE_FILE` |
+
+Chart-specific settings live under `m9m:`. The JWT and credential encryption
+keys are generated into a Secret that is kept across upgrades, or you can
+supply them with `m9m.existingSecret`. Probes use `/health` (liveness) and
+`/ready` (readiness).
+
+## Terraform (AWS, GCP, Azure)
+
+`deploy/terraform/{aws,gcp,azure}` each create a cluster and a managed
+Postgres, then install the chart through the Helm provider. They are
+skeletons; see [terraform/README.md](terraform/README.md).
+
+## Air-gapped
+
+```bash
+make airgap-bundle            # -> deploy/airgap/dist/m9m-airgap-<version>.tar.gz
+make airgap-bundle DRY_RUN=1  # everything except docker pull/save
+```
+
+The bundle holds `images/*.tar` (m9m, LMStore, Postgres), `charts/*.tgz`,
+`install.sh` and `values-airgap.yaml`. On the offline side:
+
+```bash
+tar xzf m9m-airgap-<version>.tar.gz && cd m9m-airgap-<version>
+./install.sh --registry registry.internal:5000 \
+  --oidc-issuer https://login.internal --license ./LICENSE-KEY
+```
+
+`install.sh` pushes the images to your registry, then runs `helm upgrade
+--install` with `image.registry` pointing at it and `NEUL_OFFLINE=1`, which
+turns off update checks, telemetry and every call to `*.neullabs.com`. The
+licence key is supplied separately. Each tagged release attaches the bundle.
 
 ## Environment Variables
 
@@ -94,6 +184,10 @@ helm install m9m m9m/m9m
 | `M9M_COPILOT_PROVIDER` | AI provider (openai/anthropic/ollama) | - |
 | `M9M_COPILOT_API_KEY` | AI API key | - |
 | `M9M_COPILOT_MODEL` | AI model name | `gpt-4` |
+| `M9M_AUTH_MODE` | `oidc`, `apiKey` or `none` (loopback only) | - |
+| `M9M_OIDC_ISSUER` / `M9M_OIDC_AUDIENCE` / `M9M_OIDC_TENANT_CLAIM` | OIDC issuer, audience and tenant claim | - / - / `org` |
+| `OTEL_EXPORTER_OTLP_ENDPOINT` / `OTEL_EXPORTER_OTLP_HEADERS` | Trace export to LMStore (off when unset) | - |
+| `NEUL_OFFLINE` | `1` disables update checks, telemetry and calls to `*.neullabs.com` | - |
 
 The listen address and port are set with `m9m serve --host` (default `127.0.0.1`) and `--port` (default `8080`).
 
