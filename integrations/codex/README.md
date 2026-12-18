@@ -28,7 +28,7 @@ If `m9m` is not on `PATH`, use the npm launcher:
 ```toml
 [mcp_servers.m9m]
 command = "npx"
-args = ["-y", "m9m-cli", "mcp"]
+args = ["-y", "@neul-labs/m9m-cli", "mcp"]
 ```
 
 To pin a profile, add `env = { M9M_PROFILE = "cloud" }`. Otherwise the server follows `m9m use <profile>`.

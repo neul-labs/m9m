@@ -3,7 +3,7 @@
  *
  * @example
  * ```typescript
- * import { WorkflowEngine, Workflow } from '@m9m/workflow-engine';
+ * import { WorkflowEngine, Workflow } from '@neul-labs/m9m-cli';
  *
  * const engine = new WorkflowEngine();
  * const workflow = Workflow.fromJSON({ name: 'test', nodes: [], connections: {} });

@@ -214,7 +214,7 @@ result = engine.execute(workflow, [DataItem(json={"key": "value"})])
 - **Repository:** [github.com/neul-labs/m9m](https://github.com/neul-labs/m9m)
 - **Changelog:** [Releases](https://github.com/neul-labs/m9m/releases)
 - **Issues:** [GitHub Issues](https://github.com/neul-labs/m9m/issues)
-- **Node.js SDK:** [`m9m-cli` on npm](https://www.npmjs.com/package/m9m-cli)
+- **Node.js SDK:** [`@neul-labs/m9m-cli` on npm](https://www.npmjs.com/package/@neul-labs/m9m-cli)
 
 ## License
 

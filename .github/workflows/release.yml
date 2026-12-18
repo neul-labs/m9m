@@ -163,7 +163,7 @@ jobs:
 
           ### npm
           ```bash
-          npm install m9m-cli@${{ needs.get-version.outputs.version }}
+          npm install @neul-labs/m9m-cli@${{ needs.get-version.outputs.version }}
           ```
 
           ### PyPI
@@ -263,7 +263,9 @@ jobs:
 
   npm-publish:
     name: Publish to npm
-    needs: get-version
+    # After the release, so the binaries and .sha256 files the postinstall
+    # downloads exist when the package appears.
+    needs: [get-version, release]
     runs-on: ubuntu-latest
     if: startsWith(github.ref, 'refs/tags/v')
     permissions:
@@ -285,6 +287,8 @@ jobs:
         run: |
           VERSION=${{ needs.get-version.outputs.version }}
           npm version "$VERSION" --no-git-tag-version
+          npm install --ignore-scripts
+          npm test
           npm publish --provenance --access public
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}

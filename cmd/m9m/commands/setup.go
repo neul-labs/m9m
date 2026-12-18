@@ -55,7 +55,7 @@ With --write it applies it, and running it again changes nothing.
 	Example: `  m9m setup codex
   m9m setup codex --write --with-skills
   m9m setup claude --write
-  m9m setup claude --npx       # use "npx -y m9m-cli mcp" when m9m is not on PATH`,
+  m9m setup claude --npx       # use "npx -y @neul-labs/m9m-cli mcp" when m9m is not on PATH`,
 	Args:      cobra.ExactArgs(1),
 	ValidArgs: []string{"claude", "codex"},
 	RunE: func(cmd *cobra.Command, args []string) error {
@@ -74,14 +74,14 @@ With --write it applies it, and running it again changes nothing.
 func init() {
 	setupCmd.Flags().BoolVar(&setupWrite, "write", false, "Apply the configuration (default: only print it)")
 	setupCmd.Flags().BoolVar(&setupWithSkills, "with-skills", false, "Also install the m9m skills for the agent")
-	setupCmd.Flags().BoolVar(&setupNPX, "npx", false, `Launch the server with "npx -y m9m-cli mcp" instead of the m9m binary`)
+	setupCmd.Flags().BoolVar(&setupNPX, "npx", false, `Launch the server with "npx -y @neul-labs/m9m-cli mcp" instead of the m9m binary`)
 	rootCmd.AddCommand(setupCmd)
 }
 
 // setupServerCommand returns the command and arguments that start the MCP server.
 func setupServerCommand(npx bool) (string, []string) {
 	if npx {
-		return "npx", []string{"-y", "m9m-cli", "mcp"}
+		return "npx", []string{"-y", "@neul-labs/m9m-cli", "mcp"}
 	}
 	return integrations.MCPCommand, append([]string(nil), integrations.MCPArgs...)
 }

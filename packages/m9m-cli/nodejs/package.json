@@ -1,14 +1,17 @@
 {
-  "name": "m9m-cli",
+  "name": "@neul-labs/m9m-cli",
   "version": "1.0.0",
   "description": "Drop-in n8n alternative in Go — faster, more reliable, no Node.js required. Run n8n workflows unchanged.",
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
+  "bin": {
+    "m9m": "bin/m9m.js"
+  },
   "scripts": {
     "build": "tsc",
     "clean": "rm -rf dist",
-    "test": "node --test dist/tests/*.test.js",
-    "postinstall": "node dist/postinstall.js || true",
+    "test": "node --test tests/*.test.js",
+    "postinstall": "node lib/install.js",
     "prepare": "npm run build"
   },
   "keywords": [
@@ -46,6 +49,8 @@
     "node": ">=16.0.0"
   },
   "files": [
+    "bin",
+    "lib",
     "dist",
     "src",
     "README.md"
@@ -53,5 +58,8 @@
   "devDependencies": {
     "@types/node": "^20.0.0",
     "typescript": "^5.0.0"
+  },
+  "publishConfig": {
+    "access": "public"
   }
 }

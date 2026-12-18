@@ -71,8 +71,8 @@ extra:
       link: https://github.com/neul-labs/m9m
       name: m9m on GitHub
     - icon: fontawesome/brands/npm
-      link: https://www.npmjs.com/package/m9m-cli
-      name: m9m-cli on npm
+      link: https://www.npmjs.com/package/@neul-labs/m9m-cli
+      name: "@neul-labs/m9m-cli on npm"
     - icon: fontawesome/brands/python
       link: https://pypi.org/project/m9m-cli/
       name: m9m-cli on PyPI

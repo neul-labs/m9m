@@ -180,7 +180,7 @@ func TestSetupCodexHonoursCodexHome(t *testing.T) {
 		t.Fatal(err)
 	}
 	got, _ := os.ReadFile(filepath.Join(dir, "config.toml"))
-	if want := "[mcp_servers.m9m]\ncommand = \"npx\"\nargs = [\"-y\", \"m9m-cli\", \"mcp\"]\n"; string(got) != want {
+	if want := "[mcp_servers.m9m]\ncommand = \"npx\"\nargs = [\"-y\", \"@neul-labs/m9m-cli\", \"mcp\"]\n"; string(got) != want {
 		t.Errorf("got %q, want %q", got, want)
 	}
 }

@@ -1,16 +1,16 @@
-# m9m-cli
+# @neul-labs/m9m-cli
 
 > **The n8n alternative without the bugs — faster, more reliable workflow automation.**
 
 Node.js / TypeScript bindings for [m9m](https://github.com/neul-labs/m9m), a drop-in n8n alternative written in Go. 1.3–2.4× faster workflow execution in our performance report, lower memory, deterministic runs, single static binary. No Node.js runtime overhead on the server — the engine is a Go binary that this package downloads on install and calls natively.
 
-[![npm version](https://img.shields.io/npm/v/m9m-cli.svg?style=flat-square)](https://www.npmjs.com/package/m9m-cli)
-[![npm downloads](https://img.shields.io/npm/dm/m9m-cli.svg?style=flat-square)](https://www.npmjs.com/package/m9m-cli)
+[![npm version](https://img.shields.io/npm/v/@neul-labs/m9m-cli.svg?style=flat-square)](https://www.npmjs.com/package/@neul-labs/m9m-cli)
+[![npm downloads](https://img.shields.io/npm/dm/@neul-labs/m9m-cli.svg?style=flat-square)](https://www.npmjs.com/package/@neul-labs/m9m-cli)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg?style=flat-square)](https://github.com/neul-labs/m9m/blob/main/LICENSE)
 [![GitHub release](https://img.shields.io/github/v/release/neul-labs/m9m?style=flat-square)](https://github.com/neul-labs/m9m/releases)
 
 ```bash
-npm install m9m-cli
+npm install @neul-labs/m9m-cli
 ```
 
 ---
@@ -28,21 +28,27 @@ npm install m9m-cli
 ## Install
 
 ```bash
-npm install m9m-cli
+npm install @neul-labs/m9m-cli
 # or
-yarn add m9m-cli
-pnpm add m9m-cli
-bun add m9m-cli
+yarn add @neul-labs/m9m-cli
+pnpm add @neul-labs/m9m-cli
+bun add @neul-labs/m9m-cli
 ```
 
-The `m9m` binary is downloaded automatically on `npm install` to `~/.m9m/bin/m9m`. If you're behind a corporate proxy or in an air-gapped CI environment, see [Pinning and offline use](#pinning-and-offline-use) below.
+The `m9m` binary for your platform is downloaded on `npm install` from the GitHub release matching the package version, verified against the release's `.sha256` file (a mismatch installs nothing), and stored in the package's `vendor/` directory (or `~/.m9m/bin/<version>/` when that is not writable). The package puts `m9m` on PATH:
+
+```bash
+npx -y @neul-labs/m9m-cli mcp        # stdio MCP server, no global install
+npm install -g @neul-labs/m9m-cli && m9m serve
+```
+ If you're behind a corporate proxy or in an air-gapped CI environment, see [Pinning and offline use](#pinning-and-offline-use) below.
 
 ---
 
 ## 30-second quickstart
 
 ```typescript
-import { WorkflowEngine, Workflow } from 'm9m-cli';
+import { WorkflowEngine, Workflow } from '@neul-labs/m9m-cli';
 
 const engine = new WorkflowEngine();
 
@@ -61,7 +67,7 @@ if (result.error) console.error(result.error);
 Build a workflow programmatically:
 
 ```typescript
-import { createWorkflow, WorkflowEngine } from 'm9m-cli';
+import { createWorkflow, WorkflowEngine } from '@neul-labs/m9m-cli';
 
 const workflow = createWorkflow({
   name: 'Email Notification',
@@ -111,8 +117,8 @@ import {
   CredentialManager,// credential storage
   version,          // binary version
   downloadBinary,   // pin a version
-  getBinaryPath,    // ~/.m9m/bin/m9m
-} from 'm9m-cli';
+  getBinaryPath,    // path of the installed, verified binary
+} from '@neul-labs/m9m-cli';
 ```
 
 Full reference: [docs.neullabs.com/m9m/sdk](https://docs.neullabs.com/m9m).
@@ -146,36 +152,42 @@ Full comparison + benchmark methodology: [github.com/neul-labs/m9m](https://gith
 ### Pin the binary version
 
 ```bash
-M9M_VERSION=v0.2.1 npm install m9m-cli
+M9M_VERSION=v0.2.1 npm install @neul-labs/m9m-cli
 ```
 
 Or programmatically:
 
 ```typescript
-import { downloadBinary } from 'm9m-cli';
+import { downloadBinary } from '@neul-labs/m9m-cli';
 await downloadBinary('v0.2.1');
 ```
 
 ### Skip the postinstall download (CI / air-gapped)
 
 ```bash
-M9M_DOWNLOAD_BINARY=0 npm install m9m-cli
+M9M_SKIP_DOWNLOAD=1 npm install @neul-labs/m9m-cli
 ```
 
-Then pre-stage the `m9m` binary at `~/.m9m/bin/m9m`, or download manually:
+Then either point the package at your own binary, or at an internal mirror
+that serves `<base>/v<version>/<artifact>` and `<artifact>.sha256` like
+GitHub Releases does:
 
 ```bash
-# macOS Apple Silicon
-curl -L -o ~/.m9m/bin/m9m \
-  https://github.com/neul-labs/m9m/releases/latest/download/m9m-darwin-arm64
-chmod +x ~/.m9m/bin/m9m
+export M9M_BINARY_PATH=/opt/m9m/bin/m9m
+# or
+export M9M_DOWNLOAD_BASE_URL=https://mirror.internal/m9m/releases
 ```
+
+If postinstall was skipped (`--ignore-scripts`, `M9M_SKIP_DOWNLOAD`), the `m9m`
+launcher downloads and verifies the binary on first run.
 
 | Variable | Meaning |
 |---|---|
-| `M9M_VERSION` | Pin a specific binary release tag |
-| `M9M_DOWNLOAD_BINARY` | Set to `0` to skip auto-download; `1` to force in CI |
-| `CI` | Detected automatically; skips download unless `M9M_DOWNLOAD_BINARY=1` |
+| `M9M_VERSION` | Release to install (default: the package version) |
+| `M9M_BINARY_PATH` | Use this binary; never download |
+| `M9M_DOWNLOAD_BASE_URL` | Release mirror (default `https://github.com/neul-labs/m9m/releases/download`) |
+| `M9M_INSTALL_DIR` | Install directory (default `vendor/`, then `~/.m9m/bin/<version>/`) |
+| `M9M_SKIP_DOWNLOAD` | Set to `1` to make postinstall a no-op |
 
 ---
 
@@ -185,13 +197,13 @@ chmod +x ~/.m9m/bin/m9m
 No — m9m is a Go binary. This package is a thin Node.js client that calls it. There is no embedded Node.js runtime, no V8, no event loop on the server side.
 
 ### Where does the binary come from?
-GitHub Releases: `https://github.com/neul-labs/m9m/releases`. Each release ships signed SHA-256 checksums; the postinstall script verifies them.
+GitHub Releases: `https://github.com/neul-labs/m9m/releases`. Each release ships a `<artifact>.sha256` file; the installer refuses a binary whose SHA-256 does not match.
 
 ### Can I use this offline / air-gapped?
-Yes. Set `M9M_DOWNLOAD_BINARY=0` to skip the postinstall download, then stage the binary at `~/.m9m/bin/m9m` from your internal mirror. See [Pinning and offline use](#pinning-and-offline-use).
+Yes. Set `M9M_SKIP_DOWNLOAD=1`, then set `M9M_BINARY_PATH` or `M9M_DOWNLOAD_BASE_URL` (an internal mirror). See [Pinning and offline use](#pinning-and-offline-use).
 
 ### How do I pin a specific binary version?
-`M9M_VERSION=v0.2.1 npm install m9m-cli`, or call `downloadBinary('v0.2.1')` at runtime.
+`M9M_VERSION=v0.2.1 npm install @neul-labs/m9m-cli`, or call `downloadBinary('v0.2.1')` at runtime.
 
 ### Does it run n8n workflows unchanged?
 For 40+ built-in node types: yes. Community n8n nodes (`n8n-nodes-*`) and n8n Cloud–specific features are not supported. See the [migration guide](https://github.com/neul-labs/m9m/blob/main/docs/migration/from-n8n.md).

@@ -277,7 +277,7 @@ Prometheus metrics on `/metrics` (port 9090 by default) and OpenTelemetry tracin
 ## SDKs
 
 ### How do I embed m9m in a Node.js app?
-`npm install m9m-cli` — see the [npm package](https://www.npmjs.com/package/m9m-cli).
+`npm install @neul-labs/m9m-cli` — see the [npm package](https://www.npmjs.com/package/@neul-labs/m9m-cli).
 
 ### How do I embed m9m in a Python app?
 `pip install m9m-cli` — see the [PyPI package](https://pypi.org/project/m9m-cli/).

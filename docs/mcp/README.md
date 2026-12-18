@@ -18,7 +18,7 @@ claude mcp add --scope user m9m -- m9m mcp
 m9m setup codex
 ```
 
-No `m9m` on PATH? Use `npx -y m9m-cli mcp` as the command.
+No `m9m` on PATH? Use `npx -y @neul-labs/m9m-cli mcp` as the command.
 
 ## Flags
 

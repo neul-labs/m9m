@@ -53,10 +53,10 @@ m9m setup claude --write    # runs: claude mcp add --scope user m9m -- m9m mcp
 Point the server at the npm launcher instead. It downloads the release binary:
 
 ```json
-{"mcpServers": {"m9m": {"command": "npx", "args": ["-y", "m9m-cli", "mcp"]}}}
+{"mcpServers": {"m9m": {"command": "npx", "args": ["-y", "@neul-labs/m9m-cli", "mcp"]}}}
 ```
 
-or: `claude mcp add --scope user m9m -- npx -y m9m-cli mcp`.
+or: `claude mcp add --scope user m9m -- npx -y @neul-labs/m9m-cli mcp`.
 
 ## Profiles
 

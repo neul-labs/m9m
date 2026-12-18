@@ -204,13 +204,13 @@ result.success   # Boolean
 ## Node.js Bindings
 
 ```bash
-npm install m9m-cli
+npm install @neul-labs/m9m-cli
 ```
 
 ### Quick Start
 
 ```typescript
-import { WorkflowEngine, Workflow } from 'm9m-cli';
+import { WorkflowEngine, Workflow } from '@neul-labs/m9m-cli';
 
 const engine = new WorkflowEngine();
 
@@ -231,7 +231,7 @@ console.log(result.data);
 #### WorkflowEngine
 
 ```typescript
-import { WorkflowEngine, CredentialManager } from 'm9m-cli';
+import { WorkflowEngine, CredentialManager } from '@neul-labs/m9m-cli';
 
 // Basic engine
 const engine = new WorkflowEngine();
@@ -247,7 +247,7 @@ const result = await engine.execute(workflow, inputData);
 #### Workflow
 
 ```typescript
-import { Workflow } from 'm9m-cli';
+import { Workflow } from '@neul-labs/m9m-cli';
 
 // From JSON object
 const workflow = Workflow.fromJSON({

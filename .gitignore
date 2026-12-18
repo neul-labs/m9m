@@ -82,3 +82,6 @@ packages/m9m-cli/nodejs/lib/*.so
 packages/m9m-cli/nodejs/lib/*.dylib
 packages/m9m-cli/nodejs/lib/*.dll
 packages/m9m-cli/nodejs/package-lock.json
+packages/m9m-cli/nodejs/vendor/
+packages/m9m-cli/nodejs/node_modules/
+packages/m9m-cli/nodejs/dist/

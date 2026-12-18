@@ -106,14 +106,14 @@ The `m9m-cli` package downloads the binary on first use. See the [PyPI page](htt
 ### Node.js SDK
 
 ```bash
-npm install m9m-cli
+npm install @neul-labs/m9m-cli
 # or
-yarn add m9m-cli
-pnpm add m9m-cli
-bun add m9m-cli
+yarn add @neul-labs/m9m-cli
+pnpm add @neul-labs/m9m-cli
+bun add @neul-labs/m9m-cli
 ```
 
-The `m9m-cli` package downloads the binary on `npm install`. See the [npm page](https://www.npmjs.com/package/m9m-cli).
+The `@neul-labs/m9m-cli` package downloads and checksum-verifies the binary on `npm install`, and puts `m9m` on PATH (`npx -y @neul-labs/m9m-cli mcp` works too). See the [npm page](https://www.npmjs.com/package/@neul-labs/m9m-cli).
 
 ### Build from source
 
