@@ -16,6 +16,7 @@ import (
 	"github.com/neul-labs/m9m/internal/nodes/email"
 	"github.com/neul-labs/m9m/internal/nodes/file"
 	httpnode "github.com/neul-labs/m9m/internal/nodes/http"
+	"github.com/neul-labs/m9m/internal/nodes/langchain"
 	"github.com/neul-labs/m9m/internal/nodes/messaging"
 	"github.com/neul-labs/m9m/internal/nodes/productivity"
 	"github.com/neul-labs/m9m/internal/nodes/timer"
@@ -139,4 +140,5 @@ func RegisterAll(eng engine.WorkflowEngine) {
 
 	registerCoreExtraNodes(register)
 	registerServiceNodes(register)
+	langchain.Register(eng)
 }
