@@ -1,0 +1,71 @@
+{
+  "name": "Python order scoring",
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "9b6f0c2e-5a7d-4c1b-8e3f-1d2a3b4c5d01",
+      "name": "When clicking ‘Test workflow’",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [0, 0]
+    },
+    {
+      "parameters": {
+        "language": "python",
+        "pythonCode": "# Keep paid orders and add a total to each\nout = []\nfor item in _input.all():\n    order = item.json\n    if order.status != \"paid\":\n        continue\n    out.append({\"json\": {\n        \"orderId\": order.orderId,\n        \"customer\": order.customer.strip(),\n        \"total\": round(order.price * order.qty, 2),\n    }})\nreturn out"
+      },
+      "id": "2c4e6a8b-1d3f-4a5b-9c7e-0f1a2b3c4d02",
+      "name": "Paid orders",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [220, 0]
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "language": "python",
+        "pythonCode": "total = _json[\"total\"]\n_json[\"tier\"] = \"gold\" if total >= 100 else \"standard\"\n_json[\"label\"] = f\"{_input.item.json.customer} ({_json.orderId})\"\nreturn _input.item"
+      },
+      "id": "7e8f9a0b-2c3d-4e5f-8a6b-1c2d3e4f5a03",
+      "name": "Tier",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [440, 0]
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "When clicking ‘Test workflow’": {
+      "main": [
+        [
+          {
+            "node": "Paid orders",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Paid orders": {
+      "main": [
+        [
+          {
+            "node": "Tier",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "4f1d2c3b-6a5e-4d7c-9b8a-0e1f2a3b4c04",
+  "meta": {
+    "instanceId": "8c1a7e2b9d4f6a3c5e0b1d2f4a6c8e0b2d4f6a8c0e2b4d6f8a0c2e4b6d8f0a2c"
+  },
+  "id": "Xq3vB7nK2mP9sL4d",
+  "tags": []
+}

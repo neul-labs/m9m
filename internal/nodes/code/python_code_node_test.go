@@ -10,81 +10,74 @@ import (
 )
 
 func TestPythonCodeNode_Execute(t *testing.T) {
+	needPython(t)
 	tests := []struct {
 		name       string
 		pythonCode string
 		mode       string
 		inputData  []model.DataItem
-		wantError  bool
+		want       []map[string]interface{}
 	}{
 		{
-			name: "simple calculation",
-			pythonCode: `
-result = 2 + 2
-return result
-`,
-			mode: "runOnce",
-			inputData: []model.DataItem{
-				{JSON: map[string]interface{}{"test": "data"}},
-			},
-			wantError: false,
+			name:       "simple calculation",
+			pythonCode: "result = 2 + 2\nreturn {'result': result}",
+			mode:       "runOnce",
+			inputData:  []model.DataItem{{JSON: map[string]interface{}{"test": "data"}}},
+			want:       []map[string]interface{}{{"result": float64(4)}},
 		},
 		{
-			name: "process input",
-			pythonCode: `
-return $input
-`,
-			mode: "runOnce",
+			name:       "process input",
+			pythonCode: "return $input.all()",
+			mode:       "runOnce",
 			inputData: []model.DataItem{
-				{JSON: map[string]interface{}{"id": 1}},
-				{JSON: map[string]interface{}{"id": 2}},
+				{JSON: map[string]interface{}{"id": float64(1)}},
+				{JSON: map[string]interface{}{"id": float64(2)}},
 			},
-			wantError: false,
+			want: []map[string]interface{}{{"id": float64(1)}, {"id": float64(2)}},
 		},
 		{
-			name: "run for each item",
-			pythonCode: `
-result = $input
-return result
-`,
-			mode: "runForEach",
+			name:       "run for each item",
+			pythonCode: "return {'value': _json.value * 2}",
+			mode:       "runForEach",
 			inputData: []model.DataItem{
-				{JSON: map[string]interface{}{"value": 5}},
-				{JSON: map[string]interface{}{"value": 10}},
+				{JSON: map[string]interface{}{"value": float64(5)}},
+				{JSON: map[string]interface{}{"value": float64(10)}},
 			},
-			wantError: false,
+			want: []map[string]interface{}{{"value": float64(10)}, {"value": float64(20)}},
 		},
 	}
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			// Create node
 			node := NewPythonCodeNode()
-			require.NotNil(t, node)
-
-			// Prepare node params
-			nodeParams := map[string]interface{}{
+			result, err := node.Execute(tt.inputData, map[string]interface{}{
 				"pythonCode":     tt.pythonCode,
 				"mode":           tt.mode,
 				"continueOnFail": false,
+			})
+			require.NoError(t, err)
+			got := make([]map[string]interface{}, len(result))
+			for i, it := range result {
+				got[i] = it.JSON
 			}
-
-			// Execute node
-			result, err := node.Execute(tt.inputData, nodeParams)
-
-			if tt.wantError {
-				assert.Error(t, err)
-			} else {
-				// Note: Execution may fail due to Python runtime not being available
-				// in test environment, which is acceptable for unit tests
-				if err != nil {
-					t.Logf("Execution returned error (may be expected in test env): %v", err)
-				} else {
-					assert.NotNil(t, result)
-				}
-			}
+			assert.Equal(t, tt.want, got)
 		})
 	}
+}
+
+func TestPythonCodeNode_ErrorAndContinueOnFail(t *testing.T) {
+	needPython(t)
+	node := NewPythonCodeNode()
+	in := []model.DataItem{{JSON: map[string]interface{}{"a": float64(1)}}}
+
+	_, err := node.Execute(in, map[string]interface{}{"pythonCode": "raise ValueError('boom')"})
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "ValueError: boom")
+
+	out, err := node.Execute(in, map[string]interface{}{"pythonCode": "raise ValueError('boom')", "continueOnFail": true})
+	require.NoError(t, err)
+	require.Len(t, out, 1)
+	assert.Contains(t, out[0].JSON["error"], "ValueError: boom")
 }
 
 func TestPythonCodeNode_ValidateParameters(t *testing.T) {

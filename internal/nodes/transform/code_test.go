@@ -1,6 +1,8 @@
 package transform
 
 import (
+	"os/exec"
+	"strings"
 	"testing"
 
 	"github.com/neul-labs/m9m/internal/model"
@@ -206,6 +208,9 @@ func TestCodeNodeExecuteJavaScript(t *testing.T) {
 }
 
 func TestCodeNodeExecutePython(t *testing.T) {
+	if _, err := exec.LookPath("python3"); err != nil {
+		t.Skip("python3 not available")
+	}
 	node := NewCodeNode()
 
 	inputData := []model.DataItem{
@@ -220,7 +225,7 @@ func TestCodeNodeExecutePython(t *testing.T) {
 	nodeParams := map[string]interface{}{
 		"mode":     "runOnceForAllItems",
 		"language": "python",
-		"code":     "print('Hello, World!')",
+		"code":     "print('Hello, World!')\nfor item in _input.all():\n    item.json.older = item.json.age + 1\nreturn _input.all()",
 	}
 
 	result, err := node.Execute(inputData, nodeParams)
@@ -233,34 +238,21 @@ func TestCodeNodeExecutePython(t *testing.T) {
 	}
 
 	item := result[0]
-
-	// Check that the item has the expected JSON data
 	if name, ok := item.JSON["name"].(string); !ok || name != "John" {
 		t.Errorf("Expected name 'John', got %v", item.JSON["name"])
 	}
-
-	if age, ok := item.JSON["age"].(float64); !ok || int(age) != 30 {
-		t.Errorf("Expected age 30, got %v", item.JSON["age"])
+	if older, ok := item.JSON["older"].(float64); !ok || int(older) != 31 {
+		t.Errorf("Expected older 31, got %v", item.JSON["older"])
 	}
-
-	// Check that Python execution result is present
-	if pythonResult, ok := item.JSON["pythonResult"].(string); !ok || pythonResult == "" {
-		t.Errorf("Expected Python execution result, got %v", item.JSON["pythonResult"])
+	if _, ok := item.JSON["pythonResult"]; ok {
+		t.Errorf("unexpected fake pythonResult in output: %v", item.JSON)
 	}
 }
 
 func TestCodeNodeExecuteGo(t *testing.T) {
 	node := NewCodeNode()
 
-	inputData := []model.DataItem{
-		{
-			JSON: map[string]interface{}{
-				"name": "John",
-				"age":  float64(30),
-			},
-		},
-	}
-
+	inputData := []model.DataItem{{JSON: map[string]interface{}{"name": "John"}}}
 	nodeParams := map[string]interface{}{
 		"mode":     "runOnceForAllItems",
 		"language": "go",
@@ -268,28 +260,11 @@ func TestCodeNodeExecuteGo(t *testing.T) {
 	}
 
 	result, err := node.Execute(inputData, nodeParams)
-	if err != nil {
-		t.Fatalf("Unexpected error: %v", err)
+	if err == nil {
+		t.Fatalf("Expected an error for the unsupported go language, got %v", result)
 	}
-
-	if len(result) != 1 {
-		t.Fatalf("Expected 1 result item, got %d", len(result))
-	}
-
-	item := result[0]
-
-	// Check that the item has the expected JSON data
-	if name, ok := item.JSON["name"].(string); !ok || name != "John" {
-		t.Errorf("Expected name 'John', got %v", item.JSON["name"])
-	}
-
-	if age, ok := item.JSON["age"].(float64); !ok || int(age) != 30 {
-		t.Errorf("Expected age 30, got %v", item.JSON["age"])
-	}
-
-	// Check that Go execution result is present
-	if goResult, ok := item.JSON["goResult"].(string); !ok || goResult == "" {
-		t.Errorf("Expected Go execution result, got %v", item.JSON["goResult"])
+	if !strings.Contains(err.Error(), "go language is not supported") {
+		t.Errorf("unexpected error: %v", err)
 	}
 }
 

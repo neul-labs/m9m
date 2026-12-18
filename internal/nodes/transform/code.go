@@ -4,6 +4,7 @@ Package transform provides data transformation node implementations for m9m.
 package transform
 
 import (
+	"context"
 	"fmt"
 	"strings"
 
@@ -12,6 +13,7 @@ import (
 	"github.com/neul-labs/m9m/internal/expressions"
 	"github.com/neul-labs/m9m/internal/model"
 	"github.com/neul-labs/m9m/internal/nodes/base"
+	pycode "github.com/neul-labs/m9m/internal/nodes/code"
 )
 
 // CodeNode implements the Code node functionality for executing custom code
@@ -107,6 +109,12 @@ func codeParamKey(params map[string]interface{}, language string) (string, bool)
 
 // Execute processes the Code node operation
 func (c *CodeNode) Execute(inputData []model.DataItem, nodeParams map[string]interface{}) ([]model.DataItem, error) {
+	return c.ExecuteWithContext(context.Background(), inputData, nodeParams)
+}
+
+// ExecuteWithContext processes the Code node operation; ctx bounds Python
+// runs.
+func (c *CodeNode) ExecuteWithContext(ctx context.Context, inputData []model.DataItem, nodeParams map[string]interface{}) ([]model.DataItem, error) {
 	if len(inputData) == 0 {
 		return []model.DataItem{}, nil
 	}
@@ -127,9 +135,9 @@ func (c *CodeNode) Execute(inputData []model.DataItem, nodeParams map[string]int
 	case "javascript":
 		return c.executeJavaScript(mode, code, inputData, nodeParams)
 	case "python":
-		return c.executePython(mode, code, inputData, nodeParams)
+		return c.executePython(ctx, mode, code, inputData)
 	case "go":
-		return c.executeGo(mode, code, inputData, nodeParams)
+		return nil, c.CreateError("the go language is not supported by the Code node; use javascript or python", nil)
 	default:
 		return nil, c.CreateError(fmt.Sprintf("unsupported language: %s", language), nil)
 	}
@@ -151,82 +159,14 @@ func (c *CodeNode) executeJavaScript(mode, code string, inputData []model.DataIt
 	}
 }
 
-// executePython executes Python code
-func (c *CodeNode) executePython(mode, code string, inputData []model.DataItem, nodeParams map[string]interface{}) ([]model.DataItem, error) {
-	// For now, we'll return a simple result
-	// In a real implementation, we would execute the Python code
-	result := make([]model.DataItem, len(inputData))
-
-	for i, item := range inputData {
-		newItem := model.DataItem{
-			JSON: make(map[string]interface{}),
-		}
-
-		// Copy existing JSON data
-		for k, v := range item.JSON {
-			newItem.JSON[k] = v
-		}
-
-		// Add Python execution result
-		newItem.JSON["pythonResult"] = "Executed Python code successfully"
-		newItem.JSON["pythonCode"] = code
-
-		// Copy binary data if present
-		if item.Binary != nil {
-			newItem.Binary = make(map[string]model.BinaryData)
-			for k, v := range item.Binary {
-				newItem.Binary[k] = v
-			}
-		}
-
-		// Copy paired item data if present
-		if item.PairedItem != nil {
-			newItem.PairedItem = item.PairedItem
-		}
-
-		result[i] = newItem
+// executePython runs Python code with the shared runner in package code
+// (a python3 subprocess with n8n's _input/_json API).
+func (c *CodeNode) executePython(ctx context.Context, mode, code string, inputData []model.DataItem) ([]model.DataItem, error) {
+	out, err := pycode.RunPython(ctx, code, mode, inputData)
+	if err != nil {
+		return nil, c.CreateError(fmt.Sprintf("failed to execute Python code: %v", err), nil)
 	}
-
-	return result, nil
-}
-
-// executeGo executes Go code
-func (c *CodeNode) executeGo(mode, code string, inputData []model.DataItem, nodeParams map[string]interface{}) ([]model.DataItem, error) {
-	// For now, we'll return a simple result
-	// In a real implementation, we would compile and execute the Go code
-	result := make([]model.DataItem, len(inputData))
-
-	for i, item := range inputData {
-		newItem := model.DataItem{
-			JSON: make(map[string]interface{}),
-		}
-
-		// Copy existing JSON data
-		for k, v := range item.JSON {
-			newItem.JSON[k] = v
-		}
-
-		// Add Go execution result
-		newItem.JSON["goResult"] = "Executed Go code successfully"
-		newItem.JSON["goCode"] = code
-
-		// Copy binary data if present
-		if item.Binary != nil {
-			newItem.Binary = make(map[string]model.BinaryData)
-			for k, v := range item.Binary {
-				newItem.Binary[k] = v
-			}
-		}
-
-		// Copy paired item data if present
-		if item.PairedItem != nil {
-			newItem.PairedItem = item.PairedItem
-		}
-
-		result[i] = newItem
-	}
-
-	return result, nil
+	return out, nil
 }
 
 // executeJavaScriptForAllItems executes code once for all items.
