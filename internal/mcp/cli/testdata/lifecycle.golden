@@ -1044,15 +1044,15 @@
     "content": [
       {
         "type": "text",
-        "text": "Checked 1 workflow(s) (dry run); some are not fully supported (see report.issues)"
+        "text": "Checked 1 workflow(s) (dry run)"
       },
       {
         "type": "text",
-        "text": "{\n  \"compatible\": false,\n  \"workflows\": [\n    {\n      \"name\": \"Webhook to Slack (n8n export)\",\n      \"report\": {\n        \"supported\": false,\n        \"nodeCount\": 4,\n        \"unsupportedNodes\": [\n          \"n8n-nodes-base.airtable\"\n        ],\n        \"issues\": [\n          {\n            \"severity\": \"warning\",\n            \"node\": \"Slack\",\n            \"message\": \"references n8n credentials; create matching m9m credentials before running\"\n          },\n          {\n            \"severity\": \"error\",\n            \"message\": \"node type n8n-nodes-base.airtable is not available in this m9m engine (see node_search, or build it with plugin_create_js)\"\n          }\n        ]\n      },\n      \"saved\": false\n    }\n  ]\n}"
+        "text": "{\n  \"compatible\": true,\n  \"workflows\": [\n    {\n      \"name\": \"Webhook to Slack (n8n export)\",\n      \"report\": {\n        \"supported\": true,\n        \"nodeCount\": 4,\n        \"unsupportedNodes\": [],\n        \"issues\": [\n          {\n            \"severity\": \"warning\",\n            \"node\": \"Slack\",\n            \"message\": \"references n8n credentials; create matching m9m credentials before running\"\n          }\n        ]\n      },\n      \"saved\": false\n    }\n  ]\n}"
       }
     ],
     "structuredContent": {
-      "compatible": false,
+      "compatible": true,
       "workflows": [
         {
           "name": "Webhook to Slack (n8n export)",
@@ -1062,17 +1062,11 @@
                 "message": "references n8n credentials; create matching m9m credentials before running",
                 "node": "Slack",
                 "severity": "warning"
-              },
-              {
-                "message": "node type n8n-nodes-base.airtable is not available in this m9m engine (see node_search, or build it with plugin_create_js)",
-                "severity": "error"
               }
             ],
             "nodeCount": 4,
-            "supported": false,
-            "unsupportedNodes": [
-              "n8n-nodes-base.airtable"
-            ]
+            "supported": true,
+            "unsupportedNodes": []
           },
           "saved": false
         }

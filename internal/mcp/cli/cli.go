@@ -9,6 +9,8 @@ package cli
 import (
 	"context"
 	"fmt"
+	"github.com/neul-labs/m9m/internal/nodes/langchain"
+	"github.com/neul-labs/m9m/internal/runs"
 	"io"
 	"log"
 	"os"
@@ -143,6 +145,7 @@ func resolveBackend(ctx context.Context, opts Options, logger *log.Logger) (*bac
 	}
 	eng := engine.NewEnhancedWorkflowEngine()
 	nodes.RegisterAll(eng)
+	langchain.SetWorkflowLoader(runs.WorkflowLoader(store))
 	return &backend{store: store, eng: eng, label: label, profile: res.Profile, kind: res.Kind,
 		lmstoreURL: res.LMStoreURL, lmstoreKey: res.LMStoreQueryKey}, nil
 }

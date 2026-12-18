@@ -200,3 +200,17 @@ func Notify(tenant string, exec *model.WorkflowExecution) {
 		fn(tenant, exec)
 	}
 }
+
+// WorkflowLoader returns a loader for sub-workflows by id (LangChain
+// toolWorkflow with source "database", and similar callers) that reads from
+// the calling execution's tenant, so a tool can never load another
+// tenant's workflow.
+func WorkflowLoader(store storage.WorkflowStorage) func(ctx context.Context, id string) (*model.Workflow, error) {
+	return func(ctx context.Context, id string) (*model.Workflow, error) {
+		tenant, _ := tenancy.FromContext(ctx)
+		if tenant == "" {
+			tenant = tenancy.DefaultID
+		}
+		return storage.ForTenant(store, tenant).GetWorkflow(id)
+	}
+}

@@ -113,19 +113,6 @@ func ParseN8nWorkflow(raw []byte, known map[string]bool) (*model.Workflow, *Impo
 	seen := map[string]bool{}
 	unsupported := map[string]bool{}
 	names := map[string]bool{}
-	kept := src.Nodes[:0]
-	for _, n := range src.Nodes {
-		if n.Type == "n8n-nodes-base.stickyNote" {
-			continue // canvas annotation, not an executable node
-		}
-		kept = append(kept, n)
-	}
-	if dropped := len(src.Nodes) - len(kept); dropped > 0 {
-		report.Issues = append(report.Issues, ImportIssue{Severity: "warning",
-			Message: fmt.Sprintf("dropped %d sticky note(s); they are canvas annotations", dropped)})
-	}
-	src.Nodes = kept
-	report.NodeCount = len(kept)
 	for i, n := range src.Nodes {
 		if n.Name == "" {
 			report.Issues = append(report.Issues, ImportIssue{Severity: "error", Message: fmt.Sprintf("node %d has no name", i)})
@@ -180,10 +167,11 @@ func ParseN8nWorkflow(raw []byte, known map[string]bool) (*model.Workflow, *Impo
 		}
 		var conns model.Connections
 		for kind, groups := range outputs {
-			if kind != "main" {
-				report.Issues = append(report.Issues, ImportIssue{Severity: "error", Node: source,
-					Message: fmt.Sprintf("connection type %q (e.g. LangChain sub-nodes) is not supported; only \"main\" connections run", kind)})
-				continue
+			if kind != model.ConnectionTypeMain && !model.IsAIConnectionType(kind) {
+				// Kept (lossless) but never routed: the engine runs main
+				// connections and hands ai_* sub-nodes to their root node.
+				report.Issues = append(report.Issues, ImportIssue{Severity: "warning", Node: source,
+					Message: fmt.Sprintf("connection type %q is kept but not used by m9m", kind)})
 			}
 			for _, group := range groups {
 				var list []model.Connection
@@ -194,11 +182,18 @@ func ParseN8nWorkflow(raw []byte, known map[string]bool) (*model.Workflow, *Impo
 					}
 					typ := c.Type
 					if typ == "" {
-						typ = "main"
+						typ = kind
 					}
 					list = append(list, model.Connection{Node: c.Node, Type: typ, Index: c.Index})
 				}
-				conns.Main = append(conns.Main, list)
+				if kind == model.ConnectionTypeMain {
+					conns.Main = append(conns.Main, list)
+					continue
+				}
+				if conns.Other == nil {
+					conns.Other = map[string][][]model.Connection{}
+				}
+				conns.Other[kind] = append(conns.Other[kind], list)
 			}
 		}
 		wf.Connections[source] = conns

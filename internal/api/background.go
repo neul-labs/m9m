@@ -2,6 +2,8 @@ package api
 
 import (
 	"context"
+	"github.com/neul-labs/m9m/internal/nodes/langchain"
+	"github.com/neul-labs/m9m/internal/runs"
 	"log"
 
 	"github.com/neul-labs/m9m/internal/credentials"
@@ -40,6 +42,7 @@ func (s *APIServer) EnableBackground(ctx context.Context, opts BackgroundOptions
 	if s.scheduler != nil {
 		s.scheduler.SetStorage(s.storage)
 	}
+	langchain.SetWorkflowLoader(runs.WorkflowLoader(s.storage))
 	hooks := webhooks.NewWebhookManager(webhooks.NewMemoryWebhookStorage(s.storage), s.storage, s.engine)
 	s.triggers = triggers.New(s.storage, s.scheduler, hooks, opts.Credentials)
 	if s.dlq == nil {
