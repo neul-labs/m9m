@@ -63,7 +63,9 @@ plugin_create_js {"name": "slugify", "category": "transform",
   -> {"nodeType": "n8n-nodes-base.slugify", ...}
 ```
 
-Without MCP, put the file in the plugin directory the server loads (`*.js`, `*.rest.yaml`, `*.grpc.yaml`) and call `plugin_reload`, or restart the server.
+Without MCP, put the file in the plugin directory (`m9m mcp --plugins DIR`, by default `~/.m9m/data/plugins`) as
+`*.js`, `*.rest.yaml` or `*.grpc.yaml`, then call `plugin_reload` or restart the server.
+If `plugin_*` tools are missing, the server is running with the curated default set. Start it with `m9m mcp --tools all`.
 `m9m node create` is only a preview today. It does not install anything.
 
 ## REST plugin
