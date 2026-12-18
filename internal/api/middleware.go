@@ -222,7 +222,19 @@ type AuthOptions struct {
 	// tenancy ID. HS256 session tokens and API keys keep using the
 	// AuthManager and the default tenant.
 	OIDC *auth.OIDCVerifier
+	// RequireTenant, when set, rejects (403) every principal whose tenant
+	// differs. A per-tenant worker (m9m-cloud) binds itself to one org.
+	RequireTenant string
+	// ResourceMetadataURL, when set, is advertised in 401 responses as
+	// WWW-Authenticate resource_metadata (OAuth protected resource
+	// metadata, as MCP clients expect).
+	ResourceMetadataURL string
 }
+
+// MCPPath is where the remote MCP endpoint (streamable HTTP) is mounted.
+// It is authenticated like the API; read-only roles get a read-only tool
+// set instead of a blanket 403 on POST.
+const MCPPath = "/mcp"
 
 // AuthMiddlewareWithManager creates an authentication middleware with a
 // configured AuthManager. Every path except the public endpoints needs a
@@ -278,7 +290,11 @@ func AuthMiddlewareWithOptions(authManager *auth.AuthManager, opts AuthOptions) 
 					log.Printf("Authentication failed for %s %s: %v", r.Method, cleaned, err)
 				}
 				w.Header().Set("Content-Type", "application/json")
-				w.Header().Set("WWW-Authenticate", `Bearer realm="m9m"`)
+				challenge := `Bearer realm="m9m"`
+				if opts.ResourceMetadataURL != "" {
+					challenge += `, resource_metadata="` + opts.ResourceMetadataURL + `"`
+				}
+				w.Header().Set("WWW-Authenticate", challenge)
 				w.WriteHeader(http.StatusUnauthorized)
 				_, _ = w.Write([]byte(`{
 					"error": true,
@@ -289,7 +305,11 @@ func AuthMiddlewareWithOptions(authManager *auth.AuthManager, opts AuthOptions) 
 			}
 
 			role := auth.UserRole(user.Role)
-			if msg := denyReason(role, authMethod, tenantID, r.Method, cleaned); msg != "" {
+			msg := denyReason(role, authMethod, tenantID, r.Method, cleaned)
+			if msg == "" && opts.RequireTenant != "" && tenantID != opts.RequireTenant {
+				msg = "Forbidden: this server serves a different organization"
+			}
+			if msg != "" {
 				w.Header().Set("Content-Type", "application/json")
 				w.WriteHeader(http.StatusForbidden)
 				body, _ := json.Marshal(map[string]interface{}{"error": true, "message": msg, "code": 403})
@@ -379,6 +399,11 @@ func denyReason(role auth.UserRole, method, tenantID, httpMethod, p string) stri
 	case http.MethodGet, http.MethodHead, http.MethodOptions:
 		return ""
 	}
+	if p == MCPPath {
+		// JSON-RPC is always POST; the MCP handler hides write tools from
+		// read-only roles.
+		return ""
+	}
 	if selfServicePaths[p] {
 		return ""
 	}
@@ -401,7 +426,7 @@ func APIAuthMiddlewareWithOptions(authManager *auth.AuthManager, opts AuthOption
 	return func(next http.Handler) http.Handler {
 		protected := AuthMiddlewareWithOptions(authManager, opts)(next)
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			if isAPIPath(r.URL.Path) {
+			if isAPIPath(r.URL.Path) || cleanPath(r.URL.Path) == MCPPath {
 				protected.ServeHTTP(w, r)
 				return
 			}

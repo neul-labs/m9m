@@ -50,13 +50,13 @@ func newTestInstance(t *testing.T, toolSpec string) *Instance {
 }
 
 var (
-	uuidRe = regexp.MustCompile(`[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}`)
-	timeRe = regexp.MustCompile(`\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?(Z|[+-]\d{2}:\d{2})`)
-	durRe  = regexp.MustCompile(`"(duration|durationMs|executionTime|elapsed|elapsedMs|totalDuration|avgDuration)":\s*[0-9.e+-]+`)
-	tmpRe  = regexp.MustCompile(`"backend":\s*"[^"]*"`)
-	execRe = regexp.MustCompile(`exec_[0-9a-zA-Z_]+`)
+	uuidRe  = regexp.MustCompile(`[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}`)
+	timeRe  = regexp.MustCompile(`\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?(Z|[+-]\d{2}:\d{2})`)
+	durRe   = regexp.MustCompile(`"(duration|durationMs|executionTime|elapsed|elapsedMs|totalDuration|avgDuration)":\s*[0-9.e+-]+`)
+	tmpRe   = regexp.MustCompile(`"backend":\s*"[^"]*"`)
+	execRe  = regexp.MustCompile(`exec_[0-9a-zA-Z_]+`)
 	goDurRe = regexp.MustCompile(`\b\d+(\.\d+)?(ns|µs|ms|s|m)\b`)
-	pathRe = regexp.MustCompile(`local:/[^"\\ ]*`)
+	pathRe  = regexp.MustCompile(`local:/[^"\\ ]*`)
 )
 
 func normalize(s string) string {

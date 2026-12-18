@@ -95,8 +95,13 @@ func (c *RemoteClient) SaveWorkflow(workflow *model.Workflow) error {
 		// Create new workflow
 		return c.post("/api/v1/workflows", workflow, workflow)
 	}
-	// Update existing workflow
-	return c.put(fmt.Sprintf("/api/v1/workflows/%s", workflow.ID), workflow, workflow)
+	// Update an existing workflow; tools also call SaveWorkflow for new
+	// workflows that already carry a client-side ID, so fall back to create.
+	err := c.put(fmt.Sprintf("/api/v1/workflows/%s", workflow.ID), workflow, workflow)
+	if err != nil && err.Error() == "not found" {
+		return c.post("/api/v1/workflows", workflow, workflow)
+	}
+	return err
 }
 
 func (c *RemoteClient) GetWorkflow(id string) (*model.Workflow, error) {

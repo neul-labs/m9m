@@ -269,12 +269,7 @@ func Build(ctx context.Context, opts Options) (*Instance, error) {
 	}
 
 	registry := tools.NewRegistry()
-	tools.RegisterNodeTools(registry, remoteAwareNodeSource(be))
-	tools.RegisterActionTools(registry)
-	tools.RegisterWorkflowTools(registry, be.store)
-	registry.Register(tools.NewWorkflowImportTool(be.store, tools.EngineNodeSource(be.eng)))
-	execManager := tools.RegisterExecutionTools(registry, be.eng, be.store)
-	tools.RegisterDebugTools(registry, be.store, execManager)
+	registerCoreTools(registry, be.store, be.eng)
 	if !be.remote {
 		pluginPath := opts.PluginDir
 		if pluginPath == "" {
@@ -303,10 +298,6 @@ func Build(ctx context.Context, opts Options) (*Instance, error) {
 
 	logger.Printf("m9m mcp %s: backend=%s profile=%s tools=%d", version, be.label, be.profile, n)
 	return inst, nil
-}
-
-func remoteAwareNodeSource(be *backend) tools.NodeSource {
-	return tools.EngineNodeSource(be.eng)
 }
 
 func authStatusFunc(opts Options, be *backend) tools.AuthStatusFunc {
