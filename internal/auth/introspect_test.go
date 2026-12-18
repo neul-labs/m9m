@@ -116,7 +116,10 @@ func TestEffectiveRole(t *testing.T) {
 		ok   bool
 	}{
 		{RoleAdmin, "", RoleAdmin, true},
-		{RoleAdmin, "m9m:read m9m:write offline_access", RoleAdmin, true},
+		{RoleAdmin, "m9m:read m9m:write offline_access", RoleMember, true}, // m9m:admin not requested
+		{RoleAdmin, "m9m:read m9m:write m9m:admin", RoleAdmin, true},
+		{RoleAdmin, "m9m:admin", RoleAdmin, true},
+		{RoleMember, "m9m:admin", RoleMember, true},
 		{RoleAdmin, "m9m:read", RoleViewer, true},
 		{RoleMember, "m9m:read offline_access", RoleViewer, true},
 		{RoleViewer, "m9m:read m9m:write", RoleViewer, true}, // scp never widens

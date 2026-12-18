@@ -112,9 +112,9 @@ func postForm(ctx context.Context, endpoint string, form url.Values, out any) er
 
 // deviceLogin runs the RFC 8628 device authorization grant against issuer.
 // prompt is called once with the device code response before polling starts.
-func deviceLogin(ctx context.Context, issuer string, prompt func(*deviceCodeResponse)) (*tokenResponse, error) {
+func deviceLogin(ctx context.Context, issuer, scope string, prompt func(*deviceCodeResponse)) (*tokenResponse, error) {
 	var dc deviceCodeResponse
-	form := url.Values{"client_id": {ClientID}, "scope": {Scope}}
+	form := url.Values{"client_id": {ClientID}, "scope": {scope}}
 	if err := postForm(ctx, issuer+"/oauth/device/code", form, &dc); err != nil {
 		return nil, err
 	}

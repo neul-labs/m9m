@@ -20,6 +20,7 @@ var (
 	loginIssuer    string
 	loginAPIURL    string
 	loginNoBrowser bool
+	loginAdmin     bool
 	logoutProfile  string
 	whoamiProfile  string
 )
@@ -40,6 +41,7 @@ becomes the current one. m9m keeps working locally without any login.`,
 			Issuer:    loginIssuer,
 			APIURL:    loginAPIURL,
 			NoBrowser: loginNoBrowser,
+			Admin:     loginAdmin,
 			Out:       cmd.ErrOrStderr(),
 		})
 		if err != nil {
@@ -201,6 +203,7 @@ func init() {
 	loginCmd.Flags().StringVar(&loginProfile, "profile", cloudauth.ProfileCloud, "Profile to sign in to")
 	loginCmd.Flags().StringVar(&loginIssuer, "issuer", "", "Identity issuer URL (default: the profile's issuer, "+cloudauth.DefaultIssuer+" for cloud)")
 	loginCmd.Flags().StringVar(&loginAPIURL, "api-url", "", "m9m API URL for the profile (default: "+cloudauth.DefaultAPIURL+" for cloud)")
+	loginCmd.Flags().BoolVar(&loginAdmin, "admin", false, "Also request the m9m:admin scope (org admins only; without it an admin acts as a member)")
 	loginCmd.Flags().BoolVar(&loginNoBrowser, "no-browser", false, "Print the verification URL instead of opening a browser")
 	logoutCmd.Flags().StringVar(&logoutProfile, "profile", "", "Profile to log out of (default: the active profile)")
 	whoamiCmd.Flags().StringVar(&whoamiProfile, "profile", "", "Profile to show (default: the active profile)")

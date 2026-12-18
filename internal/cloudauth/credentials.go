@@ -30,6 +30,10 @@ const (
 	Audience = "m9m-cloud"
 	// Scope is requested at device login.
 	Scope = "m9m:read m9m:write offline_access"
+	// AdminScope is added by `m9m login --admin`. The issuer grants
+	// m9m:admin only when requested and only to org admins; without it an
+	// admin acts as a member (decision #2).
+	AdminScope = "m9m:admin"
 
 	// DefaultIssuer is the issuer of the "cloud" profile.
 	DefaultIssuer = "https://api.neullabs.com"

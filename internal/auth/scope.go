@@ -6,6 +6,9 @@ import "strings"
 const (
 	ScopeRead  = "m9m:read"
 	ScopeWrite = "m9m:write"
+	// ScopeAdmin must be requested explicitly; the issuer grants it only to
+	// org admins. It implies write and read.
+	ScopeAdmin = "m9m:admin"
 )
 
 // ScopeAccess is what a token's scp allows, before the role is applied.
@@ -15,6 +18,7 @@ type ScopeAccess struct {
 	Restricted bool
 	Read       bool
 	Write      bool
+	Admin      bool
 }
 
 // ParseScope reads a space-separated scp/scope claim. Products enforce both
@@ -33,13 +37,17 @@ func ParseScope(scp string) ScopeAccess {
 			a.Read = true
 		case ScopeWrite:
 			a.Read, a.Write = true, true
+		case ScopeAdmin:
+			a.Read, a.Write, a.Admin = true, true, true
 		}
 	}
 	return a
 }
 
 // EffectiveRole narrows role by scp: without m9m:write an admin or member
-// acts as a viewer. ok is false when scp grants no m9m access at all.
+// acts as a viewer, and without m9m:admin (which must be requested
+// explicitly) an admin acts as a member. ok is false when scp grants no m9m
+// access at all.
 func EffectiveRole(role UserRole, scp string) (effective UserRole, ok bool) {
 	a := ParseScope(scp)
 	if !a.Restricted {
@@ -50,6 +58,9 @@ func EffectiveRole(role UserRole, scp string) (effective UserRole, ok bool) {
 	}
 	if !a.Write {
 		return RoleViewer, true
+	}
+	if role == RoleAdmin && !a.Admin {
+		return RoleMember, true
 	}
 	return role, true
 }

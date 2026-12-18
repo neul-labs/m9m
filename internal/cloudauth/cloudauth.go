@@ -300,6 +300,7 @@ type LoginOptions struct {
 	Issuer    string    // overrides the profile's issuer (default https://api.neullabs.com for cloud)
 	APIURL    string    // overrides the profile's m9m api_url
 	NoBrowser bool      // do not try to open the verification URL
+	Admin     bool      // also request m9m:admin
 	Out       io.Writer // where instructions are printed (default os.Stderr)
 	// OpenBrowser overrides the browser launcher (tests). Errors are ignored.
 	OpenBrowser func(url string) error
@@ -346,7 +347,11 @@ func Login(ctx context.Context, opts LoginOptions) (*AuthStatus, error) {
 		open = OpenBrowser
 	}
 
-	tr, err := deviceLogin(ctx, issuer, func(dc *deviceCodeResponse) {
+	scope := Scope
+	if opts.Admin {
+		scope += " " + AdminScope
+	}
+	tr, err := deviceLogin(ctx, issuer, scope, func(dc *deviceCodeResponse) {
 		fmt.Fprintf(out, "To sign in to Neul, open:\n\n  %s\n\nand enter the code: %s\n\n", dc.VerificationURI, dc.UserCode)
 		if dc.VerificationURIComplete != "" {
 			fmt.Fprintf(out, "Or open this link directly:\n\n  %s\n\n", dc.VerificationURIComplete)
