@@ -1,0 +1,111 @@
+{
+  "name": "Save notes to disk",
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "bdd640fb-0667-4ad1-9c80-317fa3b1799d",
+      "name": "When clicking ‘Test workflow’",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "toText",
+        "sourceProperty": "body",
+        "options": {
+          "fileName": "={{ $json.slug }}.txt"
+        }
+      },
+      "id": "23b8c1e9-3924-46de-beb1-3b9046685257",
+      "name": "Convert to File",
+      "type": "n8n-nodes-base.convertToFile",
+      "typeVersion": 1.1,
+      "position": [
+        220,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "write",
+        "fileName": "={{ $env.M9M_GOLDEN_FILES_DIR }}/{{ $('When clicking ‘Test workflow’').item.json.slug }}.txt",
+        "options": {}
+      },
+      "id": "bd9c66b3-ad3c-4d6d-9a3d-1fa7bc8960a9",
+      "name": "Write Files to Disk",
+      "type": "n8n-nodes-base.readWriteFile",
+      "typeVersion": 1,
+      "position": [
+        440,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "fileSelector": "={{ $json.fileName }}",
+        "options": {
+          "dataPropertyName": "note"
+        }
+      },
+      "id": "972a8469-1641-4f82-8b9d-2434e465e150",
+      "name": "Read Files from Disk",
+      "type": "n8n-nodes-base.readWriteFile",
+      "typeVersion": 1,
+      "position": [
+        660,
+        0
+      ]
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "When clicking ‘Test workflow’": {
+      "main": [
+        [
+          {
+            "node": "Convert to File",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Convert to File": {
+      "main": [
+        [
+          {
+            "node": "Write Files to Disk",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Write Files to Disk": {
+      "main": [
+        [
+          {
+            "node": "Read Files from Disk",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "17fc695a-07a0-4a6e-8822-e8f36c031199",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "1d31abfba997cb9d58649c202da47cee1a2663555b4d2114d9e8e47cc652fe3d"
+  },
+  "id": "9a1de644815e46d1",
+  "tags": []
+}
