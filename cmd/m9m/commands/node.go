@@ -142,37 +142,7 @@ Examples:
 	Run:  runNodeInfo,
 }
 
-var (
-	nodeCreateFrom string
-	nodeTestInput  string
-)
-
-var nodeCreateCmd = &cobra.Command{
-	Use:   "create",
-	Short: "Create a custom node from a script",
-	Long: `Create a custom node from a JavaScript or Python script.
-
-Custom nodes can be used in workflows just like built-in nodes.
-The script must export a module with name, description, and execute function.
-
-JavaScript example (mynode.js):
-  module.exports = {
-    name: "myCustomNode",
-    description: "My custom processing node",
-    category: "transform",
-    execute: function(input, params) {
-      return input.map(item => ({
-        ...item,
-        processed: true
-      }));
-    }
-  };
-
-Examples:
-  m9m node create --from mynode.js
-  m9m node create --from processor.py`,
-	Run: runNodeCreate,
-}
+var nodeTestInput string
 
 var nodeTestCmd = &cobra.Command{
 	Use:   "test <node-type>",
@@ -191,9 +161,6 @@ Examples:
 func init() {
 	nodeListCmd.Flags().StringVar(&nodeCategory, "category", "", "Filter by category")
 	nodeListCmd.Flags().StringVar(&nodeSearch, "search", "", "Search by name or description")
-
-	nodeCreateCmd.Flags().StringVar(&nodeCreateFrom, "from", "", "Script file to create node from (required)")
-	_ = nodeCreateCmd.MarkFlagRequired("from")
 
 	nodeTestCmd.Flags().StringVar(&nodeTestInput, "input", "", "Input data as JSON or @file.json")
 
@@ -314,60 +281,6 @@ func runNodeInfo(cmd *cobra.Command, args []string) {
 			}
 		}
 	}
-}
-
-func runNodeCreate(cmd *cobra.Command, args []string) {
-	// Read the script file
-	scriptData, err := os.ReadFile(nodeCreateFrom)
-	if err != nil {
-		fmt.Printf("Error: Cannot read script file: %v\n", err)
-		os.Exit(1)
-	}
-
-	// Determine script type from extension
-	scriptType := "javascript"
-	if strings.HasSuffix(nodeCreateFrom, ".py") {
-		scriptType = "python"
-	}
-
-	// For now, show what would be created
-	// Full implementation requires the plugin registry
-	fmt.Printf("Creating custom node from: %s\n", nodeCreateFrom)
-	fmt.Printf("Script type: %s\n", scriptType)
-	fmt.Printf("Script size: %d bytes\n", len(scriptData))
-	fmt.Println()
-
-	// Parse the script to extract node info (basic extraction)
-	content := string(scriptData)
-
-	// Try to find node name from the script
-	nodeName := extractFromScript(content, "name")
-	nodeDesc := extractFromScript(content, "description")
-	nodeCat := extractFromScript(content, "category")
-
-	if nodeName == "" {
-		// Use filename as node name
-		base := strings.TrimSuffix(nodeCreateFrom, ".js")
-		base = strings.TrimSuffix(base, ".py")
-		nodeName = "custom." + base
-	}
-
-	fmt.Printf("Node Name: %s\n", nodeName)
-	if nodeDesc != "" {
-		fmt.Printf("Description: %s\n", nodeDesc)
-	}
-	if nodeCat != "" {
-		fmt.Printf("Category: %s\n", nodeCat)
-	}
-
-	fmt.Println()
-	fmt.Println("To use this node:")
-	fmt.Println("  1. Save the script to ~/.m9m/plugins/")
-	fmt.Println("  2. Restart the m9m service")
-	fmt.Println("  3. Use the node type in workflows")
-	fmt.Println()
-	fmt.Println("Note: Full custom node support requires the m9m service.")
-	fmt.Println("      Start with: m9m serve")
 }
 
 func runNodeTest(cmd *cobra.Command, args []string) {
