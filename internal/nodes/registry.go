@@ -136,4 +136,7 @@ func RegisterAll(eng engine.WorkflowEngine) {
 	// Productivity nodes (additional)
 	register(productivity.NewNotionNode(), "n8n-nodes-base.notion")
 	register(productivity.NewStripeNode(), "n8n-nodes-base.stripe")
+
+	registerCoreExtraNodes(register)
+	registerServiceNodes(register)
 }
