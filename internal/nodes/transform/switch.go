@@ -31,10 +31,23 @@ func NewSwitchNode() *SwitchNode {
 	}
 }
 
-// Execute processes the Switch node operation
+// Execute processes the Switch node operation. For the n8n shapes it returns
+// every routed item in output order; engines that understand
+// base.MultiOutputNodeExecutor call ExecuteOutputs instead.
 func (s *SwitchNode) Execute(inputData []model.DataItem, nodeParams map[string]interface{}) ([]model.DataItem, error) {
 	if len(inputData) == 0 {
 		return []model.DataItem{}, nil
+	}
+	if isN8nSwitch(nodeParams) {
+		outputs, err := s.ExecuteOutputs(inputData, nodeParams)
+		if err != nil {
+			return nil, err
+		}
+		var all []model.DataItem
+		for _, out := range outputs {
+			all = append(all, out...)
+		}
+		return all, nil
 	}
 
 	// Get routing rules
@@ -276,6 +289,31 @@ func (s *SwitchNode) toNumber(value interface{}) (float64, error) {
 
 // ValidateParameters validates Switch node parameters
 func (s *SwitchNode) ValidateParameters(params map[string]interface{}) error {
+	if params == nil {
+		return fmt.Errorf("parameters cannot be nil")
+	}
+	if mode, _ := params["mode"].(string); mode == "expression" {
+		if _, ok := params["output"]; !ok {
+			return fmt.Errorf("output parameter is required in expression mode")
+		}
+		return nil
+	}
+	if rulesMap, ok := params["rules"].(map[string]interface{}); ok {
+		values, ok := rulesMap["values"].([]interface{})
+		if !ok {
+			return fmt.Errorf("rules.values must be an array")
+		}
+		for i, v := range values {
+			rule, ok := v.(map[string]interface{})
+			if !ok {
+				return fmt.Errorf("rule %d must be an object", i)
+			}
+			if err := validateConditionParams(map[string]interface{}{"conditions": rule["conditions"]}); err != nil {
+				return fmt.Errorf("rule %d: %w", i, err)
+			}
+		}
+		return nil
+	}
 	rules, ok := params["rules"].([]interface{})
 	if !ok {
 		return fmt.Errorf("rules parameter is required")
@@ -325,4 +363,125 @@ func (s *SwitchNode) ValidateParameters(params map[string]interface{}) error {
 	}
 
 	return nil
+}
+// isN8nSwitch reports whether params use n8n's Switch v3 shape
+// (rules.values or mode "expression") rather than m9m's flat rules list.
+func isN8nSwitch(params map[string]interface{}) bool {
+	if mode, _ := params["mode"].(string); mode == "expression" {
+		return true
+	}
+	_, ok := params["rules"].(map[string]interface{})
+	return ok
+}
+
+// ExecuteOutputs routes each item to an output, as n8n's Switch does.
+//
+// n8n Switch v3 "rules" mode: rules.values[i].conditions (IF v2 condition
+// shape) sends matching items to output i. options.allMatchingOutputs sends
+// an item to every matching output instead of the first; options.fallbackOutput
+// is "none" (drop), "extra" (one more output after the rules) or an output
+// index. "expression" mode: the output parameter evaluates to the index.
+//
+// m9m's flat rules list routes to output ruleIndex, with fallbackToLast as
+// an extra output.
+func (s *SwitchNode) ExecuteOutputs(inputData []model.DataItem, nodeParams map[string]interface{}) ([][]model.DataItem, error) {
+	if !isN8nSwitch(nodeParams) {
+		return s.flatOutputs(inputData, nodeParams)
+	}
+	options, _ := nodeParams["options"].(map[string]interface{})
+
+	if mode, _ := nodeParams["mode"].(string); mode == "expression" {
+		n := 4
+		if f, ok := condToFloat64(nodeParams["numberOutputs"]); ok && f > 0 {
+			n = int(f)
+		}
+		outputs := emptyOutputs(n)
+		for i, item := range inputData {
+			v, err := resolveItemParam(nodeParams["output"], "Switch", inputData, i)
+			if err != nil {
+				return nil, fmt.Errorf("item %d: %w", i, err)
+			}
+			idx, ok := condToFloat64(v)
+			if !ok || int(idx) < 0 || int(idx) >= n {
+				return nil, fmt.Errorf("item %d: output index %v is not between 0 and %d", i, v, n-1)
+			}
+			outputs[int(idx)] = append(outputs[int(idx)], item)
+		}
+		return outputs, nil
+	}
+
+	rulesMap, _ := nodeParams["rules"].(map[string]interface{})
+	values, _ := rulesMap["values"].([]interface{})
+	sets := make([]*conditionSet, len(values))
+	for i, v := range values {
+		rule, _ := v.(map[string]interface{})
+		set, err := parseConditionSet(map[string]interface{}{"conditions": rule["conditions"], "options": options})
+		if err != nil {
+			return nil, fmt.Errorf("rule %d: %w", i, err)
+		}
+		sets[i] = set
+	}
+
+	allMatching, _ := options["allMatchingOutputs"].(bool)
+	fallback := -1
+	n := len(values)
+	switch fb := options["fallbackOutput"].(type) {
+	case string:
+		if fb == "extra" {
+			fallback = n
+			n++
+		}
+	default:
+		if f, ok := condToFloat64(fb); ok && int(f) >= 0 && int(f) < n {
+			fallback = int(f)
+		}
+	}
+
+	outputs := emptyOutputs(n)
+	for i, item := range inputData {
+		matched := false
+		for r, set := range sets {
+			ok, err := evaluateConditionSet(set, "Switch", inputData, i)
+			if err != nil {
+				return nil, fmt.Errorf("item %d, rule %d: %w", i, r, err)
+			}
+			if ok {
+				outputs[r] = append(outputs[r], item)
+				matched = true
+				if !allMatching {
+					break
+				}
+			}
+		}
+		if !matched && fallback >= 0 {
+			outputs[fallback] = append(outputs[fallback], item)
+		}
+	}
+	return outputs, nil
+}
+
+// flatOutputs routes m9m's flat rules shape by rule index.
+func (s *SwitchNode) flatOutputs(inputData []model.DataItem, nodeParams map[string]interface{}) ([][]model.DataItem, error) {
+	rules, _ := nodeParams["rules"].([]interface{})
+	tagged, err := s.Execute(inputData, nodeParams)
+	if err != nil {
+		return nil, err
+	}
+	outputs := emptyOutputs(len(rules) + 1)
+	for _, item := range tagged {
+		idx, ok := item.JSON["_switchRuleIndex"].(int)
+		if !ok || idx < 0 || idx >= len(outputs) {
+			continue
+		}
+		outputs[idx] = append(outputs[idx], item)
+	}
+	return outputs, nil
+}
+
+func emptyOutputs(n int) [][]model.DataItem {
+	out := make([][]model.DataItem, n)
+	for i := range out {
+		out[i] = []model.DataItem{}
+	}
+	return out
 }
