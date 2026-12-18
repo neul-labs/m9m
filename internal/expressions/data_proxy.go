@@ -168,7 +168,7 @@ func n8nItem(item model.DataItem) map[string]interface{} {
 		out["json"] = map[string]interface{}{}
 	}
 	if len(item.Binary) > 0 {
-		out["binary"] = item.Binary
+		out["binary"] = BinaryMap(item.Binary)
 	}
 	if item.PairedItem != nil {
 		out["pairedItem"] = item.PairedItem

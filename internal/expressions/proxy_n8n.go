@@ -87,7 +87,7 @@ func (p *WorkflowDataProxy) binaryValue() goja.Value {
 	if !ok || item.Binary == nil {
 		return p.vm.ToValue(map[string]interface{}{})
 	}
-	return p.vm.ToValue(item.Binary)
+	return p.vm.ToValue(BinaryMap(item.Binary))
 }
 
 // nodeOutput returns output branch of the named node.
@@ -237,7 +237,7 @@ func (p *WorkflowDataProxy) legacyNode(name string) goja.Value {
 		}
 		_ = obj.Set("json", j)
 		_ = obj.Set("data", j)
-		_ = obj.Set("binary", item.Binary)
+		_ = obj.Set("binary", BinaryMap(item.Binary))
 	} else {
 		_ = obj.Set("json", goja.Undefined())
 		_ = obj.Set("binary", goja.Undefined())
@@ -515,4 +515,27 @@ func normalizeForJMESPath(v interface{}) interface{} {
 		return float64(t)
 	}
 	return v
+}
+
+// BinaryMap renders binary data with n8n's field names (data, mimeType,
+// fileName, fileExtension, fileSize, directory), as expressions see it.
+func BinaryMap(bin map[string]model.BinaryData) map[string]interface{} {
+	out := make(map[string]interface{}, len(bin))
+	for k, b := range bin {
+		m := map[string]interface{}{"data": b.Data, "mimeType": b.MimeType}
+		if b.FileName != "" {
+			m["fileName"] = b.FileName
+		}
+		if b.FileExtension != "" {
+			m["fileExtension"] = b.FileExtension
+		}
+		if b.FileSize != "" {
+			m["fileSize"] = b.FileSize
+		}
+		if b.Directory != "" {
+			m["directory"] = b.Directory
+		}
+		out[k] = m
+	}
+	return out
 }

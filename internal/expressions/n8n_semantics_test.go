@@ -288,3 +288,22 @@ func TestFormatLuxonTokens(t *testing.T) {
 		}
 	}
 }
+
+func TestBinaryUsesN8nFieldNames(t *testing.T) {
+	items := []model.DataItem{{
+		JSON:   map[string]interface{}{},
+		Binary: map[string]model.BinaryData{"data": {Data: "aGk=", MimeType: "text/plain", FileName: "hi.txt", FileExtension: "txt", FileSize: "2 B"}},
+	}}
+	ctx := WithRunContext(context.Background(), NewRunContext(nil, "", ModeManual))
+	for expr, want := range map[string]interface{}{
+		"={{ $binary.data.fileName }}":                 "hi.txt",
+		"={{ $binary.data.mimeType }}":                 "text/plain",
+		"={{ $input.item.binary.data.fileExtension }}": "txt",
+		"={{ $input.first().binary.data.fileSize }}":   "2 B",
+	} {
+		got, err := ResolveValue(ctx, expr, items, 0)
+		if err != nil || got != want {
+			t.Errorf("%s = %v, %v; want %v", expr, got, err, want)
+		}
+	}
+}
