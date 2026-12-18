@@ -1,308 +1,170 @@
 ---
 title: "API Authentication"
-description: "m9m supports multiple authentication methods for API access."
-keywords: "m9m API, REST API, workflow API, n8n API compatibility"
+description: "How m9m authenticates API requests: sign-in tokens, API keys, and the first admin account."
+keywords: "m9m API, REST API, workflow API, authentication, API key, JWT"
 ---
 
 # API Authentication
 
-m9m supports multiple authentication methods for API access.
+`m9m serve` requires authentication for everything under `/api/` except the
+endpoints listed in [Public endpoints](#public-endpoints). Requests without
+valid credentials get `401 Unauthorized`.
 
-## Authentication Methods
-
-| Method | Use Case |
+| Method | Use case |
 |--------|----------|
-| JWT Token | User sessions, web UI |
-| API Key | Programmatic access, integrations |
-| Basic Auth | Simple authentication (if enabled) |
+| Session token (JWT) | The web UI and interactive use |
+| API key | Scripts, CI, the MCP server and other integrations |
 
-## JWT Authentication
+## The first account
 
-JWT (JSON Web Token) authentication is the primary method for user sessions.
+A new server has no users. The first account becomes the **admin**, and
+sign-up closes as soon as it exists. Create it in one of two ways:
 
-### Obtaining a Token
+- Open the web UI and sign up, or call `POST /api/v1/auth/register`.
+- Set `M9M_ADMIN_EMAIL` and `M9M_ADMIN_PASSWORD` (or
+  `M9M_ADMIN_PASSWORD_FILE`) before the first start. The server creates the
+  admin at startup, so sign-up is never open. Use this for any server that is
+  reachable from other machines.
+
+After that, an admin adds people with `POST /api/v1/users` or by invitation.
+
+```bash
+# Check whether the first account still has to be created
+curl http://localhost:8080/api/v1/auth/status
+# {"authEnabled":true,"setupRequired":true}
+
+# Create it (returns a session token as well)
+curl -X POST http://localhost:8080/api/v1/auth/register \
+  -H "Content-Type: application/json" \
+  -d '{"email": "admin@example.com", "password": "Str0ng!Pass"}'
+```
+
+Once a user exists, `register` returns `403 Forbidden`.
+
+Passwords need at least 8 characters with upper and lower case letters, a
+digit and a symbol.
+
+## Session tokens
 
 ```bash
 POST /api/v1/auth/login
 Content-Type: application/json
 
-{
-  "username": "admin",
-  "password": "your-password"
-}
+{"email": "admin@example.com", "password": "your-password"}
 ```
-
-Response:
 
 ```json
 {
   "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...",
-  "expiresAt": "2024-01-27T10:00:00Z",
-  "user": {
-    "id": "user-123",
-    "username": "admin"
-  }
+  "user": {"id": "user_...", "email": "admin@example.com", "role": "admin", "active": true}
 }
 ```
 
-### Using the Token
-
-Include the token in the `Authorization` header:
+Send the token in the `Authorization` header:
 
 ```bash
 curl http://localhost:8080/api/v1/workflows \
-  -H "Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..."
+  -H "Authorization: Bearer $TOKEN"
 ```
 
-### Token Refresh
+Tokens last 24 hours. `POST /api/v1/auth/logout` ends the session, and changing
+the password ends all of the user's sessions.
+
+### Signing secret
+
+Tokens are signed with a secret the server reads from, in order:
+
+1. `M9M_JWT_SECRET` (at least 32 characters)
+2. the file named by `M9M_JWT_SECRET_FILE`
+3. `jwt_secret` in the data directory (next to the SQLite database, or
+   `~/.m9m/data` with PostgreSQL). If it does not exist, the server generates
+   a random secret on first start and saves it there with mode `0600`.
+
+Tokens stay valid across restarts as long as the secret does. When several
+replicas serve the same users, give them all the same `M9M_JWT_SECRET`.
+Changing the secret signs everyone out.
+
+## API keys
+
+Create a key while signed in. The key is shown once; only a hash is stored.
 
 ```bash
-POST /api/v1/auth/refresh
-Authorization: Bearer <current-token>
+curl -X POST http://localhost:8080/api/v1/api-keys \
+  -H "Authorization: Bearer $TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"name": "ci", "expiresAt": "2027-01-01T00:00:00Z"}'
 ```
-
-Response:
 
 ```json
-{
-  "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...",
-  "expiresAt": "2024-01-28T10:00:00Z"
-}
+{"apiKey": {"id": "apik_...", "name": "ci", "prefix": "3f3_ai8I", "active": true}, "key": "3f3_ai8I..."}
 ```
 
-### Configuration
-
-Configure JWT in `config.yaml`:
-
-```yaml
-security:
-  jwt:
-    enabled: true
-    secret: "your-secret-key-min-32-characters"
-    expiration: "24h"
-```
-
-## API Key Authentication
-
-API keys are ideal for programmatic access and integrations.
-
-### Creating an API Key
+Send it in any of these forms:
 
 ```bash
-POST /api/v1/api-keys
-Authorization: Bearer <jwt-token>
-Content-Type: application/json
-
-{
-  "name": "CI/CD Integration",
-  "expiresAt": "2025-01-01T00:00:00Z"
-}
+curl http://localhost:8080/api/v1/workflows -H "X-API-Key: $API_KEY"
+curl http://localhost:8080/api/v1/workflows -H "Authorization: Bearer $API_KEY"
+curl http://localhost:8080/api/v1/workflows -H "Authorization: Api-Key $API_KEY"
 ```
 
-Response:
+A key acts as the user who created it. `GET /api/v1/api-keys` lists your keys
+and `DELETE /api/v1/api-keys/{id}` revokes one.
 
-```json
-{
-  "id": "key-123",
-  "name": "CI/CD Integration",
-  "key": "m9m_sk_abc123def456...",
-  "createdAt": "2024-01-26T10:00:00Z",
-  "expiresAt": "2025-01-01T00:00:00Z"
-}
-```
+## Endpoints
 
-!!! warning "Save the Key"
-    The API key is only shown once. Store it securely.
+| Endpoint | Auth | Description |
+|----------|------|-------------|
+| `GET /api/v1/auth/status` | public | `authEnabled`, and `setupRequired` while no user exists |
+| `POST /api/v1/auth/register` | public | Create the first (admin) account; `403` afterwards |
+| `POST /api/v1/auth/login` | public | Get a session token |
+| `POST /api/v1/auth/invites/accept` | public | Accept an invitation: `{"token", "password"}` |
+| `POST /api/v1/auth/logout` | user | End this session |
+| `GET /api/v1/auth/me` | user | Current user |
+| `PATCH /api/v1/auth/me` | user | Update name or email |
+| `POST /api/v1/auth/change-password` | user | `{"currentPassword", "newPassword"}` |
+| `GET /api/v1/users` | admin | List users |
+| `POST /api/v1/users` | admin | Create a user: `{"email", "password", "role"}` (`admin`, `member` or `viewer`; default `member`) |
+| `GET /api/v1/users/{id}` | admin or self | Get a user |
+| `PATCH /api/v1/users/{id}` | admin or self | Update a user; only admins change `role` or `active` |
+| `DELETE /api/v1/users/{id}` | admin | Delete a user |
+| `POST /api/v1/invites` | admin | Invite a user: `{"email", "role"}`; valid for 7 days, single use |
+| `GET /api/v1/api-keys` | user | List your API keys |
+| `POST /api/v1/api-keys` | user | Create an API key |
+| `DELETE /api/v1/api-keys/{id}` | user | Revoke one of your API keys |
 
-### Using API Keys
+## Public endpoints
 
-Include the key in the `X-API-Key` header:
-
-```bash
-curl http://localhost:8080/api/v1/workflows \
-  -H "X-API-Key: m9m_sk_abc123def456..."
-```
-
-### Managing API Keys
-
-**List keys:**
-
-```bash
-GET /api/v1/api-keys
-```
-
-**Revoke a key:**
-
-```bash
-DELETE /api/v1/api-keys/key-123
-```
-
-### Configuration
-
-Enable API keys in `config.yaml`:
-
-```yaml
-security:
-  api_keys:
-    enabled: true
-```
-
-## Basic Authentication
-
-Basic auth provides simple username/password authentication.
-
-### Usage
-
-```bash
-curl http://localhost:8080/api/v1/workflows \
-  -u "admin:password"
-
-# Or with explicit header
-curl http://localhost:8080/api/v1/workflows \
-  -H "Authorization: Basic YWRtaW46cGFzc3dvcmQ="
-```
-
-### Configuration
-
-Enable basic auth in `config.yaml`:
-
-```yaml
-security:
-  basic_auth:
-    enabled: true
-    username: "admin"
-    password: "your-secure-password"
-```
-
-!!! note "Production Usage"
-    Basic auth is recommended only for development or when behind a reverse proxy with TLS.
-
-## Authentication Errors
-
-### 401 Unauthorized
-
-```json
-{
-  "error": "Unauthorized",
-  "code": "AUTH_REQUIRED",
-  "message": "Authentication required"
-}
-```
-
-**Causes:**
-
-- Missing authentication header
-- Invalid or expired token
-- Invalid API key
-
-### 403 Forbidden
-
-```json
-{
-  "error": "Forbidden",
-  "code": "ACCESS_DENIED",
-  "message": "Insufficient permissions"
-}
-```
-
-**Causes:**
-
-- Valid auth but insufficient permissions
-- Resource access not allowed
-
-## Public Endpoints
-
-Some endpoints don't require authentication:
+These need no credentials:
 
 | Endpoint | Description |
 |----------|-------------|
-| `GET /health` | Health check |
-| `GET /ready` | Readiness check |
-| `POST /api/v1/auth/login` | Login |
-| `POST /webhook/*` | Webhook endpoints (use webhook auth) |
+| `GET /health`, `/healthz`, `/ready` | Health checks |
+| `/api/v1/auth/status`, `login`, `register`, `invites/accept` | Sign-in and first-account setup |
+| `/webhook/*`, `/webhook-test/*`, `/api/v1/webhooks/test/*` | Webhook triggers (use [webhook authentication](../webhooks/authentication.md)) |
+| `/`, `/assets/*` | The web UI itself; its API calls are authenticated |
 
-## Security Best Practices
+The live-update WebSocket at `/api/v1/push` also accepts a session token as
+`?token=`, because browsers cannot set headers on WebSocket connections. API
+keys are never accepted in the URL.
 
-### Token Storage
+## Errors
 
-- **Browser**: Store in httpOnly cookies or secure storage
-- **Server**: Store in environment variables or secret managers
-- **Never**: Store in code, logs, or version control
-
-### Token Rotation
-
-- Use short-lived JWT tokens (hours, not days)
-- Implement token refresh for long sessions
-- Rotate API keys periodically
-
-### HTTPS
-
-Always use HTTPS in production:
-
-```yaml
-server:
-  tls:
-    enabled: true
-    cert_file: "/path/to/cert.pem"
-    key_file: "/path/to/key.pem"
+```json
+{"error": true, "message": "Unauthorized: valid authentication required", "code": 401}
 ```
 
-### Rate Limiting
+- `401`: no credentials, or an invalid, expired or logged-out token or key
+- `403`: signed in, but the action needs an admin (or sign-up is closed)
 
-Configure rate limiting:
+## Running without authentication
 
-```yaml
-performance:
-  rate_limit:
-    enabled: true
-    requests_per_minute: 60
-    burst: 10
-```
-
-## CORS Configuration
-
-Configure CORS for web applications:
-
-```yaml
-security:
-  cors:
-    enabled: true
-    allowed_origins:
-      - "https://app.example.com"
-      - "http://localhost:3000"
-    allowed_methods:
-      - "GET"
-      - "POST"
-      - "PUT"
-      - "DELETE"
-    allowed_headers:
-      - "Content-Type"
-      - "Authorization"
-    allow_credentials: true
-```
-
-## Example: Full Authentication Flow
-
-```bash
-# 1. Login to get JWT token
-TOKEN=$(curl -s -X POST http://localhost:8080/api/v1/auth/login \
-  -H "Content-Type: application/json" \
-  -d '{"username": "admin", "password": "password"}' \
-  | jq -r '.token')
-
-# 2. Create an API key for automation
-API_KEY=$(curl -s -X POST http://localhost:8080/api/v1/api-keys \
-  -H "Authorization: Bearer $TOKEN" \
-  -H "Content-Type: application/json" \
-  -d '{"name": "automation"}' \
-  | jq -r '.key')
-
-# 3. Use API key for subsequent requests
-curl http://localhost:8080/api/v1/workflows \
-  -H "X-API-Key: $API_KEY"
-```
+`m9m serve --no-auth` turns authentication off. It is only allowed when the
+server listens on a loopback address (`127.0.0.1`, `::1` or `localhost`, the
+default); with any other `--host` the server refuses to start. Use it for local
+experiments only.
 
 ## See Also
 
-- [Security Configuration](../configuration/security.md) - Full security settings
+- [serve command](../cli/serve.md) - Flags and defaults
+- [Security Configuration](../configuration/security.md) - Security settings
 - [Deployment](../deployment/production.md) - Production security

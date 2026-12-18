@@ -102,6 +102,13 @@ func (s *PostgresStorage) initSchema() error {
 			updated_at TIMESTAMP NOT NULL DEFAULT NOW()
 		);
 
+		CREATE TABLE IF NOT EXISTS raw_data (
+			key VARCHAR(512) PRIMARY KEY,
+			value BYTEA NOT NULL,
+			created_at TIMESTAMP NOT NULL DEFAULT NOW(),
+			updated_at TIMESTAMP NOT NULL DEFAULT NOW()
+		);
+
 		CREATE INDEX IF NOT EXISTS idx_workflows_active ON workflows(active);
 		CREATE INDEX IF NOT EXISTS idx_workflows_name ON workflows(name);
 		CREATE INDEX IF NOT EXISTS idx_workflows_workspace ON workflows(workspace_id);

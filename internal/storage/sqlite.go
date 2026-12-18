@@ -102,6 +102,13 @@ func (s *SQLiteStorage) initSchema() error {
 			updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
 		);
 
+		CREATE TABLE IF NOT EXISTS raw_data (
+			key TEXT PRIMARY KEY,
+			value BLOB NOT NULL,
+			created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+			updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+		);
+
 		CREATE INDEX IF NOT EXISTS idx_workflows_active ON workflows(active);
 		CREATE INDEX IF NOT EXISTS idx_workflows_name ON workflows(name);
 		CREATE INDEX IF NOT EXISTS idx_workflows_workspace ON workflows(workspace_id);

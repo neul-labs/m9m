@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ref } from 'vue';
 import { useRouter } from 'vue-router';
+import { authHeaders } from '@/api/client';
 import TemplatesHub from '@/components/templates/TemplatesHub.vue';
 
 const router = useRouter();
@@ -23,7 +24,7 @@ async function handleUseTemplate(template: Template) {
   try {
     const response = await fetch(`/api/v1/templates/${template.id}/apply`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json', ...authHeaders() },
     });
 
     if (response.ok) {

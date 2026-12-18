@@ -143,6 +143,48 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Breaking changes
+- **`m9m serve` requires sign-in and listens on `127.0.0.1` by default** ([#1](https://github.com/neul-labs/m9m/issues/1)).
+  Before, it listened on `0.0.0.0` and served the whole REST API without authentication.
+  - Every `/api/` endpoint now needs a session token or an API key, except sign-in,
+    first-account setup (`/api/v1/auth/status`, `login`, `register`, `invites/accept`),
+    health checks and webhook triggers. Scripts and other clients that called the API
+    without credentials get `401` until they send an API key
+    (`X-API-Key`, or `Authorization: Bearer`).
+  - To accept connections from other machines, pass `--host 0.0.0.0` (or a specific
+    address). The Docker image and the manifests in `deploy/` now do this explicitly.
+  - `--no-auth` turns sign-in off, and is refused unless `--host` is a loopback address.
+  - The MCP server's cloud mode (`--api-url`) reads its API key from `M9M_API_KEY` or
+    `M9M_API_KEY_FILE`.
+  - `--metrics-port` now listens on `--host` instead of all interfaces.
+
+### Security
+- Wired the existing authentication into `serve`. The first account created becomes the
+  admin and closes sign-up; after that, admins add users (`POST /api/v1/users`) or invite
+  them. `M9M_ADMIN_EMAIL` and `M9M_ADMIN_PASSWORD` (or `M9M_ADMIN_PASSWORD_FILE`) create
+  the admin at startup so sign-up is never open on a deployed server.
+- Session tokens are signed with `M9M_JWT_SECRET` or `M9M_JWT_SECRET_FILE` (at least 32
+  characters). Without either, a random secret is generated on first start and saved as
+  `jwt_secret` in the data directory with mode `0600`. New data directories are created
+  with mode `0700`.
+- Logging out, or changing a password, now ends sessions; only admins can invite users,
+  change roles or deactivate accounts; invitations are single-use and expire; users can
+  only delete their own API keys; API key hashes are no longer returned by the API.
+
+### Fixed
+- Auth routes are served under `/api/v1/auth/` (`login`, `register`, `logout`, `me`,
+  `change-password`, `invites/accept`), matching the web UI. Sign-up no longer returns
+  `404` ([#1](https://github.com/neul-labs/m9m/issues/1)).
+- SQLite and PostgreSQL storage create the `raw_data` table that the user store, and other
+  key-value features, write to.
+- The persistent user store keeps password hashes, finds API keys by prefix, lists a
+  user's keys, and no longer takes a read lock twice.
+- The web UI sends its session token on the live-update WebSocket and on the template,
+  copilot and performance requests, ends the server session on sign-out, and shows
+  sign-up only while the first account is still to be created.
+- The `deploy/` manifests started m9m with a `--mode` flag that does not exist; they now
+  run `m9m serve`.
+
 ### Planned for 0.3.0
 - **Workflow Editor**: Web-based visual workflow editor
 - **Enhanced Scheduling**: Advanced cron and interval scheduling

@@ -4,6 +4,7 @@
  * Shows real-time performance metrics and comparison with n8n
  */
 import { ref, computed, onMounted, onUnmounted } from 'vue';
+import { authHeaders } from '@/api/client';
 import {
   BoltIcon,
   CpuChipIcon,
@@ -156,7 +157,7 @@ function formatUptime(seconds: number): string {
 // Fetch performance stats
 async function fetchStats() {
   try {
-    const response = await fetch('/api/v1/performance');
+    const response = await fetch('/api/v1/performance', { headers: authHeaders() });
     if (response.ok) {
       const data = await response.json();
       stats.value = {

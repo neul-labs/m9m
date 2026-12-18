@@ -1,8 +1,9 @@
 <script setup lang="ts">
-import { ref } from 'vue'
+import { ref, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { BoltIcon } from '@heroicons/vue/24/outline'
 import { useAuthStore, useThemeStore } from '@/stores'
+import apiClient from '@/api/client'
 
 const router = useRouter()
 const authStore = useAuthStore()
@@ -11,6 +12,22 @@ const themeStore = useThemeStore()
 const isLogin = ref(true)
 const loading = ref(false)
 const error = ref('')
+// Sign-up is only open until the first account (the admin) exists.
+const setupRequired = ref(false)
+
+onMounted(async () => {
+  try {
+    const response = await apiClient.get<{ authEnabled: boolean; setupRequired: boolean }>('/auth/status')
+    if (!response.data.authEnabled) {
+      router.push('/')
+      return
+    }
+    setupRequired.value = response.data.setupRequired
+    isLogin.value = !response.data.setupRequired
+  } catch {
+    // Older servers have no status endpoint: keep the sign-in form.
+  }
+})
 
 const form = ref({
   email: '',
@@ -143,7 +160,14 @@ const toggleMode = () => {
           </button>
         </form>
 
-        <div class="mt-6 text-center">
+        <p
+          v-if="setupRequired && !isLogin"
+          class="mt-4 text-sm text-slate-500 dark:text-slate-400 text-center"
+        >
+          This first account becomes the administrator. Sign-up closes after it is created.
+        </p>
+
+        <div v-if="setupRequired" class="mt-6 text-center">
           <button
             @click="toggleMode"
             class="text-sm text-primary-600 dark:text-primary-400 hover:underline"

@@ -3,6 +3,7 @@ package api
 import (
 	"log"
 	"net/http"
+	"path"
 	"runtime/debug"
 	"strings"
 	"time"
@@ -212,56 +213,32 @@ func AuthMiddleware(next http.Handler) http.Handler {
 	})
 }
 
-// AuthMiddlewareWithManager creates an authentication middleware with a configured AuthManager
+// AuthMiddlewareWithManager creates an authentication middleware with a
+// configured AuthManager. Every path except the public endpoints needs a
+// valid JWT or API key; see auth.AuthManager.AuthenticateRequest for the
+// accepted forms.
 func AuthMiddlewareWithManager(authManager *auth.AuthManager) func(http.Handler) http.Handler {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			cleaned := cleanPath(r.URL.Path)
+
 			// Skip auth for public endpoints
-			if isPublicEndpoint(r.URL.Path) {
+			if isPublicEndpoint(cleaned) {
 				next.ServeHTTP(w, r)
 				return
 			}
 
-			var user *auth.User
-			var authContext *AuthContext
-			var err error
-			var authMethod string
+			// Browsers cannot set headers on WebSocket connections, so the
+			// push endpoint alone also accepts ?token=<JWT>.
+			allowQueryToken := cleaned == pushEndpoint
 
-			// Try Bearer token first
-			authHeader := r.Header.Get("Authorization")
-			if strings.HasPrefix(authHeader, "Bearer ") {
-				token := strings.TrimPrefix(authHeader, "Bearer ")
-				user, err = authManager.GetCurrentUser(token)
-				if err != nil {
-					log.Printf("JWT validation failed: %v", err)
-				} else {
-					authMethod = "jwt"
+			user, authMethod, err := authManager.AuthenticateRequest(r, allowQueryToken)
+			if err != nil {
+				if err != auth.ErrNoCredentials {
+					log.Printf("Authentication failed for %s %s: %v", r.Method, cleaned, err)
 				}
-			}
-
-			// Try API key if no valid JWT
-			if user == nil {
-				apiKey := r.Header.Get("X-API-Key")
-				if apiKey == "" {
-					// Also check Authorization header for API key
-					if strings.HasPrefix(authHeader, "Api-Key ") {
-						apiKey = strings.TrimPrefix(authHeader, "Api-Key ")
-					}
-				}
-
-				if apiKey != "" {
-					user, err = authManager.ValidateAPIKey(apiKey)
-					if err != nil {
-						log.Printf("API key validation failed: %v", err)
-					} else {
-						authMethod = "api_key"
-					}
-				}
-			}
-
-			// If no valid authentication found, return 401
-			if user == nil {
 				w.Header().Set("Content-Type", "application/json")
+				w.Header().Set("WWW-Authenticate", `Bearer realm="m9m"`)
 				w.WriteHeader(http.StatusUnauthorized)
 				_, _ = w.Write([]byte(`{
 					"error": true,
@@ -272,26 +249,57 @@ func AuthMiddlewareWithManager(authManager *auth.AuthManager) func(http.Handler)
 			}
 
 			// Build permissions from role
-			userRole := auth.UserRole(user.Role)
-			var permissions []string
-			if userRole == auth.RoleAdmin {
-				permissions = []string{"admin"}
-			} else {
-				permissions = getPermissionsForRole(userRole)
-			}
+			permissions := getPermissionsForRole(auth.UserRole(user.Role))
 
-			// Create auth context
-			authContext = &AuthContext{
+			authContext := &AuthContext{
 				UserID:      user.ID,
 				Permissions: permissions,
 				AuthMethod:  authMethod,
 			}
 
-			// Add auth context to request
+			// Add auth context and user to request
 			ctx := ContextWithAuth(r.Context(), authContext)
+			ctx = auth.ContextWithUser(ctx, user)
 			next.ServeHTTP(w, r.WithContext(ctx))
 		})
 	}
+}
+
+// APIAuthMiddleware protects everything under /api/ with
+// AuthMiddlewareWithManager and leaves other paths (web UI assets, health
+// checks, webhooks) alone.
+func APIAuthMiddleware(authManager *auth.AuthManager) func(http.Handler) http.Handler {
+	return func(next http.Handler) http.Handler {
+		protected := AuthMiddlewareWithManager(authManager)(next)
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			if isAPIPath(r.URL.Path) {
+				protected.ServeHTTP(w, r)
+				return
+			}
+			next.ServeHTTP(w, r)
+		})
+	}
+}
+
+// pushEndpoint is the WebSocket endpoint for live updates.
+const pushEndpoint = "/api/v1/push"
+
+// cleanPath normalizes a request path the way the router does, so that
+// "/api//v1/../v1/x" cannot slip past the prefix and allow-list checks.
+func cleanPath(p string) string {
+	if p == "" {
+		return "/"
+	}
+	if p[0] != '/' {
+		p = "/" + p
+	}
+	return path.Clean(p)
+}
+
+// isAPIPath reports whether a request path is part of the API.
+func isAPIPath(p string) bool {
+	cleaned := cleanPath(p)
+	return cleaned == "/api" || strings.HasPrefix(cleaned, "/api/")
 }
 
 // getPermissionsForRole returns the permissions for a given role
@@ -312,27 +320,26 @@ func getPermissionsForRole(role auth.UserRole) []string {
 }
 
 // isPublicEndpoint checks if a path is a public endpoint that doesn't require authentication
-func isPublicEndpoint(path string) bool {
-	publicPaths := []string{
-		"/health",
-		"/healthz",
-		"/ready",
-		"/api/v1/auth/login",
-		"/api/v1/auth/register",
-		"/api/v1/auth/invite/accept",
-		"/api/v1/auth/password/reset",
-		"/api/v1/auth/password/reset/confirm",
-	}
+func isPublicEndpoint(p string) bool {
+	p = cleanPath(p)
 
-	for _, p := range publicPaths {
-		if path == p {
+	switch p {
+	case "/health", "/healthz", "/ready":
+		return true
+	}
+	for _, public := range auth.PublicPaths {
+		if p == public {
 			return true
 		}
 	}
 
-	// Also allow webhook endpoints (they have their own authentication)
-	if strings.HasPrefix(path, "/webhook/") || strings.HasPrefix(path, "/api/v1/webhooks/") {
-		return true
+	// Webhook endpoints are called by third parties; they have their own
+	// authentication. Only the trigger paths are public, not the webhook
+	// management API under /api/v1/webhooks.
+	for _, prefix := range []string{"/webhook/", "/webhook-test/", "/api/v1/webhooks/test/"} {
+		if strings.HasPrefix(p, prefix) {
+			return true
+		}
 	}
 
 	return false

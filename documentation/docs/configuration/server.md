@@ -12,14 +12,20 @@ Configure the m9m HTTP server.
 
 ```yaml
 server:
-  host: "0.0.0.0"
+  host: "127.0.0.1"
   port: 8080
 ```
 
 | Setting | Default | Description |
 |---------|---------|-------------|
-| `host` | `0.0.0.0` | Bind address |
+| `host` | `127.0.0.1` | Bind address. `m9m serve --host` sets it. |
 | `port` | `8080` | HTTP port |
+
+!!! note "Listening on other interfaces"
+    `m9m serve` listens on `127.0.0.1` by default. Use `--host 0.0.0.0` (or a
+    specific address) to accept connections from other machines. The API
+    requires sign-in either way; see [API Authentication](../api/authentication.md).
+    `--no-auth` is only accepted with a loopback `--host`.
 
 ## TLS/HTTPS
 
@@ -106,8 +112,8 @@ development:
 
 | Address | Description |
 |---------|-------------|
-| `0.0.0.0` | All interfaces (default) |
-| `127.0.0.1` | Localhost only |
+| `127.0.0.1` | Localhost only (default) |
+| `0.0.0.0` | All interfaces |
 | `192.168.1.100` | Specific interface |
 | `::` | All IPv6 interfaces |
 

@@ -57,15 +57,7 @@ func init() {
 	rootCmd.PersistentFlags().BoolVarP(&verboseFlag, "verbose", "v", false, "Enable verbose output")
 
 	// Server flags on root command (m9m defaults to running the server)
-	rootCmd.Flags().IntVar(&servePort, "port", 8080, "Server port")
-	rootCmd.Flags().StringVar(&serveHost, "host", "0.0.0.0", "Server host")
-	rootCmd.Flags().IntVar(&serveMetricsPort, "metrics-port", 0, "Metrics port (0 = disabled)")
-	rootCmd.Flags().BoolVar(&serveDevMode, "dev", false, "Enable development mode (permissive CORS)")
-	rootCmd.Flags().StringVar(&serveDB, "db", "", "SQLite database path")
-	rootCmd.Flags().StringVar(&servePostgres, "postgres", "", "PostgreSQL connection URL")
-	rootCmd.Flags().StringVar(&serveQueueType, "queue", "sqlite", "Queue type: memory, sqlite")
-	rootCmd.Flags().StringVar(&serveQueueDB, "queue-db", "", "Queue SQLite database path (for sqlite queue)")
-	rootCmd.Flags().IntVar(&serveWorkers, "workers", 4, "Number of worker threads for job processing")
+	addServeFlags(rootCmd.Flags())
 
 	// Add subcommands
 	rootCmd.AddCommand(versionCmd)

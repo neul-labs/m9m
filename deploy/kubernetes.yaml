@@ -25,7 +25,6 @@ metadata:
   namespace: m9m
 data:
   M9M_PORT: "8080"
-  M9M_HOST: "0.0.0.0"
   M9M_LOG_LEVEL: "info"
   M9M_DB_TYPE: "postgres"
   # SECURITY: Disable dev mode in production
@@ -50,6 +49,14 @@ stringData:
   M9M_DB_POSTGRES_URL: "postgres://m9m:<REPLACE_WITH_ACTUAL_PASSWORD>@m9m-postgres:5432/m9m?sslmode=require"
   # SECURITY: Generate with: openssl rand -hex 32
   N8N_ENCRYPTION_KEY: "<REPLACE_WITH_32_CHAR_RANDOM_KEY>"
+  # Signs sign-in tokens. All replicas must share it. Generate with:
+  #   openssl rand -hex 32
+  # m9m refuses to start while this placeholder is in place (too short).
+  M9M_JWT_SECRET: "<REPLACE_ME>"
+  # The first admin is created from these at startup, so sign-up is never
+  # open. m9m refuses to start while the password placeholder is in place.
+  M9M_ADMIN_EMAIL: "admin@example.com"
+  M9M_ADMIN_PASSWORD: "<REPLACE_ME>"
   M9M_COPILOT_API_KEY: ""
 
 ---
@@ -151,7 +158,9 @@ spec:
       containers:
         - name: m9m
           image: ghcr.io/neul-labs/m9m:latest
-          args: ["--mode", "control"]
+          # m9m listens on 127.0.0.1 by default; listen on all interfaces so
+          # the Service can reach it. Authentication stays on (see m9m-secrets).
+          args: ["serve", "--host", "0.0.0.0", "--port", "8080", "--queue-db", "/app/data/queue.db"]
           ports:
             - name: http
               containerPort: 8080

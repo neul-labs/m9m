@@ -39,7 +39,7 @@ func main() {
 	// Parse flags
 	dbPath := flag.String("db", "", "Path to SQLite database (local mode)")
 	postgresURL := flag.String("postgres", "", "PostgreSQL connection URL (local mode)")
-	apiURL := flag.String("api-url", "", "m9m API URL for cloud mode (e.g., https://m9m.example.com)")
+	apiURL := flag.String("api-url", "", "m9m API URL for cloud mode (e.g., https://m9m.example.com); set M9M_API_KEY or M9M_API_KEY_FILE to authenticate")
 	dataDir := flag.String("data", "./data", "Data directory for storage and plugins")
 	pluginDir := flag.String("plugins", "", "Plugin directory (defaults to {data}/plugins)")
 	showVersion := flag.Bool("version", false, "Show version and exit")
@@ -210,8 +210,15 @@ func initLocalMode(dbPath, postgresURL, dataDir string) (storage.WorkflowStorage
 
 // initCloudMode initializes remote storage and engine for cloud operation
 func initCloudMode(apiURL string) (storage.WorkflowStorage, engine.WorkflowEngine, error) {
+	// The m9m server requires sign-in; authenticate with an API key
+	// (create one in the web UI or with POST /api/v1/api-keys).
+	apiKey, err := config.SecretFromEnv("M9M_API_KEY")
+	if err != nil {
+		return nil, nil, fmt.Errorf("failed to read the API key: %w", err)
+	}
+
 	// Create remote client that implements both storage and engine interfaces
-	client, err := NewRemoteClient(apiURL)
+	client, err := NewRemoteClient(apiURL, apiKey)
 	if err != nil {
 		return nil, nil, fmt.Errorf("failed to create remote client: %w", err)
 	}

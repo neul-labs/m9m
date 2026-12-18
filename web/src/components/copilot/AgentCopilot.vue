@@ -4,6 +4,7 @@
  * AI-powered workflow assistance for m9m
  */
 import { ref, watch } from 'vue';
+import { authHeaders } from '@/api/client';
 import {
   SparklesIcon,
   PaperAirplaneIcon,
@@ -84,7 +85,7 @@ async function sendChatMessage() {
   try {
     const response = await fetch(`${apiBase}/copilot/chat`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json', ...authHeaders() },
       body: JSON.stringify({
         messages: chatMessages.value.map((m) => ({
           role: m.role,
@@ -122,7 +123,7 @@ async function generateWorkflow() {
   try {
     const response = await fetch(`${apiBase}/copilot/generate`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json', ...authHeaders() },
       body: JSON.stringify({
         description: generateInput.value,
       }),
@@ -145,7 +146,7 @@ async function getSuggestions() {
   try {
     const response = await fetch(`${apiBase}/copilot/suggest`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json', ...authHeaders() },
       body: JSON.stringify({
         currentWorkflow: props.workflow,
         userQuery: 'Suggest next nodes',

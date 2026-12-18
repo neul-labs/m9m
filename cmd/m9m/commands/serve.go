@@ -4,17 +4,21 @@ import (
 	"context"
 	"fmt"
 	"log"
+	"net"
 	"net/http"
 	"os"
 	"os/signal"
 	"path/filepath"
+	"strconv"
 	"syscall"
 	"time"
 
 	"github.com/gorilla/mux"
 	"github.com/spf13/cobra"
+	"github.com/spf13/pflag"
 
 	"github.com/neul-labs/m9m/internal/api"
+	"github.com/neul-labs/m9m/internal/auth"
 	"github.com/neul-labs/m9m/internal/config"
 	"github.com/neul-labs/m9m/internal/credentials"
 	"github.com/neul-labs/m9m/internal/engine"
@@ -36,6 +40,7 @@ var (
 	serveQueueType   string
 	serveQueueDB     string
 	serveWorkers     int
+	serveNoAuth      bool
 )
 
 var serveCmd = &cobra.Command{
@@ -49,24 +54,47 @@ This runs m9m as a full server, similar to n8n, with:
 - Webhook handling
 - Scheduled workflow execution
 
+The server listens on 127.0.0.1 unless --host says otherwise, and the API
+requires sign-in. The first account created (in the web UI, or from
+M9M_ADMIN_EMAIL and M9M_ADMIN_PASSWORD) becomes the admin and closes sign-up.
+
+Session tokens are signed with M9M_JWT_SECRET (or the file named by
+M9M_JWT_SECRET_FILE). Without either, a secret is generated on first start
+and kept in the data directory with mode 0600.
+
 Examples:
-  m9m serve                      Start on default port 8080
+  m9m serve                      Start on 127.0.0.1:8080
   m9m serve --port 3000          Start on custom port
+  m9m serve --host 0.0.0.0       Listen on all interfaces (sign-in required)
+  m9m serve --no-auth            Local only: no sign-in (loopback hosts only)
   m9m serve --dev                Start in development mode
   m9m serve --db ./data/m9m.db   Use specific database`,
 	Run: runServe,
 }
 
 func init() {
-	serveCmd.Flags().IntVar(&servePort, "port", 8080, "Server port")
-	serveCmd.Flags().StringVar(&serveHost, "host", "0.0.0.0", "Server host")
-	serveCmd.Flags().IntVar(&serveMetricsPort, "metrics-port", 0, "Metrics port (0 = disabled)")
-	serveCmd.Flags().BoolVar(&serveDevMode, "dev", false, "Enable development mode (permissive CORS)")
-	serveCmd.Flags().StringVar(&serveDB, "db", "", "SQLite database path")
-	serveCmd.Flags().StringVar(&servePostgres, "postgres", "", "PostgreSQL connection URL")
-	serveCmd.Flags().StringVar(&serveQueueType, "queue", "sqlite", "Queue type: memory, sqlite")
-	serveCmd.Flags().StringVar(&serveQueueDB, "queue-db", "", "Queue SQLite database path (for sqlite queue)")
-	serveCmd.Flags().IntVar(&serveWorkers, "workers", 4, "Number of worker threads for job processing")
+	addServeFlags(serveCmd.Flags())
+}
+
+// addServeFlags defines the server flags. Both `m9m serve` and plain `m9m`
+// start the server, so both commands carry them.
+func addServeFlags(flags *pflag.FlagSet) {
+	flags.IntVar(&servePort, "port", 8080, "Server port")
+	flags.StringVar(&serveHost, "host", defaultServeHost, "Address to listen on (use 0.0.0.0 to accept connections from other machines)")
+	flags.IntVar(&serveMetricsPort, "metrics-port", 0, "Metrics port (0 = disabled)")
+	flags.BoolVar(&serveDevMode, "dev", false, "Enable development mode (permissive CORS)")
+	flags.StringVar(&serveDB, "db", "", "SQLite database path")
+	flags.StringVar(&servePostgres, "postgres", "", "PostgreSQL connection URL")
+	flags.StringVar(&serveQueueType, "queue", "sqlite", "Queue type: memory, sqlite")
+	flags.StringVar(&serveQueueDB, "queue-db", "", "Queue SQLite database path (for sqlite queue)")
+	flags.IntVar(&serveWorkers, "workers", 4, "Number of worker threads for job processing")
+	flags.BoolVar(&serveNoAuth, "no-auth", false, "Disable sign-in (only allowed when --host is a loopback address)")
+}
+
+// defaultDataDir is where the server keeps its data unless told otherwise.
+func defaultDataDir() string {
+	homeDir, _ := os.UserHomeDir()
+	return filepath.Join(homeDir, ".m9m", "data")
 }
 
 // servePostgresURL returns the --postgres flag, or the URL from the environment
@@ -83,8 +111,13 @@ func runServe(cmd *cobra.Command, args []string) {
 
 	logger.Printf("Starting m9m server v%s", version)
 
+	if err := checkServeAuth(serveHost, serveNoAuth); err != nil {
+		logger.Fatal(err)
+	}
+
 	// Initialize storage
 	var store storage.WorkflowStorage
+	dataDir := defaultDataDir()
 	postgresURL, err := servePostgresURL()
 	if err != nil {
 		logger.Fatalf("Failed to read the PostgreSQL URL: %v", err)
@@ -106,12 +139,11 @@ func runServe(cmd *cobra.Command, args []string) {
 			}
 			// Default to data directory
 			if dbPath == "" {
-				homeDir, _ := os.UserHomeDir()
-				dataDir := filepath.Join(homeDir, ".m9m", "data")
-				_ = os.MkdirAll(dataDir, 0755)
+				_ = os.MkdirAll(dataDir, 0700)
 				dbPath = filepath.Join(dataDir, "m9m.db")
 			}
 		}
+		dataDir = filepath.Dir(dbPath)
 		logger.Printf("Using SQLite storage: %s", dbPath)
 		store, err = storage.NewSQLiteStorage(dbPath)
 	}
@@ -120,6 +152,31 @@ func runServe(cmd *cobra.Command, args []string) {
 		logger.Fatalf("Failed to initialize storage: %v", err)
 	}
 	defer store.Close()
+
+	// Initialize authentication
+	var authManager *auth.AuthManager
+	if serveNoAuth {
+		logger.Printf("WARNING: authentication is disabled (--no-auth). Anyone who can reach %s can use the API.", serveHost)
+	} else {
+		secret, source, err := resolveJWTSecret(dataDir)
+		if err != nil {
+			logger.Fatalf("Failed to set up authentication: %v", err)
+		}
+		logger.Printf("Authentication enabled (JWT secret: %s)", source)
+		if postgresURL != "" && os.Getenv("M9M_JWT_SECRET") == "" && os.Getenv("M9M_JWT_SECRET_FILE") == "" {
+			logger.Println("Note: with several replicas, set the same M9M_JWT_SECRET on each so their tokens agree")
+		}
+
+		authManager = auth.NewAuthManager(auth.NewPersistentUserStorage(store), secret, 24*time.Hour)
+
+		created, err := bootstrapAdmin(authManager)
+		if err != nil {
+			logger.Fatalf("Failed to set up authentication: %v", err)
+		}
+		if created {
+			logger.Println("Created the first admin from M9M_ADMIN_EMAIL; sign-up is now closed")
+		}
+	}
 
 	// Initialize engine
 	eng := engine.NewWorkflowEngine()
@@ -145,7 +202,7 @@ func runServe(cmd *cobra.Command, args []string) {
 			// Default to data directory
 			homeDir, _ := os.UserHomeDir()
 			dataDir := filepath.Join(homeDir, ".m9m", "data")
-			_ = os.MkdirAll(dataDir, 0755)
+			_ = os.MkdirAll(dataDir, 0700)
 			queueDBPath = filepath.Join(dataDir, "queue.db")
 		}
 		logger.Printf("Using SQLite job queue: %s", queueDBPath)
@@ -186,12 +243,6 @@ func runServe(cmd *cobra.Command, args []string) {
 	apiServer := api.NewAPIServerWithConfig(eng, sched, store, apiConfig)
 	apiServer.SetJobQueue(jobQueue)
 
-	// Setup router
-	router := mux.NewRouter()
-
-	// Register API routes
-	apiServer.RegisterRoutes(router)
-
 	// Serve embedded web UI
 	// In dev mode, you can pass a path to serve from filesystem for hot-reload
 	var webDevPath string
@@ -202,15 +253,17 @@ func runServe(cmd *cobra.Command, args []string) {
 		}
 	}
 	webHandler := web.NewHandler(webDevPath)
-	webHandler.RegisterRoutes(router)
 
 	logger.Printf("Web UI enabled (embedded: %v)", webDevPath == "")
 
+	// Register auth, API and web UI routes behind the auth middleware
+	handler := buildServeHandler(apiServer, authManager, webHandler)
+
 	// Create HTTP server
-	addr := fmt.Sprintf("%s:%d", serveHost, servePort)
+	addr := net.JoinHostPort(serveHost, strconv.Itoa(servePort))
 	server := &http.Server{
 		Addr:         addr,
-		Handler:      router,
+		Handler:      handler,
 		ReadTimeout:  30 * time.Second,
 		WriteTimeout: 60 * time.Second,
 		IdleTimeout:  120 * time.Second,
@@ -218,7 +271,7 @@ func runServe(cmd *cobra.Command, args []string) {
 
 	// Start metrics server if enabled
 	if serveMetricsPort > 0 {
-		go startMetricsServer(serveMetricsPort, logger)
+		go startMetricsServer(serveHost, serveMetricsPort, logger)
 	}
 
 	// Handle graceful shutdown
@@ -250,6 +303,11 @@ func runServe(cmd *cobra.Command, args []string) {
 	logger.Printf("Web UI: http://%s", addr)
 	logger.Printf("API: http://%s/api/v1", addr)
 	logger.Printf("Health: http://%s/health", addr)
+	if authManager != nil {
+		if setup, err := authManager.SetupRequired(); err == nil && setup {
+			logger.Printf("No accounts yet: open http://%s and create one. The first account becomes the admin, and sign-up closes after it.", addr)
+		}
+	}
 
 	if err := server.ListenAndServe(); err != nil && err != http.ErrServerClosed {
 		logger.Fatalf("Server error: %v", err)
@@ -258,7 +316,7 @@ func runServe(cmd *cobra.Command, args []string) {
 	logger.Println("Server stopped")
 }
 
-func startMetricsServer(port int, logger *log.Logger) {
+func startMetricsServer(host string, port int, logger *log.Logger) {
 	router := mux.NewRouter()
 	router.HandleFunc("/metrics", func(w http.ResponseWriter, r *http.Request) {
 		// Prometheus-compatible metrics
@@ -267,11 +325,10 @@ func startMetricsServer(port int, logger *log.Logger) {
 		fmt.Fprintln(w, "m9m_up 1")
 	})
 
-	addr := fmt.Sprintf(":%d", port)
+	addr := net.JoinHostPort(host, strconv.Itoa(port))
 	logger.Printf("Metrics server listening on %s", addr)
 
 	if err := http.ListenAndServe(addr, router); err != nil {
 		logger.Printf("Metrics server error: %v", err)
 	}
 }
-

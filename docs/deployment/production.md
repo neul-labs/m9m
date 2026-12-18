@@ -170,8 +170,12 @@ services:
     image: m9m:latest
     container_name: m9m
     restart: unless-stopped
+    # m9m listens on 127.0.0.1 by default; inside the container it must listen
+    # on all interfaces. Sign-in stays on (see the M9M_JWT_SECRET_FILE and
+    # M9M_ADMIN_* settings below).
+    command: ["serve", "--host", "0.0.0.0", "--port", "8080", "--queue-db", "/data/queue.db", "--metrics-port", "9090"]
     ports:
-      - "3000:3000"
+      - "8080:8080"
       - "9090:9090"  # Metrics
     volumes:
       - ./config:/config:ro
@@ -182,9 +186,14 @@ services:
       - NODE_ENV=production
       - N8N_ENCRYPTION_KEY_FILE=/run/secrets/encryption_key
       - M9M_DB_POSTGRES_URL_FILE=/run/secrets/postgres_url
+      - M9M_JWT_SECRET_FILE=/run/secrets/jwt_secret
+      - M9M_ADMIN_EMAIL=admin@example.com
+      - M9M_ADMIN_PASSWORD_FILE=/run/secrets/admin_password
     secrets:
       - encryption_key
       - postgres_url
+      - jwt_secret
+      - admin_password
     depends_on:
       postgres:
         condition: service_healthy
@@ -286,6 +295,10 @@ secrets:
     external: true
   postgres_url:
     external: true
+  jwt_secret:
+    external: true
+  admin_password:
+    external: true
   grafana_password:
     external: true
 
@@ -309,6 +322,8 @@ networks:
 echo "your-secure-db-password" | docker secret create db_password -
 echo "$(openssl rand -hex 32)" | docker secret create encryption_key -
 echo "postgres://n8n:your-secure-db-password@postgres:5432/n8n?sslmode=disable" | docker secret create postgres_url -
+echo "$(openssl rand -hex 32)" | docker secret create jwt_secret -
+echo "your-m9m-admin-password" | docker secret create admin_password -
 echo "your-grafana-admin-password" | docker secret create grafana_password -
 
 # Deploy stack
@@ -323,6 +338,9 @@ Docker secrets, Kubernetes secret volumes and Vault Agent deliver secrets as fil
 |----------|-----------|----------|
 | `N8N_ENCRYPTION_KEY` | `N8N_ENCRYPTION_KEY_FILE` | Encrypting stored credentials (at least 32 characters) |
 | `M9M_DB_POSTGRES_URL` | `M9M_DB_POSTGRES_URL_FILE` | PostgreSQL storage, unless `--postgres`, `--db` or `--workspace` is given |
+| `M9M_JWT_SECRET` | `M9M_JWT_SECRET_FILE` | Signing sign-in tokens (at least 32 characters); generated into the data directory if unset |
+| `M9M_ADMIN_PASSWORD` | `M9M_ADMIN_PASSWORD_FILE` | With `M9M_ADMIN_EMAIL`, the first admin, created at startup when no user exists |
+| `M9M_API_KEY` | `M9M_API_KEY_FILE` | The MCP server's API key in cloud mode (`--api-url`) |
 | `NAME`, for a credential value of `${NAME}` | `NAME_FILE` | Provider API keys, such as `OPENAI_API_KEY_FILE` for `${OPENAI_API_KEY}` |
 
 A newline at the end of the file is ignored. Setting both forms of a variable is an error, and so is a file that is empty or can't be read.

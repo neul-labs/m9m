@@ -102,6 +102,12 @@ export const useAuthStore = defineStore('auth', () => {
   }
 
   function logout() {
+    if (token.value) {
+      // End the server session too; ignore failures (e.g. already expired).
+      apiClient
+        .post('/auth/logout', null, { headers: { Authorization: `Bearer ${token.value}` } })
+        .catch(() => {})
+    }
     token.value = null
     user.value = null
     localStorage.removeItem('auth_token')

@@ -25,14 +25,30 @@ apiClient.interceptors.request.use(
   }
 )
 
+// authHeaders returns the Authorization header for requests made with fetch.
+export function authHeaders(): Record<string, string> {
+  const token = localStorage.getItem('auth_token')
+  return token ? { Authorization: `Bearer ${token}` } : {}
+}
+
 // Response interceptor for error handling
 apiClient.interceptors.response.use(
   (response) => response,
-  (error: AxiosError) => {
-    if (error.response?.status === 401) {
+  (error: AxiosError<{ message?: string }>) => {
+    const url = error.config?.url ?? ''
+    const isSignIn = ['/auth/login', '/auth/register', '/auth/logout'].some((p) => url.includes(p))
+    if (error.response?.status === 401 && !isSignIn) {
       // Clear token and redirect to login
       localStorage.removeItem('auth_token')
-      window.location.href = '/login'
+      localStorage.removeItem('auth_user')
+      if (window.location.pathname !== '/login') {
+        window.location.href = '/login'
+      }
+    }
+    // Surface the server's message (e.g. "invalid email or password")
+    const message = error.response?.data?.message
+    if (message) {
+      error.message = message
     }
     return Promise.reject(error)
   }

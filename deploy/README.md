@@ -2,6 +2,25 @@
 
 Deploy **m9m — the n8n alternative without the bugs** — with one click. Drop-in n8n alternative in Go: 1.3–2.4× faster workflow execution in our [performance report](../docs/performance-report.md), lower memory, deterministic execution, no Node.js required.
 
+## Before you deploy: sign-in
+
+`m9m serve` listens on `127.0.0.1` and requires sign-in by default. The
+manifests here pass `--host 0.0.0.0` so the platform can reach the container,
+and keep sign-in on. For every deployment:
+
+- Set `M9M_ADMIN_EMAIL` and `M9M_ADMIN_PASSWORD` (or `M9M_ADMIN_PASSWORD_FILE`)
+  so the first admin is created at startup and sign-up is never open to the
+  internet. Without them, the first person to sign up becomes the admin.
+- Set `M9M_JWT_SECRET` (or `M9M_JWT_SECRET_FILE`), at least 32 characters,
+  e.g. `openssl rand -hex 32`. It is required when several replicas serve the
+  same users; with a single instance m9m can instead generate one into its
+  data directory (`/app/data` in the image) on first start.
+- Use API keys for scripts and the MCP server; see
+  [API Authentication](../documentation/docs/api/authentication.md).
+
+On Railway, set these variables in the service settings; the Fly.io and Render
+files explain where to set them.
+
 ## One-Click Deploy
 
 ### Railway
@@ -35,12 +54,12 @@ Use the App Platform with our Dockerfile.
 ## Docker
 
 ```bash
-# Pull and run
+# Pull and run (the image listens on 0.0.0.0 inside the container; sign-in required)
 docker pull ghcr.io/neul-labs/m9m:latest
-docker run -d -p 8080:8080 ghcr.io/neul-labs/m9m:latest
-
-# With docker-compose
-docker-compose up -d
+docker run -d -p 8080:8080 -v m9m-data:/app/data \
+  -e M9M_ADMIN_EMAIL=admin@example.com \
+  -e M9M_ADMIN_PASSWORD='<a strong password>' \
+  ghcr.io/neul-labs/m9m:latest
 ```
 
 ## Kubernetes
@@ -65,9 +84,9 @@ helm install m9m m9m/m9m
 
 | Variable | Description | Default |
 |----------|-------------|---------|
-| `M9M_PORT` | HTTP server port | `8080` |
-| `M9M_HOST` | Bind address | `0.0.0.0` |
 | `M9M_LOG_LEVEL` | Log level (debug/info/warn/error) | `info` |
+| `M9M_JWT_SECRET` | Secret that signs sign-in tokens (min. 32 chars) | generated into the data directory |
+| `M9M_ADMIN_EMAIL` / `M9M_ADMIN_PASSWORD` | First admin, created at startup if no user exists | - |
 | `M9M_DB_TYPE` | Database type (sqlite/postgres/badger) | `sqlite` |
 | `M9M_DB_POSTGRES_URL` | PostgreSQL connection URL | - |
 | `M9M_QUEUE_TYPE` | Queue type (memory/redis/rabbitmq) | `memory` |
@@ -76,7 +95,9 @@ helm install m9m m9m/m9m
 | `M9M_COPILOT_API_KEY` | AI API key | - |
 | `M9M_COPILOT_MODEL` | AI model name | `gpt-4` |
 
-`N8N_ENCRYPTION_KEY` and `M9M_DB_POSTGRES_URL` can also be read from a mounted file, see [Secrets from files](../docs/deployment/production.md#secrets-from-files).
+The listen address and port are set with `m9m serve --host` (default `127.0.0.1`) and `--port` (default `8080`).
+
+`N8N_ENCRYPTION_KEY`, `M9M_DB_POSTGRES_URL`, `M9M_JWT_SECRET` and `M9M_ADMIN_PASSWORD` can also be read from a mounted file (`<NAME>_FILE`), see [Secrets from files](../docs/deployment/production.md#secrets-from-files).
 
 ## Architecture
 

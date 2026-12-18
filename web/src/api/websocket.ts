@@ -35,7 +35,13 @@ class WebSocketConnection {
     this.shouldReconnect = true
 
     try {
-      this.ws = new WebSocket(this.url)
+      // Browsers cannot set headers on WebSocket connections, so the
+      // session token goes in the query string.
+      const token = localStorage.getItem('auth_token')
+      const url = token
+        ? `${this.url}${this.url.includes('?') ? '&' : '?'}token=${encodeURIComponent(token)}`
+        : this.url
+      this.ws = new WebSocket(url)
 
       this.ws.onopen = () => {
         console.log('[WebSocket] Connected')

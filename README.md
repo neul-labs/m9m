@@ -108,6 +108,20 @@ Demo 2: Customer Segmentation
 Results: 6/6 demos passed
 ```
 
+### Run the server and web UI
+
+```bash
+m9m serve            # http://127.0.0.1:8080
+```
+
+`m9m serve` listens on `127.0.0.1` and requires sign-in. Open the web UI and
+create the first account: it becomes the admin, and sign-up closes after it.
+To accept connections from other machines, pass `--host 0.0.0.0` and create
+the admin at startup with `M9M_ADMIN_EMAIL` and `M9M_ADMIN_PASSWORD`. Scripts
+and the MCP server use API keys. `--no-auth` is for local use only and is
+refused on non-loopback addresses. See
+[API Authentication](documentation/docs/api/authentication.md).
+
 ---
 
 ## Install
