@@ -1,6 +1,6 @@
 ---
 name: m9m-execution-ops
-description: Run m9m workflows and manage their executions, both synchronous and async: run, wait, poll status, cancel, retry, list. Use when the user wants to execute a workflow, pass input data, check whether a run finished, or stop or re-run one.
+description: Run m9m workflows and manage their executions, both synchronous and async: run, wait, poll status, cancel, retry, list. Use when the user wants to execute a workflow, pass input data, check whether a run finished, or stop or re-run one. Part of m9m: n8n-compatible workflows from Claude/Codex, local or m9m-cloud.
 ---
 
 # m9m Execution Ops

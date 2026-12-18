@@ -1,8 +1,16 @@
 # m9m plugin for Claude Code
 
+**n8n-compatible workflows from Claude/Codex, local or m9m-cloud.** Paste or point at an n8n
+workflow export, and Claude imports it (`workflow_import` reports anything unsupported), runs it, and
+debugs it. It can also author new n8n workflow JSON from scratch.
+
+```
+> Import ~/Downloads/lead-routing.json from n8n, run it with a sample lead, and fix whatever fails.
+```
+
 This plugin gives Claude Code:
 
-- **The `m9m` MCP server** (`.mcp.json` runs `m9m mcp` over stdio). It has tools such as `workflow_create`,
+- **The `m9m` MCP server** (`.mcp.json` runs `m9m mcp` over stdio). It has tools such as `workflow_import`, `workflow_create`,
   `execution_run`, `execution_logs_get`, `node_search`, `plugin_create_js`, `traces_query` and `auth_status`.
 - **Skills** under `skills/`. `m9m-system-orchestrator` routes to discovery, the workflow factory
   (n8n JSON authoring), execution ops, debugging, plugin node building, CLI agent orchestration

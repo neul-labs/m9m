@@ -1,6 +1,6 @@
 ---
 name: m9m-plugin-node-builder
-description: Build a custom m9m node as a JavaScript plugin (runs in the embedded Goja runtime) or a REST plugin (wraps an HTTP service), then use it in a workflow. Use when no built-in node fits, the user wants a reusable integration, or wants to wrap an internal API as a node.
+description: Build a custom m9m node as a JavaScript plugin (runs in the embedded Goja runtime) or a REST plugin (wraps an HTTP service), then use it in a workflow. Use when no built-in node fits, the user wants a reusable integration, or wants to wrap an internal API as a node. Part of m9m: n8n-compatible workflows from Claude/Codex, local or m9m-cloud.
 ---
 
 # m9m Plugin Node Builder
@@ -63,7 +63,8 @@ plugin_create_js {"name": "slugify", "category": "transform",
   -> {"nodeType": "n8n-nodes-base.slugify", ...}
 ```
 
-Without MCP, drop the file into the server's plugin directory and run `m9m node create --from slugify.js`.
+Without MCP, put the file in the plugin directory the server loads (`*.js`, `*.rest.yaml`, `*.grpc.yaml`) and call `plugin_reload`, or restart the server.
+`m9m node create` is only a preview today. It does not install anything.
 
 ## REST plugin
 
@@ -104,7 +105,6 @@ workflow_validate {...}  then  execution_run {"workflowId", "inputData": [{"titl
   -> [{"title": "Hello World!", "slug": "hello-world"}]
 ```
 
-Locally you can run `m9m node test n8n-nodes-base.slugify --input '{"title":"Hello World!"}'`.
 
 ## Guardrails
 

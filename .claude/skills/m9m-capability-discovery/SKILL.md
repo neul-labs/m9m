@@ -1,6 +1,6 @@
 ---
 name: m9m-capability-discovery
-description: Inventory what an m9m instance can do before building anything. Use when you need to know which node types, plugins, workflows or auth profile are available, or to find the right node for a task (for example "is there a Postgres node?" or "what workflows exist?").
+description: Inventory what an m9m instance can do before building anything. Use when you need to know which node types, plugins, workflows or auth profile are available, or to find the right node for a task (for example "is there a Postgres node?" or "what workflows exist?"). Part of m9m: n8n-compatible workflows from Claude/Codex, local or m9m-cloud.
 ---
 
 # m9m Capability Discovery

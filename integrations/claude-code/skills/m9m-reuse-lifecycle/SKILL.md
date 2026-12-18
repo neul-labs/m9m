@@ -1,6 +1,6 @@
 ---
 name: m9m-reuse-lifecycle
-description: Manage m9m workflows over their life. Duplicate or fork them, tag them, promote them from local to cloud, activate or deactivate them, compose sub-workflows, and clean up. Use when the user wants to reuse a workflow as a template, roll out a change safely, organise workflows, or retire old ones.
+description: Manage m9m workflows over their life. Duplicate or fork them, tag them, promote them from local to cloud, activate or deactivate them, compose sub-workflows, and clean up. Use when the user wants to reuse a workflow as a template, roll out a change safely, organise workflows, or retire old ones. Part of m9m: n8n-compatible workflows from Claude/Codex, local or m9m-cloud.
 ---
 
 # m9m Reuse and Lifecycle

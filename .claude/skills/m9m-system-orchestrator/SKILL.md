@@ -1,9 +1,16 @@
 ---
 name: m9m-system-orchestrator
-description: End-to-end control plane for m9m. Use when a request spans discovery, workflow creation, execution, debugging, plugin/node extension, and lifecycle management.
+description: End-to-end control plane for m9m, which runs n8n-compatible workflows from Claude/Codex, local or m9m-cloud. Use when a request spans importing n8n workflows, discovery, workflow creation, execution, debugging, plugin/node extension, and lifecycle management.
 ---
 
 # m9m System Orchestrator
+
+m9m runs n8n workflow JSON unchanged, locally or on m9m-cloud. The most common path is
+**import an n8n export, run it, debug it**:
+
+1. `workflow_import {"workflow": <n8n export>, "dryRun": true}`: check compatibility and fix unsupported nodes.
+2. `workflow_import {"workflow": <n8n export>}`, then `execution_run {"workflowId", "inputData"}`.
+3. On failure, use `execution_get`, `execution_logs_get` and `execution_node_output_get`, fix it, and run `execution_retry`.
 
 Use this skill when the user asks for outcomes that require multiple m9m surfaces, for example:
 - "Build and run an automation pipeline, then harden it."
@@ -22,7 +29,7 @@ Use this skill when the user asks for outcomes that require multiple m9m surface
 ## Skill Routing
 
 - Use `m9m-capability-discovery` for node/workflow/plugin inventory.
-- Use `m9m-workflow-factory` for workflow create/update/validate/activate.
+- Use `m9m-workflow-factory` for n8n import and workflow create/update/validate/activate.
 - Use `m9m-execution-ops` for execution run/wait/cancel/retry.
 - Use `m9m-debug-reliability` for failures and performance regressions.
 - Use `m9m-plugin-node-builder` for custom JavaScript/REST nodes.

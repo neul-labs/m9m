@@ -1,6 +1,6 @@
 ---
 name: m9m-cli-agent-orchestrator
-description: Run command-line tools and coding agents (claude, codex, aider, scripts) as steps in an m9m workflow, using the sandboxed executeCommand node. Use when a workflow must shell out, chain CLI agents, or run untrusted commands with isolation, timeouts and memory limits.
+description: Run command-line tools and coding agents (claude, codex, aider, scripts) as steps in an m9m workflow, using the sandboxed executeCommand node. Use when a workflow must shell out, chain CLI agents, or run untrusted commands with isolation, timeouts and memory limits. Part of m9m: n8n-compatible workflows from Claude/Codex, local or m9m-cloud.
 ---
 
 # m9m CLI Agent Orchestrator

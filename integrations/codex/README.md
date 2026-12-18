@@ -1,5 +1,7 @@
 # m9m for OpenAI Codex
 
+**n8n-compatible workflows from Claude/Codex, local or m9m-cloud.** Once this is set up, Codex can import
+an n8n workflow export (`workflow_import`), run it, debug it, and author new n8n workflow JSON.
 Codex uses the same `m9m mcp` server and the same skills as Claude Code.
 
 ## 1. MCP server
@@ -51,7 +53,7 @@ The skills are plain `SKILL.md` files with YAML frontmatter, shared with Claude 
   This project automates with m9m (n8n-compatible workflows) through the `m9m` MCP server.
   Before m9m work, read the matching skill:
   - ~/.codex/skills/m9m-system-orchestrator/SKILL.md (start here; it routes to the others)
-  - ~/.codex/skills/m9m-workflow-factory/SKILL.md (authoring n8n workflow JSON)
+  - ~/.codex/skills/m9m-workflow-factory/SKILL.md (importing n8n exports and authoring n8n workflow JSON)
   - ~/.codex/skills/m9m-debug-reliability/SKILL.md (failed executions)
   ```
 
