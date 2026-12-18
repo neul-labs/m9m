@@ -225,12 +225,13 @@ func runServe(cmd *cobra.Command, args []string) {
 	nodes.RegisterAll(eng)
 
 	// Initialize credential manager
-	credMgr, err := credentials.NewCredentialManager()
+	// Credentials saved through the API resolve per tenant; the encrypted
+	// process-wide store is optional (N8N_ENCRYPTION_KEY).
+	credMgr, err := credentials.NewCredentialManagerWithStorage(store)
 	if err != nil {
-		logger.Printf("Warning: Failed to initialize credential manager: %v", err)
-	} else {
-		eng.SetCredentialManager(credMgr)
+		logger.Printf("Note: the encrypted credential store is disabled: %v", err)
 	}
+	eng.SetCredentialManager(credMgr)
 
 	// Initialize job queue
 	var jobQueue queue.JobQueue

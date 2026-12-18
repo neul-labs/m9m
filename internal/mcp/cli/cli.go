@@ -252,13 +252,11 @@ func Build(ctx context.Context, opts Options) (*Instance, error) {
 	if !be.remote {
 		// Like `m9m serve`: without N8N_ENCRYPTION_KEY, workflows that need
 		// no stored credentials still run.
-		credMgr, err = credentials.NewCredentialManager()
+		credMgr, err = credentials.NewCredentialManagerWithStorage(be.store)
 		if err != nil {
-			logger.Printf("Warning: credentials disabled: %v", err)
-			credMgr = nil
-		} else {
-			be.eng.SetCredentialManager(credMgr)
+			logger.Printf("Note: the encrypted credential store is disabled: %v", err)
 		}
+		be.eng.SetCredentialManager(credMgr)
 	}
 	sched := scheduler.NewWorkflowScheduler(be.eng)
 

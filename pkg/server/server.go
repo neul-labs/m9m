@@ -138,11 +138,13 @@ func New(ctx context.Context, cfg Config) (*Server, error) {
 
 	eng := engine.NewEnhancedWorkflowEngine()
 	nodes.RegisterAll(eng)
-	if credMgr, err := credentials.NewCredentialManager(); err == nil {
-		eng.SetCredentialManager(credMgr)
-	} else {
-		cfg.Logger.Printf("credentials disabled: %v", err)
+	// Node credentials resolve against the running tenant's stored
+	// credentials; the encrypted process-wide store is optional.
+	credMgr, err := credentials.NewCredentialManagerWithStorage(store)
+	if err != nil {
+		cfg.Logger.Printf("encrypted credential store disabled: %v", err)
 	}
+	eng.SetCredentialManager(credMgr)
 	s.eng = eng
 
 	sched := scheduler.NewWorkflowScheduler(eng)

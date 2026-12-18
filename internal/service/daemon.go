@@ -325,10 +325,8 @@ func (d *Daemon) getWorkspaceContext(workspaceName string) (*workspaceContext, e
 	nodes.RegisterAll(eng)
 
 	// Initialize credential manager
-	credMgr, _ := credentials.NewCredentialManager()
-	if credMgr != nil {
-		eng.SetCredentialManager(credMgr)
-	}
+	credMgr, _ := credentials.NewCredentialManagerWithStorage(store)
+	eng.SetCredentialManager(credMgr)
 
 	ctx = &workspaceContext{
 		engine:    eng,

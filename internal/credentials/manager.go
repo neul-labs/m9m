@@ -5,6 +5,7 @@ import (
 	"sync"
 
 	"github.com/neul-labs/m9m/internal/model"
+	"github.com/neul-labs/m9m/internal/storage"
 )
 
 // CredentialManager manages credentials for workflow nodes
@@ -12,6 +13,9 @@ type CredentialManager struct {
 	store        *CredentialStore
 	nodeMappings map[string]map[string]string // nodeID -> paramName -> credentialID
 	mu           sync.RWMutex
+	// storage, when set, holds the tenant-scoped credentials used by
+	// InjectNodeCredentials.
+	storage storage.WorkflowStorage
 }
 
 // NewCredentialManager creates a new credential manager
@@ -40,6 +44,9 @@ func (cm *CredentialManager) RegisterNodeCredentials(nodeID, paramName, credenti
 
 // StoreCredentialFromWorkflow stores a credential from workflow data
 func (cm *CredentialManager) StoreCredentialFromWorkflow(credData map[string]interface{}) error {
+	if cm.store == nil {
+		return fmt.Errorf("the encrypted credential store is not available (set N8N_ENCRYPTION_KEY)")
+	}
 	// Extract credential information
 	id, ok := credData["id"].(string)
 	if !ok {
@@ -133,6 +140,9 @@ func (cm *CredentialManager) GetNodeCredentials(nodeID string) (map[string]strin
 
 	// Resolve each credential
 	resolvedCredentials := make(map[string]string)
+	if cm.store == nil {
+		return resolvedCredentials, nil
+	}
 
 	for paramName, credentialID := range mappings {
 		cred, err := cm.store.GetCredential(credentialID)
