@@ -201,6 +201,7 @@ func (e *workflowEngineImpl) executeWorkflow(ctx context.Context, workflow *mode
 	for _, nodeName := range startingNodes {
 		nodeResults[nodeName] = inputData
 	}
+	hasIncoming := nodesWithIncomingConnections(workflow)
 
 	// Execute each node in order
 	for _, nodeName := range executionOrder {
@@ -229,6 +230,12 @@ func (e *workflowEngineImpl) executeWorkflow(ctx context.Context, workflow *mode
 
 		// Get input data for this node
 		inputDataForNode := nodeResults[nodeName]
+		if hasIncoming[nodeName] && len(inputDataForNode) == 0 {
+			// As in n8n, a node whose upstream produced no items (an IF
+			// branch nobody took, say) does not run.
+			nodeResults[nodeName] = []model.DataItem{}
+			continue
+		}
 		if inputDataForNode == nil {
 			// No specific input data, use empty input
 			inputDataForNode = []model.DataItem{{JSON: make(map[string]interface{})}}
@@ -249,23 +256,43 @@ func (e *workflowEngineImpl) executeWorkflow(ctx context.Context, workflow *mode
 
 		// Execute the node, passing the input data and node parameters
 		nodeCtx, nodeSpan := observability.StartNodeExecute(ctx, node.Name, node.Type)
-		outputData, err := e.executeNodeWithContext(nodeCtx, executor, inputDataForNode, finalNodeParams)
-		observability.EndSpan(nodeSpan, err)
-		if err != nil {
-			return &ExecutionResult{
-				Data:  nil,
-				Error: fmt.Errorf("error executing node %s: %w", node.Name, err),
-			}, nil // Return as result.Error, not as function error
+		var (
+			outputData []model.DataItem
+			routedData map[string][]model.DataItem
+		)
+		if multi, ok := executor.(base.MultiOutputNodeExecutor); ok {
+			var outputs [][]model.DataItem
+			outputs, err = executeOutputsWithContext(nodeCtx, multi, inputDataForNode, finalNodeParams)
+			observability.EndSpan(nodeSpan, err)
+			if err != nil {
+				return &ExecutionResult{
+					Data:  nil,
+					Error: fmt.Errorf("error executing node %s: %w", node.Name, err),
+				}, nil
+			}
+			if len(outputs) > 0 {
+				outputData = outputs[0]
+			}
+			routedData = routeOutputs(workflow, nodeName, outputs)
+		} else {
+			outputData, err = e.executeNodeWithContext(nodeCtx, executor, inputDataForNode, finalNodeParams)
+			observability.EndSpan(nodeSpan, err)
+			if err != nil {
+				return &ExecutionResult{
+					Data:  nil,
+					Error: fmt.Errorf("error executing node %s: %w", node.Name, err),
+				}, nil // Return as result.Error, not as function error
+			}
+
+			// Route data to connected nodes
+			routedData, err = e.connectionRouter.RouteData(nodeName, workflow, outputData)
+			if err != nil {
+				return nil, fmt.Errorf("error routing data from node %s: %w", node.Name, err)
+			}
 		}
 
 		// Store output data for this node
 		nodeResults[nodeName] = outputData
-
-		// Route data to connected nodes
-		routedData, err := e.connectionRouter.RouteData(nodeName, workflow, outputData)
-		if err != nil {
-			return nil, fmt.Errorf("error routing data from node %s: %w", node.Name, err)
-		}
 
 		// Add routed data to node results
 		for targetNode, data := range routedData {
@@ -413,4 +440,71 @@ func (e *workflowEngineImpl) findStartingNodes(workflow *model.Workflow) []strin
 	}
 
 	return startingNodes
+}
+
+// nodesWithIncomingConnections returns the names of nodes that some
+// connection points at.
+func nodesWithIncomingConnections(workflow *model.Workflow) map[string]bool {
+	incoming := make(map[string]bool)
+	for _, conns := range workflow.Connections {
+		for _, outputConns := range conns.Main {
+			for _, c := range outputConns {
+				incoming[c.Node] = true
+			}
+		}
+	}
+	return incoming
+}
+
+// routeOutputs sends output i of a multi-output node along the connections
+// on Main[i]. Every connected target gets an entry, empty if its output
+// produced nothing, so downstream nodes on an untaken branch are skipped.
+func routeOutputs(workflow *model.Workflow, nodeName string, outputs [][]model.DataItem) map[string][]model.DataItem {
+	routed := make(map[string][]model.DataItem)
+	conns, ok := workflow.Connections[nodeName]
+	if !ok {
+		return routed
+	}
+	for i, outputConns := range conns.Main {
+		var data []model.DataItem
+		if i < len(outputs) {
+			data = outputs[i]
+		}
+		for _, c := range outputConns {
+			copied := make([]model.DataItem, len(data))
+			copy(copied, data)
+			routed[c.Node] = append(routed[c.Node], copied...)
+			if routed[c.Node] == nil {
+				routed[c.Node] = []model.DataItem{}
+			}
+		}
+	}
+	return routed
+}
+
+// executeOutputsWithContext runs a multi-output node, honouring cancellation.
+func executeOutputsWithContext(
+	ctx context.Context,
+	executor base.MultiOutputNodeExecutor,
+	inputData []model.DataItem,
+	nodeParams map[string]interface{},
+) ([][]model.DataItem, error) {
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	type result struct {
+		outputs [][]model.DataItem
+		err     error
+	}
+	ch := make(chan result, 1)
+	go func() {
+		outputs, err := executor.ExecuteOutputs(inputData, nodeParams)
+		ch <- result{outputs, err}
+	}()
+	select {
+	case <-ctx.Done():
+		return nil, ctx.Err()
+	case r := <-ch:
+		return r.outputs, r.err
+	}
 }
