@@ -4,6 +4,9 @@
 
 extraEnv:
   # Turns off update checks, telemetry and every call to *.neullabs.com.
+  # NOTE: m9m currently also turns off OTLP export under NEUL_OFFLINE=1 unless
+  # the endpoint is loopback (pkg/observability), so an in-cluster LMStore
+  # receives no traces until that check allows in-network endpoints.
   - name: NEUL_OFFLINE
     value: "1"
 
