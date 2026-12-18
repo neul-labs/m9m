@@ -866,11 +866,11 @@ func TestDLQ_StatusTransitions(t *testing.T) {
 	defer dlq.Stop()
 
 	item := &DeadLetterItem{
-		ID:          "item-1",
-		WorkflowID:  "wf-1",
-		Error:       "failed",
-		ErrorType:   "RuntimeError",
-		MaxRetries:  3,
+		ID:         "item-1",
+		WorkflowID: "wf-1",
+		Error:      "failed",
+		ErrorType:  "RuntimeError",
+		MaxRetries: 3,
 	}
 	err := dlq.Add(item)
 	require.NoError(t, err)
@@ -1212,7 +1212,7 @@ func TestDLQ_GetPendingForRetry(t *testing.T) {
 	items := []*DeadLetterItem{
 		{ID: "item-1", Error: "err1", Status: DLQStatusPending, RetryCount: 0, MaxRetries: 3},
 		{ID: "item-2", Error: "err2", Status: DLQStatusPending, RetryCount: 3, MaxRetries: 3}, // exhausted retries
-		{ID: "item-3", Error: "err3", ErrorType: "RuntimeError"},                                // Will get default pending status
+		{ID: "item-3", Error: "err3", ErrorType: "RuntimeError"},                              // Will get default pending status
 	}
 	for _, item := range items {
 		err := dlq.Add(item)

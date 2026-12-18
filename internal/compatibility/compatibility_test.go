@@ -16,9 +16,9 @@ import (
 )
 
 type CompatibilityTestSuite struct {
-	jsRuntime       *runtime.JavaScriptRuntime
+	jsRuntime        *runtime.JavaScriptRuntime
 	workflowImporter *N8nWorkflowImporter
-	testDataPath    string
+	testDataPath     string
 }
 
 type N8nCompatibilityTest struct {
@@ -38,9 +38,9 @@ func NewCompatibilityTestSuite() *CompatibilityTestSuite {
 	workflowImporter := NewN8nWorkflowImporter()
 
 	return &CompatibilityTestSuite{
-		jsRuntime:       jsRuntime,
+		jsRuntime:        jsRuntime,
 		workflowImporter: workflowImporter,
-		testDataPath:    "./test_data",
+		testDataPath:     "./test_data",
 	}
 }
 
@@ -361,21 +361,21 @@ func TestN8nNodeExecution(t *testing.T) {
 
 		// Node definition (for reference)
 		_ = map[string]interface{}{
-			"name": "HttpRequest",
+			"name":        "HttpRequest",
 			"displayName": "HTTP Request",
 			"description": "Makes HTTP requests",
-			"version": 1.0,
+			"version":     1.0,
 			"properties": []map[string]interface{}{
 				{
 					"displayName": "URL",
-					"name": "url",
-					"type": "string",
-					"required": true,
+					"name":        "url",
+					"type":        "string",
+					"required":    true,
 				},
 				{
 					"displayName": "Method",
-					"name": "method",
-					"type": "options",
+					"name":        "method",
+					"type":        "options",
 					"options": []map[string]interface{}{
 						{"name": "GET", "value": "GET"},
 						{"name": "POST", "value": "POST"},
@@ -513,7 +513,7 @@ func TestRealWorldWorkflows(t *testing.T) {
 			}
 
 			// Check statistics
-			assert.Equal(t, len(result.Workflow.Nodes), result.Statistics.ConvertedNodes + result.Statistics.SkippedNodes)
+			assert.Equal(t, len(result.Workflow.Nodes), result.Statistics.ConvertedNodes+result.Statistics.SkippedNodes)
 		})
 	}
 }
@@ -563,16 +563,16 @@ func TestPerformanceBenchmarks(t *testing.T) {
 
 		for i := 0; i < 100; i++ {
 			nodes[i] = map[string]interface{}{
-				"id":   fmt.Sprintf("node%d", i),
-				"name": fmt.Sprintf("Node %d", i),
-				"type": "n8n-nodes-base.set",
+				"id":          fmt.Sprintf("node%d", i),
+				"name":        fmt.Sprintf("Node %d", i),
+				"type":        "n8n-nodes-base.set",
 				"typeVersion": 1,
-				"position": []float64{float64(i * 200), 200},
+				"position":    []float64{float64(i * 200), 200},
 				"parameters": map[string]interface{}{
 					"values": map[string]interface{}{
 						"string": []map[string]interface{}{
 							{
-								"name": "output",
+								"name":  "output",
 								"value": fmt.Sprintf("Node %d output", i),
 							},
 						},
@@ -585,8 +585,8 @@ func TestPerformanceBenchmarks(t *testing.T) {
 					"main": [][]map[string]interface{}{
 						{
 							{
-								"node": fmt.Sprintf("Node %d", i),
-								"type": "main",
+								"node":  fmt.Sprintf("Node %d", i),
+								"type":  "main",
 								"index": 0,
 							},
 						},
@@ -627,36 +627,36 @@ func createTestWorkflowFiles(testDataPath string) error {
 		"active": true,
 		"nodes": []map[string]interface{}{
 			{
-				"id":   "webhook",
-				"name": "Webhook",
-				"type": "n8n-nodes-base.webhook",
+				"id":          "webhook",
+				"name":        "Webhook",
+				"type":        "n8n-nodes-base.webhook",
 				"typeVersion": 1,
-				"position": []float64{100, 200},
+				"position":    []float64{100, 200},
 				"parameters": map[string]interface{}{
 					"path": "webhook-test",
 				},
 			},
 			{
-				"id":   "http",
-				"name": "HTTP Request",
-				"type": "n8n-nodes-base.httpRequest",
+				"id":          "http",
+				"name":        "HTTP Request",
+				"type":        "n8n-nodes-base.httpRequest",
 				"typeVersion": 1,
-				"position": []float64{300, 200},
+				"position":    []float64{300, 200},
 				"parameters": map[string]interface{}{
-					"url": "{{ $json.url }}",
+					"url":    "{{ $json.url }}",
 					"method": "GET",
 				},
 			},
 			{
-				"id":   "email",
-				"name": "Send Email",
-				"type": "n8n-nodes-base.emailSend",
+				"id":          "email",
+				"name":        "Send Email",
+				"type":        "n8n-nodes-base.emailSend",
 				"typeVersion": 1,
-				"position": []float64{500, 200},
+				"position":    []float64{500, 200},
 				"parameters": map[string]interface{}{
-					"to": "admin@example.com",
+					"to":      "admin@example.com",
 					"subject": "HTTP Request Result",
-					"text": "{{ $json }}",
+					"text":    "{{ $json }}",
 				},
 			},
 		},

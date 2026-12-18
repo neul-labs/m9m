@@ -22,22 +22,22 @@ type N8nNodeExecutor struct {
 }
 
 type N8nNodeDefinition struct {
-	Name        string                 `json:"name"`
-	DisplayName string                 `json:"displayName"`
-	Description string                 `json:"description"`
-	Version     float64                `json:"version"`
-	Icon        string                 `json:"icon"`
-	Group       []string               `json:"group"`
-	Defaults    map[string]interface{} `json:"defaults"`
-	Inputs      []string               `json:"inputs"`
-	Outputs     []string               `json:"outputs"`
-	Properties  []N8nNodeProperty      `json:"properties"`
-	Credentials []N8nCredentialType    `json:"credentials"`
-	Hooks       map[string]interface{} `json:"hooks"`
-	Methods     map[string]interface{} `json:"methods"`
-	Webhooks    []N8nWebhookConfig     `json:"webhooks"`
-	Polling     bool                   `json:"polling"`
-	TriggerPanel interface{}           `json:"triggerPanel"`
+	Name         string                 `json:"name"`
+	DisplayName  string                 `json:"displayName"`
+	Description  string                 `json:"description"`
+	Version      float64                `json:"version"`
+	Icon         string                 `json:"icon"`
+	Group        []string               `json:"group"`
+	Defaults     map[string]interface{} `json:"defaults"`
+	Inputs       []string               `json:"inputs"`
+	Outputs      []string               `json:"outputs"`
+	Properties   []N8nNodeProperty      `json:"properties"`
+	Credentials  []N8nCredentialType    `json:"credentials"`
+	Hooks        map[string]interface{} `json:"hooks"`
+	Methods      map[string]interface{} `json:"methods"`
+	Webhooks     []N8nWebhookConfig     `json:"webhooks"`
+	Polling      bool                   `json:"polling"`
+	TriggerPanel interface{}            `json:"triggerPanel"`
 }
 
 type N8nNodeProperty struct {
@@ -77,20 +77,20 @@ type N8nWebhookConfig struct {
 
 type N8nExecutionContext struct {
 	*runtime.ExecutionContext
-	Helpers          *N8nExecutionHelpers
-	GetNodeParameter func(string, int) interface{}
-	GetCredentials   func(string, string) (interface{}, error)
-	GetInputData     func(int) []interface{}
+	Helpers           *N8nExecutionHelpers
+	GetNodeParameter  func(string, int) interface{}
+	GetCredentials    func(string, string) (interface{}, error)
+	GetInputData      func(int) []interface{}
 	PrepareOutputData func([]interface{}) []interface{}
 }
 
 type N8nExecutionHelpers struct {
-	HttpRequest                 func(interface{}) (interface{}, error)
-	HttpRequestWithAuth         func(string, interface{}) (interface{}, error)
-	RequestOAuth1               func(string, interface{}) (interface{}, error)
-	RequestOAuth2               func(string, interface{}) (interface{}, error)
-	ReturnJsonArray             func(interface{}) []interface{}
-	ConstructExecutionMetaData  func([]interface{}, map[string]interface{}) []interface{}
+	HttpRequest                func(interface{}) (interface{}, error)
+	HttpRequestWithAuth        func(string, interface{}) (interface{}, error)
+	RequestOAuth1              func(string, interface{}) (interface{}, error)
+	RequestOAuth2              func(string, interface{}) (interface{}, error)
+	ReturnJsonArray            func(interface{}) []interface{}
+	ConstructExecutionMetaData func([]interface{}, map[string]interface{}) []interface{}
 }
 
 type CredentialsManager struct {

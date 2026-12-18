@@ -13,10 +13,10 @@ type CompareOptions struct {
 
 // CompareReport holds the full comparison report.
 type CompareReport struct {
-	Nodes       []NodeCategoryCount `json:"nodes"`
-	Enterprise  []EnterpriseFeature `json:"enterprise"`
-	Architecture []ArchComparison   `json:"architecture"`
-	Expressions []ExpressionCategory `json:"expressions"`
+	Nodes        []NodeCategoryCount  `json:"nodes"`
+	Enterprise   []EnterpriseFeature  `json:"enterprise"`
+	Architecture []ArchComparison     `json:"architecture"`
+	Expressions  []ExpressionCategory `json:"expressions"`
 }
 
 // NodeCategoryCount summarizes node coverage per category.

@@ -6,8 +6,8 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/spf13/cobra"
 	"github.com/neul-labs/m9m/internal/workspace"
+	"github.com/spf13/cobra"
 )
 
 var (

@@ -28,13 +28,13 @@ type Plugin interface {
 
 // PluginRegistry manages all loaded plugins
 type PluginRegistry struct {
-	plugins          map[string]Plugin
-	pluginDir        string                  // Directory where plugins are loaded from
-	engine           engine.WorkflowEngine   // Reference to workflow engine for re-registration
-	jsConfig         *JavaScriptPluginConfig
-	grpcConfig       *GRPCPluginConfig
-	restConfig       *RESTPluginConfig
-	mu               sync.RWMutex
+	plugins    map[string]Plugin
+	pluginDir  string                // Directory where plugins are loaded from
+	engine     engine.WorkflowEngine // Reference to workflow engine for re-registration
+	jsConfig   *JavaScriptPluginConfig
+	grpcConfig *GRPCPluginConfig
+	restConfig *RESTPluginConfig
+	mu         sync.RWMutex
 }
 
 // NewPluginRegistry creates a new plugin registry
@@ -65,7 +65,7 @@ func (r *PluginRegistry) SetRESTConfig(config *RESTPluginConfig) {
 // LoadPluginsFromDirectory scans a directory and loads all plugins
 func (r *PluginRegistry) LoadPluginsFromDirectory(dir string) error {
 	r.mu.Lock()
-	r.pluginDir = dir  // Save directory for hot-reload
+	r.pluginDir = dir // Save directory for hot-reload
 	r.mu.Unlock()
 
 	log.Printf("Scanning for plugins in: %s", dir)
@@ -197,7 +197,7 @@ func (r *PluginRegistry) ListPlugins() []string {
 // RegisterWithEngine registers all plugins with the workflow engine
 func (r *PluginRegistry) RegisterWithEngine(eng engine.WorkflowEngine) error {
 	r.mu.Lock()
-	r.engine = eng  // Save engine reference for hot-reload
+	r.engine = eng // Save engine reference for hot-reload
 	plugins := make(map[string]Plugin)
 	for k, v := range r.plugins {
 		plugins[k] = v

@@ -2,7 +2,7 @@ package transform
 
 import (
 	"testing"
-	
+
 	"github.com/neul-labs/m9m/internal/model"
 	"github.com/neul-labs/m9m/internal/nodes/base"
 )
@@ -12,7 +12,7 @@ func TestFilterNodeCreation(t *testing.T) {
 	if node == nil {
 		t.Fatal("Expected node to be created, got nil")
 	}
-	
+
 	desc := node.Description()
 	if desc.Name != "Filter" {
 		t.Errorf("Expected name 'Filter', got '%s'", desc.Name)
@@ -21,20 +21,20 @@ func TestFilterNodeCreation(t *testing.T) {
 
 func TestFilterNodeValidateParameters(t *testing.T) {
 	node := NewFilterNode()
-	
+
 	// Test with nil params
 	err := node.ValidateParameters(nil)
 	if err == nil {
 		t.Error("Expected error with nil params, got nil")
 	}
-	
+
 	// Test with missing conditions
 	params := map[string]interface{}{}
 	err = node.ValidateParameters(params)
 	if err == nil {
 		t.Error("Expected error with missing conditions, got nil")
 	}
-	
+
 	// Test with invalid conditions type
 	invalidTypeParams := map[string]interface{}{
 		"conditions": "not an array",
@@ -43,7 +43,7 @@ func TestFilterNodeValidateParameters(t *testing.T) {
 	if err == nil {
 		t.Error("Expected error with invalid conditions type, got nil")
 	}
-	
+
 	// Test with empty conditions array
 	emptyConditionsParams := map[string]interface{}{
 		"conditions": []interface{}{},
@@ -52,7 +52,7 @@ func TestFilterNodeValidateParameters(t *testing.T) {
 	if err != nil {
 		t.Errorf("Expected no error with empty conditions, got %v", err)
 	}
-	
+
 	// Test with invalid condition object
 	invalidConditionParams := map[string]interface{}{
 		"conditions": []interface{}{
@@ -63,7 +63,7 @@ func TestFilterNodeValidateParameters(t *testing.T) {
 	if err == nil {
 		t.Error("Expected error with invalid condition object, got nil")
 	}
-	
+
 	// Test with condition missing leftValue
 	missingLeftValueParams := map[string]interface{}{
 		"conditions": []interface{}{
@@ -77,7 +77,7 @@ func TestFilterNodeValidateParameters(t *testing.T) {
 	if err == nil {
 		t.Error("Expected error with missing leftValue, got nil")
 	}
-	
+
 	// Test with condition missing rightValue
 	missingRightValueParams := map[string]interface{}{
 		"conditions": []interface{}{
@@ -91,7 +91,7 @@ func TestFilterNodeValidateParameters(t *testing.T) {
 	if err == nil {
 		t.Error("Expected error with missing rightValue, got nil")
 	}
-	
+
 	// Test with condition missing operator
 	missingOperatorParams := map[string]interface{}{
 		"conditions": []interface{}{
@@ -105,7 +105,7 @@ func TestFilterNodeValidateParameters(t *testing.T) {
 	if err == nil {
 		t.Error("Expected error with missing operator, got nil")
 	}
-	
+
 	// Test with invalid operator type
 	invalidOperatorTypeParams := map[string]interface{}{
 		"conditions": []interface{}{
@@ -120,7 +120,7 @@ func TestFilterNodeValidateParameters(t *testing.T) {
 	if err == nil {
 		t.Error("Expected error with invalid operator type, got nil")
 	}
-	
+
 	// Test with invalid operator value
 	invalidOperatorValueParams := map[string]interface{}{
 		"conditions": []interface{}{
@@ -135,7 +135,7 @@ func TestFilterNodeValidateParameters(t *testing.T) {
 	if err == nil {
 		t.Error("Expected error with invalid operator value, got nil")
 	}
-	
+
 	// Test with valid conditions
 	validConditionsParams := map[string]interface{}{
 		"conditions": []interface{}{
@@ -150,7 +150,7 @@ func TestFilterNodeValidateParameters(t *testing.T) {
 	if err != nil {
 		t.Errorf("Expected no error with valid conditions, got %v", err)
 	}
-	
+
 	// Test with invalid combiner
 	invalidCombinerParams := map[string]interface{}{
 		"conditions": []interface{}{
@@ -166,7 +166,7 @@ func TestFilterNodeValidateParameters(t *testing.T) {
 	if err == nil {
 		t.Error("Expected error with invalid combiner, got nil")
 	}
-	
+
 	// Test with valid combiner
 	validCombinerParams := map[string]interface{}{
 		"conditions": []interface{}{
@@ -182,7 +182,7 @@ func TestFilterNodeValidateParameters(t *testing.T) {
 	if err != nil {
 		t.Errorf("Expected no error with valid combiner, got %v", err)
 	}
-	
+
 	// Test with another valid combiner
 	anotherValidCombinerParams := map[string]interface{}{
 		"conditions": []interface{}{
@@ -202,7 +202,7 @@ func TestFilterNodeValidateParameters(t *testing.T) {
 
 func TestFilterNodeExecuteWithEmptyInput(t *testing.T) {
 	node := NewFilterNode()
-	
+
 	inputData := []model.DataItem{}
 	nodeParams := map[string]interface{}{
 		"conditions": []interface{}{
@@ -213,12 +213,12 @@ func TestFilterNodeExecuteWithEmptyInput(t *testing.T) {
 			},
 		},
 	}
-	
+
 	result, err := node.Execute(inputData, nodeParams)
 	if err != nil {
 		t.Fatalf("Unexpected error: %v", err)
 	}
-	
+
 	if len(result) != 0 {
 		t.Errorf("Expected empty result, got %d items", len(result))
 	}
@@ -226,7 +226,7 @@ func TestFilterNodeExecuteWithEmptyInput(t *testing.T) {
 
 func TestFilterNodeExecuteEqualsCondition(t *testing.T) {
 	node := NewFilterNode()
-	
+
 	inputData := []model.DataItem{
 		{
 			JSON: map[string]interface{}{
@@ -241,7 +241,7 @@ func TestFilterNodeExecuteEqualsCondition(t *testing.T) {
 			},
 		},
 	}
-	
+
 	nodeParams := map[string]interface{}{
 		"conditions": []interface{}{
 			map[string]interface{}{
@@ -251,23 +251,23 @@ func TestFilterNodeExecuteEqualsCondition(t *testing.T) {
 			},
 		},
 	}
-	
+
 	result, err := node.Execute(inputData, nodeParams)
 	if err != nil {
 		t.Fatalf("Unexpected error: %v", err)
 	}
-	
+
 	if len(result) != 1 {
 		t.Fatalf("Expected 1 result item, got %d", len(result))
 	}
-	
+
 	item := result[0]
-	
+
 	// Check that the item has the expected JSON data
 	if name, ok := item.JSON["name"].(string); !ok || name != "John" {
 		t.Errorf("Expected name 'John', got %v", item.JSON["name"])
 	}
-	
+
 	if age, ok := item.JSON["age"].(float64); !ok || int(age) != 30 {
 		t.Errorf("Expected age 30, got %v", item.JSON["age"])
 	}
@@ -275,7 +275,7 @@ func TestFilterNodeExecuteEqualsCondition(t *testing.T) {
 
 func TestFilterNodeExecuteMultipleConditionsAND(t *testing.T) {
 	node := NewFilterNode()
-	
+
 	inputData := []model.DataItem{
 		{
 			JSON: map[string]interface{}{
@@ -296,7 +296,7 @@ func TestFilterNodeExecuteMultipleConditionsAND(t *testing.T) {
 			},
 		},
 	}
-	
+
 	nodeParams := map[string]interface{}{
 		"conditions": []interface{}{
 			map[string]interface{}{
@@ -312,23 +312,23 @@ func TestFilterNodeExecuteMultipleConditionsAND(t *testing.T) {
 		},
 		"combiner": "and",
 	}
-	
+
 	result, err := node.Execute(inputData, nodeParams)
 	if err != nil {
 		t.Fatalf("Unexpected error: %v", err)
 	}
-	
+
 	if len(result) != 1 {
 		t.Fatalf("Expected 1 result item, got %d", len(result))
 	}
-	
+
 	item := result[0]
-	
+
 	// Check that the item has the expected JSON data
 	if name, ok := item.JSON["name"].(string); !ok || name != "John" {
 		t.Errorf("Expected name 'John', got %v", item.JSON["name"])
 	}
-	
+
 	if age, ok := item.JSON["age"].(float64); !ok || int(age) != 30 {
 		t.Errorf("Expected age 30, got %v", item.JSON["age"])
 	}
@@ -336,7 +336,7 @@ func TestFilterNodeExecuteMultipleConditionsAND(t *testing.T) {
 
 func TestFilterNodeExecuteMultipleConditionsOR(t *testing.T) {
 	node := NewFilterNode()
-	
+
 	inputData := []model.DataItem{
 		{
 			JSON: map[string]interface{}{
@@ -357,7 +357,7 @@ func TestFilterNodeExecuteMultipleConditionsOR(t *testing.T) {
 			},
 		},
 	}
-	
+
 	nodeParams := map[string]interface{}{
 		"conditions": []interface{}{
 			map[string]interface{}{
@@ -373,26 +373,26 @@ func TestFilterNodeExecuteMultipleConditionsOR(t *testing.T) {
 		},
 		"combiner": "or",
 	}
-	
+
 	result, err := node.Execute(inputData, nodeParams)
 	if err != nil {
 		t.Fatalf("Unexpected error: %v", err)
 	}
-	
+
 	if len(result) != 2 {
 		t.Fatalf("Expected 2 result items, got %d", len(result))
 	}
-	
+
 	// Check first item
 	if name, ok := result[0].JSON["name"].(string); !ok || (name != "John" && name != "Jane") {
 		t.Errorf("Expected name 'John' or 'Jane', got %v", result[0].JSON["name"])
 	}
-	
+
 	// Check second item
 	if name, ok := result[1].JSON["name"].(string); !ok || (name != "John" && name != "Jane") {
 		t.Errorf("Expected name 'John' or 'Jane', got %v", result[1].JSON["name"])
 	}
-	
+
 	// Check that both items are different
 	if result[0].JSON["name"] == result[1].JSON["name"] {
 		t.Error("Expected different items, got same name")
@@ -401,7 +401,7 @@ func TestFilterNodeExecuteMultipleConditionsOR(t *testing.T) {
 
 func TestFilterNodeExecuteContainsCondition(t *testing.T) {
 	node := NewFilterNode()
-	
+
 	inputData := []model.DataItem{
 		{
 			JSON: map[string]interface{}{
@@ -414,7 +414,7 @@ func TestFilterNodeExecuteContainsCondition(t *testing.T) {
 			},
 		},
 	}
-	
+
 	nodeParams := map[string]interface{}{
 		"conditions": []interface{}{
 			map[string]interface{}{
@@ -424,18 +424,18 @@ func TestFilterNodeExecuteContainsCondition(t *testing.T) {
 			},
 		},
 	}
-	
+
 	result, err := node.Execute(inputData, nodeParams)
 	if err != nil {
 		t.Fatalf("Unexpected error: %v", err)
 	}
-	
+
 	if len(result) != 1 {
 		t.Fatalf("Expected 1 result item, got %d", len(result))
 	}
-	
+
 	item := result[0]
-	
+
 	// Check that the item has the expected JSON data
 	if email, ok := item.JSON["email"].(string); !ok || email != "john.doe@example.com" {
 		t.Errorf("Expected email 'john.doe@example.com', got %v", item.JSON["email"])
@@ -444,7 +444,7 @@ func TestFilterNodeExecuteContainsCondition(t *testing.T) {
 
 func TestFilterNodeExecuteGreaterThanCondition(t *testing.T) {
 	node := NewFilterNode()
-	
+
 	inputData := []model.DataItem{
 		{
 			JSON: map[string]interface{}{
@@ -462,7 +462,7 @@ func TestFilterNodeExecuteGreaterThanCondition(t *testing.T) {
 			},
 		},
 	}
-	
+
 	nodeParams := map[string]interface{}{
 		"conditions": []interface{}{
 			map[string]interface{}{
@@ -472,16 +472,16 @@ func TestFilterNodeExecuteGreaterThanCondition(t *testing.T) {
 			},
 		},
 	}
-	
+
 	result, err := node.Execute(inputData, nodeParams)
 	if err != nil {
 		t.Fatalf("Unexpected error: %v", err)
 	}
-	
+
 	if len(result) != 2 {
 		t.Fatalf("Expected 2 result items, got %d", len(result))
 	}
-	
+
 	// Check that both items have scores > 80
 	for i, item := range result {
 		if score, ok := item.JSON["score"].(float64); !ok || int(score) <= 80 {

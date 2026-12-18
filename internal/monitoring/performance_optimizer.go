@@ -11,47 +11,47 @@ import (
 
 // PerformanceOptimizer provides automated performance optimizations
 type PerformanceOptimizer struct {
-	mu                sync.RWMutex
-	metrics           *MetricsCollector
-	alertManager      *AlertManager
-	enabled           bool
-	gcTuningEnabled   bool
-	memoryThreshold   int64
-	optimizationLog   []OptimizationAction
-	maxLogSize        int
-	lastOptimization  time.Time
+	mu                   sync.RWMutex
+	metrics              *MetricsCollector
+	alertManager         *AlertManager
+	enabled              bool
+	gcTuningEnabled      bool
+	memoryThreshold      int64
+	optimizationLog      []OptimizationAction
+	maxLogSize           int
+	lastOptimization     time.Time
 	optimizationCooldown time.Duration
 }
 
 // OptimizationAction represents a performance optimization action
 type OptimizationAction struct {
-	Timestamp   time.Time `json:"timestamp"`
-	Action      string    `json:"action"`
-	Reason      string    `json:"reason"`
+	Timestamp     time.Time              `json:"timestamp"`
+	Action        string                 `json:"action"`
+	Reason        string                 `json:"reason"`
 	MetricsBefore map[string]interface{} `json:"metricsBefore"`
 	MetricsAfter  map[string]interface{} `json:"metricsAfter"`
-	Success     bool      `json:"success"`
-	Error       string    `json:"error,omitempty"`
-	Impact      string    `json:"impact"` // low, medium, high
+	Success       bool                   `json:"success"`
+	Error         string                 `json:"error,omitempty"`
+	Impact        string                 `json:"impact"` // low, medium, high
 }
 
 // OptimizationRecommendation represents a suggested optimization
 type OptimizationRecommendation struct {
-	ID          string    `json:"id"`
-	Type        string    `json:"type"`
-	Priority    string    `json:"priority"` // low, medium, high, critical
-	Title       string    `json:"title"`
-	Description string    `json:"description"`
-	Action      string    `json:"action"`
-	EstimatedImpact string `json:"estimatedImpact"`
-	CreatedAt   time.Time `json:"createdAt"`
-	Applied     bool      `json:"applied"`
-	AppliedAt   *time.Time `json:"appliedAt,omitempty"`
+	ID              string     `json:"id"`
+	Type            string     `json:"type"`
+	Priority        string     `json:"priority"` // low, medium, high, critical
+	Title           string     `json:"title"`
+	Description     string     `json:"description"`
+	Action          string     `json:"action"`
+	EstimatedImpact string     `json:"estimatedImpact"`
+	CreatedAt       time.Time  `json:"createdAt"`
+	Applied         bool       `json:"applied"`
+	AppliedAt       *time.Time `json:"appliedAt,omitempty"`
 }
 
 // PerformanceTuning contains various tuning parameters
 type PerformanceTuning struct {
-	GCTargetPercent     int           `json:"gcTargetPercent"`
+	GCTargetPercent    int           `json:"gcTargetPercent"`
 	MaxProcs           int           `json:"maxProcs"`
 	MemoryLimit        int64         `json:"memoryLimit"`
 	GoroutineLimit     int           `json:"goroutineLimit"`
@@ -64,12 +64,12 @@ type PerformanceTuning struct {
 // NewPerformanceOptimizer creates a new performance optimizer
 func NewPerformanceOptimizer(metrics *MetricsCollector, alertManager *AlertManager) *PerformanceOptimizer {
 	return &PerformanceOptimizer{
-		metrics:           metrics,
-		alertManager:      alertManager,
-		enabled:           true,
-		gcTuningEnabled:   true,
-		memoryThreshold:   500 * 1024 * 1024, // 500MB
-		maxLogSize:        100,
+		metrics:              metrics,
+		alertManager:         alertManager,
+		enabled:              true,
+		gcTuningEnabled:      true,
+		memoryThreshold:      500 * 1024 * 1024, // 500MB
+		maxLogSize:           100,
 		optimizationCooldown: 5 * time.Minute, // Wait 5 minutes between optimizations
 	}
 }
@@ -279,74 +279,74 @@ func (po *PerformanceOptimizer) GetRecommendations() []OptimizationRecommendatio
 	// Memory recommendations
 	if currentMetrics.CurrentMemoryUsage > po.memoryThreshold {
 		recommendations = append(recommendations, OptimizationRecommendation{
-			ID:          "mem-high",
-			Type:        "memory",
-			Priority:    "high",
-			Title:       "High Memory Usage",
+			ID:       "mem-high",
+			Type:     "memory",
+			Priority: "high",
+			Title:    "High Memory Usage",
 			Description: fmt.Sprintf("Current memory usage (%.2f MB) exceeds threshold (%.2f MB)",
 				float64(currentMetrics.CurrentMemoryUsage)/(1024*1024),
 				float64(po.memoryThreshold)/(1024*1024)),
-			Action:      "Consider running garbage collection or optimizing memory usage in workflows",
+			Action:          "Consider running garbage collection or optimizing memory usage in workflows",
 			EstimatedImpact: "High - Will reduce memory pressure and improve performance",
-			CreatedAt:   time.Now(),
+			CreatedAt:       time.Now(),
 		})
 	}
 
 	// Performance recommendations
 	if currentMetrics.AverageExecutionTime > 10*time.Second {
 		recommendations = append(recommendations, OptimizationRecommendation{
-			ID:          "exec-slow",
-			Type:        "performance",
-			Priority:    "medium",
-			Title:       "Slow Workflow Execution",
+			ID:       "exec-slow",
+			Type:     "performance",
+			Priority: "medium",
+			Title:    "Slow Workflow Execution",
 			Description: fmt.Sprintf("Average execution time (%.2f seconds) is high",
 				currentMetrics.AverageExecutionTime.Seconds()),
-			Action:      "Review workflow complexity, optimize node configurations, or consider parallel execution",
+			Action:          "Review workflow complexity, optimize node configurations, or consider parallel execution",
 			EstimatedImpact: "Medium - Will improve workflow response times",
-			CreatedAt:   time.Now(),
+			CreatedAt:       time.Now(),
 		})
 	}
 
 	// Goroutine recommendations
 	if currentMetrics.GoroutineCount > 1000 {
 		recommendations = append(recommendations, OptimizationRecommendation{
-			ID:          "goroutine-high",
-			Type:        "concurrency",
-			Priority:    "medium",
-			Title:       "High Goroutine Count",
-			Description: fmt.Sprintf("Current goroutine count (%d) is high", currentMetrics.GoroutineCount),
-			Action:      "Check for goroutine leaks, review concurrent operations, consider connection pooling",
+			ID:              "goroutine-high",
+			Type:            "concurrency",
+			Priority:        "medium",
+			Title:           "High Goroutine Count",
+			Description:     fmt.Sprintf("Current goroutine count (%d) is high", currentMetrics.GoroutineCount),
+			Action:          "Check for goroutine leaks, review concurrent operations, consider connection pooling",
 			EstimatedImpact: "Medium - Will reduce resource usage and improve stability",
-			CreatedAt:   time.Now(),
+			CreatedAt:       time.Now(),
 		})
 	}
 
 	// Success rate recommendations
 	if currentMetrics.SuccessRate < 95 {
 		recommendations = append(recommendations, OptimizationRecommendation{
-			ID:          "success-low",
-			Type:        "reliability",
-			Priority:    "high",
-			Title:       "Low Success Rate",
-			Description: fmt.Sprintf("Workflow success rate (%.2f%%) is below optimal", currentMetrics.SuccessRate),
-			Action:      "Review error logs, improve error handling, add retry mechanisms",
+			ID:              "success-low",
+			Type:            "reliability",
+			Priority:        "high",
+			Title:           "Low Success Rate",
+			Description:     fmt.Sprintf("Workflow success rate (%.2f%%) is below optimal", currentMetrics.SuccessRate),
+			Action:          "Review error logs, improve error handling, add retry mechanisms",
 			EstimatedImpact: "High - Will improve system reliability",
-			CreatedAt:   time.Now(),
+			CreatedAt:       time.Now(),
 		})
 	}
 
 	// HTTP performance recommendations
 	if currentMetrics.AverageResponseTime > 2*time.Second {
 		recommendations = append(recommendations, OptimizationRecommendation{
-			ID:          "http-slow",
-			Type:        "api",
-			Priority:    "medium",
-			Title:       "Slow API Response Time",
+			ID:       "http-slow",
+			Type:     "api",
+			Priority: "medium",
+			Title:    "Slow API Response Time",
 			Description: fmt.Sprintf("Average API response time (%.2f seconds) is high",
 				currentMetrics.AverageResponseTime.Seconds()),
-			Action:      "Optimize API endpoints, add caching, review database queries",
+			Action:          "Optimize API endpoints, add caching, review database queries",
 			EstimatedImpact: "Medium - Will improve API performance",
-			CreatedAt:   time.Now(),
+			CreatedAt:       time.Now(),
 		})
 	}
 
@@ -372,7 +372,7 @@ func (po *PerformanceOptimizer) GetCurrentTuning() PerformanceTuning {
 	debug.SetGCPercent(currentGOGC)
 
 	return PerformanceTuning{
-		GCTargetPercent:     currentGOGC,
+		GCTargetPercent:    currentGOGC,
 		MaxProcs:           runtime.GOMAXPROCS(0),
 		MemoryLimit:        po.memoryThreshold,
 		GoroutineLimit:     1000,

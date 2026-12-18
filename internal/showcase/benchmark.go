@@ -501,4 +501,3 @@ func safeSpeedup(ref, value float64) float64 {
 	}
 	return s
 }
-

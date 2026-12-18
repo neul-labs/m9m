@@ -127,14 +127,14 @@ func runWorkflowBenchmarks() {
 		Active: true,
 		Nodes: []model.Node{
 			{
-				Name: "Start",
-				Type: "n8n-nodes-base.start",
-				Position: []int{250, 300},
+				Name:       "Start",
+				Type:       "n8n-nodes-base.start",
+				Position:   []int{250, 300},
 				Parameters: map[string]interface{}{},
 			},
 			{
-				Name: "Set",
-				Type: "n8n-nodes-base.set",
+				Name:     "Set",
+				Type:     "n8n-nodes-base.set",
 				Position: []int{450, 300},
 				Parameters: map[string]interface{}{
 					"assignments": []interface{}{

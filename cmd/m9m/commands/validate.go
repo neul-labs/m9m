@@ -11,7 +11,7 @@ import (
 )
 
 var (
-	validateVerbose   bool
+	validateVerbose    bool
 	validateCheckNodes bool
 )
 

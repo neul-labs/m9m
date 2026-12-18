@@ -43,13 +43,13 @@ func DefaultRESTPluginConfig() *RESTPluginConfig {
 
 // RESTPluginYAML represents the YAML configuration for a REST plugin
 type RESTPluginYAML struct {
-	Name        string            `yaml:"name"`
-	Description string            `yaml:"description"`
-	Category    string            `yaml:"category"`
-	Endpoint    string            `yaml:"endpoint"`
-	Method      string            `yaml:"method"`
-	Headers     map[string]string `yaml:"headers"`
-	Timeout     string            `yaml:"timeout"`
+	Name        string               `yaml:"name"`
+	Description string               `yaml:"description"`
+	Category    string               `yaml:"category"`
+	Endpoint    string               `yaml:"endpoint"`
+	Method      string               `yaml:"method"`
+	Headers     map[string]string    `yaml:"headers"`
+	Timeout     string               `yaml:"timeout"`
 	Parameters  map[string]ParamSpec `yaml:"parameters"`
 }
 
@@ -179,7 +179,7 @@ func (p *RESTNodePlugin) GetType() PluginType {
 
 // RESTExecuteResponse represents the response from a REST API execution
 type RESTExecuteResponse struct {
-	Success    bool              `json:"success"`
-	OutputData []model.DataItem  `json:"outputData"`
-	Error      string            `json:"error,omitempty"`
+	Success    bool             `json:"success"`
+	OutputData []model.DataItem `json:"outputData"`
+	Error      string           `json:"error,omitempty"`
 }

@@ -13,26 +13,26 @@ import (
 
 // JavaScriptNodePlugin represents a node implemented in JavaScript
 type JavaScriptNodePlugin struct {
-	FilePath    string
-	Name        string
-	Description base.NodeDescription
-	vm          *goja.Runtime
-	executeFunc goja.Callable
+	FilePath     string
+	Name         string
+	Description  base.NodeDescription
+	vm           *goja.Runtime
+	executeFunc  goja.Callable
 	validateFunc goja.Callable
 }
 
 // JavaScriptPluginConfig holds configuration for the JavaScript runtime
 type JavaScriptPluginConfig struct {
-	MaxExecutionTime time.Duration
-	EnableConsole    bool
+	MaxExecutionTime   time.Duration
+	EnableConsole      bool
 	AllowNetworkAccess bool
 }
 
 // DefaultJavaScriptPluginConfig returns default configuration
 func DefaultJavaScriptPluginConfig() *JavaScriptPluginConfig {
 	return &JavaScriptPluginConfig{
-		MaxExecutionTime: 30 * time.Second,
-		EnableConsole:    true,
+		MaxExecutionTime:   30 * time.Second,
+		EnableConsole:      true,
 		AllowNetworkAccess: true,
 	}
 }
@@ -108,11 +108,11 @@ func LoadJavaScriptPlugin(filePath string, config *JavaScriptPluginConfig) (*Jav
 	}
 
 	plugin := &JavaScriptNodePlugin{
-		FilePath:    filePath,
-		Name:        description.Name,
-		Description: description,
-		vm:          vm,
-		executeFunc: executeFunc,
+		FilePath:     filePath,
+		Name:         description.Name,
+		Description:  description,
+		vm:           vm,
+		executeFunc:  executeFunc,
 		validateFunc: validateFunc,
 	}
 

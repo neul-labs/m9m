@@ -154,7 +154,7 @@ func buildMultiBranchRoutingDemo() DemoWorkflow {
 			}},
 		},
 		Connections: map[string]model.Connections{
-			"Start":   {Main: [][]model.Connection{{{Node: "Classify", Type: "main", Index: 0}}}},
+			"Start":    {Main: [][]model.Connection{{{Node: "Classify", Type: "main", Index: 0}}}},
 			"Classify": {Main: [][]model.Connection{{{Node: "Route", Type: "main", Index: 0}}}},
 			"Route": {Main: [][]model.Connection{
 				{{Node: "P1-Critical", Type: "main", Index: 0}},

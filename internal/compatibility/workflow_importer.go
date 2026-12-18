@@ -10,23 +10,23 @@ import (
 )
 
 type N8nWorkflowImporter struct {
-	nodeRegistry       map[string]*N8nNodeExecutor
-	credentialsManager *CredentialsManager
+	nodeRegistry        map[string]*N8nNodeExecutor
+	credentialsManager  *CredentialsManager
 	expressionConverter *ExpressionConverter
 }
 
 type N8nWorkflowData struct {
-	ID          interface{}                           `json:"id"`
-	Name        string                                `json:"name"`
-	Active      bool                                  `json:"active"`
-	Nodes       []N8nNodeData                         `json:"nodes"`
-	Connections map[string]N8nConnectionGroup         `json:"connections"`
-	Settings    map[string]interface{}                `json:"settings"`
-	StaticData  map[string]interface{}                `json:"staticData"`
-	Tags        []interface{}                         `json:"tags"`
-	TriggerCount int                                  `json:"triggerCount"`
-	Meta        map[string]interface{}                `json:"meta"`
-	PinData     map[string][]interface{}              `json:"pinData"`
+	ID           interface{}                   `json:"id"`
+	Name         string                        `json:"name"`
+	Active       bool                          `json:"active"`
+	Nodes        []N8nNodeData                 `json:"nodes"`
+	Connections  map[string]N8nConnectionGroup `json:"connections"`
+	Settings     map[string]interface{}        `json:"settings"`
+	StaticData   map[string]interface{}        `json:"staticData"`
+	Tags         []interface{}                 `json:"tags"`
+	TriggerCount int                           `json:"triggerCount"`
+	Meta         map[string]interface{}        `json:"meta"`
+	PinData      map[string][]interface{}      `json:"pinData"`
 }
 
 type N8nConnectionGroup struct {
@@ -34,30 +34,30 @@ type N8nConnectionGroup struct {
 }
 
 type N8nNodeData struct {
-	ID            string                 `json:"id"`
-	Name          string                 `json:"name"`
-	Type          string                 `json:"type"`
-	TypeVersion   float64                `json:"typeVersion"`
-	Position      []float64              `json:"position"`
-	Parameters    map[string]interface{} `json:"parameters"`
-	Credentials   map[string]string      `json:"credentials"`
-	Disabled      bool                   `json:"disabled"`
-	Notes         string                 `json:"notes"`
-	Color         string                 `json:"color"`
-	OnError       string                 `json:"onError"`
-	RetryOnFail   bool                   `json:"retryOnFail"`
-	MaxTries      int                    `json:"maxTries"`
-	WaitBetween   int                    `json:"waitBetween"`
-	AlwaysOutputData bool                `json:"alwaysOutputData"`
-	ExecuteOnce   bool                   `json:"executeOnce"`
-	ContinueOnFail bool                  `json:"continueOnFail"`
+	ID               string                 `json:"id"`
+	Name             string                 `json:"name"`
+	Type             string                 `json:"type"`
+	TypeVersion      float64                `json:"typeVersion"`
+	Position         []float64              `json:"position"`
+	Parameters       map[string]interface{} `json:"parameters"`
+	Credentials      map[string]string      `json:"credentials"`
+	Disabled         bool                   `json:"disabled"`
+	Notes            string                 `json:"notes"`
+	Color            string                 `json:"color"`
+	OnError          string                 `json:"onError"`
+	RetryOnFail      bool                   `json:"retryOnFail"`
+	MaxTries         int                    `json:"maxTries"`
+	WaitBetween      int                    `json:"waitBetween"`
+	AlwaysOutputData bool                   `json:"alwaysOutputData"`
+	ExecuteOnce      bool                   `json:"executeOnce"`
+	ContinueOnFail   bool                   `json:"continueOnFail"`
 }
 
 type N8nConnection struct {
-	Node       string `json:"node"`
-	Type       string `json:"type"`
-	Index      int    `json:"index"`
-	OutputIndex int   `json:"outputIndex"`
+	Node        string `json:"node"`
+	Type        string `json:"type"`
+	Index       int    `json:"index"`
+	OutputIndex int    `json:"outputIndex"`
 }
 
 type ExpressionConverter struct {
@@ -65,26 +65,26 @@ type ExpressionConverter struct {
 }
 
 type ImportResult struct {
-	Workflow        *model.Workflow        `json:"workflow"`
-	ConversionIssues []ConversionIssue     `json:"conversion_issues"`
-	MissingNodes    []string              `json:"missing_nodes"`
-	Statistics      *ImportStatistics     `json:"statistics"`
+	Workflow         *model.Workflow   `json:"workflow"`
+	ConversionIssues []ConversionIssue `json:"conversion_issues"`
+	MissingNodes     []string          `json:"missing_nodes"`
+	Statistics       *ImportStatistics `json:"statistics"`
 }
 
 type ConversionIssue struct {
-	Type        string `json:"type"`        // "warning", "error", "info"
-	NodeID      string `json:"node_id"`
-	Field       string `json:"field"`
-	Message     string `json:"message"`
-	Suggestion  string `json:"suggestion"`
-	AutoFixed   bool   `json:"auto_fixed"`
+	Type       string `json:"type"` // "warning", "error", "info"
+	NodeID     string `json:"node_id"`
+	Field      string `json:"field"`
+	Message    string `json:"message"`
+	Suggestion string `json:"suggestion"`
+	AutoFixed  bool   `json:"auto_fixed"`
 }
 
 type ImportStatistics struct {
-	TotalNodes      int    `json:"total_nodes"`
-	ConvertedNodes  int    `json:"converted_nodes"`
-	SkippedNodes    int    `json:"skipped_nodes"`
-	TotalConnections int   `json:"total_connections"`
+	TotalNodes           int `json:"total_nodes"`
+	ConvertedNodes       int `json:"converted_nodes"`
+	SkippedNodes         int `json:"skipped_nodes"`
+	TotalConnections     int `json:"total_connections"`
 	ConvertedConnections int `json:"converted_connections"`
 	ExpressionsConverted int `json:"expressions_converted"`
 	CredentialsFound     int `json:"credentials_found"`
@@ -190,10 +190,10 @@ func (importer *N8nWorkflowImporter) convertNode(n8nNode N8nNodeData) (*model.No
 		// Check for built-in equivalents
 		if equivalent := importer.findEquivalentNodeType(n8nNode.Type); equivalent != "" {
 			issues = append(issues, ConversionIssue{
-				Type:       "info",
-				NodeID:     n8nNode.ID,
-				Message:    fmt.Sprintf("Consider using '%s' as an alternative", equivalent),
-				AutoFixed:  false,
+				Type:      "info",
+				NodeID:    n8nNode.ID,
+				Message:   fmt.Sprintf("Consider using '%s' as an alternative", equivalent),
+				AutoFixed: false,
 			})
 		}
 	}
@@ -246,9 +246,9 @@ func (importer *N8nWorkflowImporter) convertParameterValue(value interface{}, co
 			converted, err := importer.expressionConverter.ConvertExpression(v)
 			if err != nil {
 				issues = append(issues, ConversionIssue{
-					Type:    "warning",
-					Field:   context,
-					Message: fmt.Sprintf("Expression conversion failed: %s", err.Error()),
+					Type:       "warning",
+					Field:      context,
+					Message:    fmt.Sprintf("Expression conversion failed: %s", err.Error()),
 					Suggestion: "Manual review required for expression",
 				})
 				return v, issues // Return original on conversion failure
@@ -315,14 +315,14 @@ func (importer *N8nWorkflowImporter) convertConnection(sourceNodeId string, outp
 func (importer *N8nWorkflowImporter) isN8nExpression(value string) bool {
 	// Check for common n8n expression patterns
 	patterns := []string{
-		"={{",      // Standard expression
-		"$json",    // JSON data access
-		"$node",    // Node data access
+		"={{",        // Standard expression
+		"$json",      // JSON data access
+		"$node",      // Node data access
 		"$parameter", // Parameter access
-		"$workflow", // Workflow data
+		"$workflow",  // Workflow data
 		"$execution", // Execution data
-		"$binary",   // Binary data
-		"$env",     // Environment variables
+		"$binary",    // Binary data
+		"$env",       // Environment variables
 	}
 
 	for _, pattern := range patterns {
@@ -463,18 +463,18 @@ func (ec *ExpressionConverter) ConvertExpression(n8nExpression string) (string, 
 
 	// Convert common n8n expression patterns to n8n-go format
 	conversions := map[string]string{
-		"$json":               "$item.json",
-		"$node[":              "$nodes[",
-		"$parameter[":         "$params[",
-		"$workflow.id":        "$workflow.id",
-		"$workflow.name":      "$workflow.name",
-		"$execution.id":       "$execution.id",
-		"$execution.mode":     "$execution.mode",
-		"$binary":             "$binary",
-		"$env":                "$env",
-		"$now":                "$now",
-		"$today":              "$today",
-		"moment()":            "moment()",
+		"$json":                "$item.json",
+		"$node[":               "$nodes[",
+		"$parameter[":          "$params[",
+		"$workflow.id":         "$workflow.id",
+		"$workflow.name":       "$workflow.name",
+		"$execution.id":        "$execution.id",
+		"$execution.mode":      "$execution.mode",
+		"$binary":              "$binary",
+		"$env":                 "$env",
+		"$now":                 "$now",
+		"$today":               "$today",
+		"moment()":             "moment()",
 		"luxon.DateTime.now()": "moment()",
 	}
 
@@ -513,17 +513,17 @@ func (importer *N8nWorkflowImporter) ExportWorkflow(workflow *model.Workflow) ([
 	}
 
 	n8nWorkflow := N8nWorkflowData{
-		ID:          workflow.ID,
-		Name:        workflow.Name,
-		Active:      workflow.Active,
-		Nodes:       []N8nNodeData{},
-		Connections: make(map[string]N8nConnectionGroup),
-		Settings:    settingsMap,
-		StaticData:  make(map[string]interface{}),
-		Tags:        []interface{}{},
+		ID:           workflow.ID,
+		Name:         workflow.Name,
+		Active:       workflow.Active,
+		Nodes:        []N8nNodeData{},
+		Connections:  make(map[string]N8nConnectionGroup),
+		Settings:     settingsMap,
+		StaticData:   make(map[string]interface{}),
+		Tags:         []interface{}{},
 		TriggerCount: 0,
-		Meta:        make(map[string]interface{}),
-		PinData:     make(map[string][]interface{}),
+		Meta:         make(map[string]interface{}),
+		PinData:      make(map[string][]interface{}),
 	}
 
 	// Convert tags

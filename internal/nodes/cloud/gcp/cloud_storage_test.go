@@ -359,9 +359,9 @@ func TestCloudStorageNode_ParseGCPConfig_WrongTypes(t *testing.T) {
 
 	// Params with wrong types - these should be silently ignored by type assertions
 	params := map[string]interface{}{
-		"projectId": 12345,    // should be string
-		"keyFile":   true,     // should be string
-		"useADC":    "true",   // should be bool
+		"projectId": 12345,  // should be string
+		"keyFile":   true,   // should be string
+		"useADC":    "true", // should be bool
 	}
 
 	config, err := node.parseGCPConfig(params)
@@ -472,10 +472,10 @@ func TestCloudStorageNode_ParseStorageOperation_MetadataConversion(t *testing.T)
 		"operation": "upload",
 		"bucket":    "my-bucket",
 		"metadata": map[string]interface{}{
-			"stringVal":  "hello",
-			"intVal":     42,
-			"floatVal":   3.14,
-			"boolVal":    true,
+			"stringVal": "hello",
+			"intVal":    42,
+			"floatVal":  3.14,
+			"boolVal":   true,
 		},
 	}
 
@@ -495,8 +495,8 @@ func TestCloudStorageNode_DetectContentType(t *testing.T) {
 	node := NewCloudStorageNode()
 
 	tests := []struct {
-		objectName  string
-		expected    string
+		objectName string
+		expected   string
 	}{
 		{"file.json", "application/json"},
 		{"file.xml", "application/xml"},
@@ -790,8 +790,8 @@ func TestCloudStorageNode_ConvertToGCSLifecycle_WithIsLive(t *testing.T) {
 	boolFalse := false
 
 	tests := []struct {
-		name     string
-		isLive   *bool
+		name   string
+		isLive *bool
 	}{
 		{"isLive true", &boolTrue},
 		{"isLive false", &boolFalse},

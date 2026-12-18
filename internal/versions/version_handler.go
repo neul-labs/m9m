@@ -5,8 +5,8 @@ import (
 	"net/http"
 	"strconv"
 
-	"github.com/neul-labs/m9m/internal/api"
 	"github.com/gorilla/mux"
+	"github.com/neul-labs/m9m/internal/api"
 )
 
 // VersionHandler handles version HTTP requests
@@ -150,9 +150,9 @@ func (h *VersionHandler) RestoreVersion(w http.ResponseWriter, r *http.Request) 
 
 	w.Header().Set("Content-Type", "application/json")
 	_ = json.NewEncoder(w).Encode(map[string]interface{}{
-		"message":        "Workflow restored successfully",
-		"restoredFrom":   version,
-		"backupCreated":  request.CreateBackup,
+		"message":       "Workflow restored successfully",
+		"restoredFrom":  version,
+		"backupCreated": request.CreateBackup,
 	})
 }
 

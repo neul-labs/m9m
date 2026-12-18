@@ -6,8 +6,8 @@ import (
 	"os"
 	"text/tabwriter"
 
-	"github.com/spf13/cobra"
 	"github.com/neul-labs/m9m/internal/service"
+	"github.com/spf13/cobra"
 )
 
 var (

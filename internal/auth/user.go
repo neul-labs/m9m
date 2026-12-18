@@ -6,23 +6,23 @@ import (
 
 // User represents a system user
 type User struct {
-	ID        string    `json:"id"`
-	Email     string    `json:"email"`
-	Password  string    `json:"-"` // Never expose password in JSON
-	FirstName string    `json:"firstName,omitempty"`
-	LastName  string    `json:"lastName,omitempty"`
-	Role      string    `json:"role"` // admin, member, viewer
-	Active    bool      `json:"active"`
+	ID        string       `json:"id"`
+	Email     string       `json:"email"`
+	Password  string       `json:"-"` // Never expose password in JSON
+	FirstName string       `json:"firstName,omitempty"`
+	LastName  string       `json:"lastName,omitempty"`
+	Role      string       `json:"role"` // admin, member, viewer
+	Active    bool         `json:"active"`
 	Settings  UserSettings `json:"settings,omitempty"`
-	CreatedAt time.Time `json:"createdAt"`
-	UpdatedAt time.Time `json:"updatedAt"`
+	CreatedAt time.Time    `json:"createdAt"`
+	UpdatedAt time.Time    `json:"updatedAt"`
 }
 
 // UserSettings represents user preferences
 type UserSettings struct {
-	Theme       string `json:"theme,omitempty"`       // light, dark
-	Language    string `json:"language,omitempty"`    // en, de, es, etc.
-	Timezone    string `json:"timezone,omitempty"`    // UTC, America/New_York, etc.
+	Theme       string                 `json:"theme,omitempty"`    // light, dark
+	Language    string                 `json:"language,omitempty"` // en, de, es, etc.
+	Timezone    string                 `json:"timezone,omitempty"` // UTC, America/New_York, etc.
 	Preferences map[string]interface{} `json:"preferences,omitempty"`
 }
 
@@ -34,21 +34,21 @@ type UserCredentials struct {
 
 // UserRegistration represents user registration data
 type UserRegistration struct {
-	Email     string `json:"email"`
-	Password  string `json:"password"`
-	FirstName string `json:"firstName,omitempty"`
-	LastName  string `json:"lastName,omitempty"`
+	Email       string `json:"email"`
+	Password    string `json:"password"`
+	FirstName   string `json:"firstName,omitempty"`
+	LastName    string `json:"lastName,omitempty"`
 	InviteToken string `json:"inviteToken,omitempty"`
 }
 
 // UserUpdate represents user update data
 type UserUpdate struct {
-	FirstName *string `json:"firstName,omitempty"`
-	LastName  *string `json:"lastName,omitempty"`
-	Email     *string `json:"email,omitempty"`
-	Password  *string `json:"password,omitempty"`
-	Role      *string `json:"role,omitempty"`
-	Active    *bool   `json:"active,omitempty"`
+	FirstName *string       `json:"firstName,omitempty"`
+	LastName  *string       `json:"lastName,omitempty"`
+	Email     *string       `json:"email,omitempty"`
+	Password  *string       `json:"password,omitempty"`
+	Role      *string       `json:"role,omitempty"`
+	Active    *bool         `json:"active,omitempty"`
 	Settings  *UserSettings `json:"settings,omitempty"`
 }
 
@@ -66,38 +66,38 @@ type Session struct {
 
 // APIKey represents an API key for authentication
 type APIKey struct {
-	ID        string    `json:"id"`
-	UserID    string    `json:"userId"`
-	Name      string    `json:"name"`
-	Key       string    `json:"key,omitempty"` // SHA-256 hash in storage; cleared by Sanitize
-	Prefix    string    `json:"prefix"` // First 8 chars for identification
+	ID        string     `json:"id"`
+	UserID    string     `json:"userId"`
+	Name      string     `json:"name"`
+	Key       string     `json:"key,omitempty"` // SHA-256 hash in storage; cleared by Sanitize
+	Prefix    string     `json:"prefix"`        // First 8 chars for identification
 	ExpiresAt *time.Time `json:"expiresAt,omitempty"`
 	LastUsed  *time.Time `json:"lastUsed,omitempty"`
-	Active    bool      `json:"active"`
-	CreatedAt time.Time `json:"createdAt"`
-	UpdatedAt time.Time `json:"updatedAt"`
+	Active    bool       `json:"active"`
+	CreatedAt time.Time  `json:"createdAt"`
+	UpdatedAt time.Time  `json:"updatedAt"`
 }
 
 // InviteToken represents an invitation token
 type InviteToken struct {
-	ID        string    `json:"id"`
-	Email     string    `json:"email"`
-	Token     string    `json:"token"`
-	Role      string    `json:"role"`
-	InvitedBy string    `json:"invitedBy"` // User ID
-	ExpiresAt time.Time `json:"expiresAt"`
+	ID        string     `json:"id"`
+	Email     string     `json:"email"`
+	Token     string     `json:"token"`
+	Role      string     `json:"role"`
+	InvitedBy string     `json:"invitedBy"` // User ID
+	ExpiresAt time.Time  `json:"expiresAt"`
 	UsedAt    *time.Time `json:"usedAt,omitempty"`
-	CreatedAt time.Time `json:"createdAt"`
+	CreatedAt time.Time  `json:"createdAt"`
 }
 
 // PasswordResetToken represents a password reset token
 type PasswordResetToken struct {
-	ID        string    `json:"id"`
-	UserID    string    `json:"userId"`
-	Token     string    `json:"token"`
-	ExpiresAt time.Time `json:"expiresAt"`
+	ID        string     `json:"id"`
+	UserID    string     `json:"userId"`
+	Token     string     `json:"token"`
+	ExpiresAt time.Time  `json:"expiresAt"`
 	UsedAt    *time.Time `json:"usedAt,omitempty"`
-	CreatedAt time.Time `json:"createdAt"`
+	CreatedAt time.Time  `json:"createdAt"`
 }
 
 // UserRole defines available user roles

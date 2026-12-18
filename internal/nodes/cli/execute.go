@@ -43,7 +43,7 @@ var dangerousCommandPatterns = []string{
 	"rm -fr /",
 	"mkfs",
 	"dd if=",
-	":(){:|:&};:",  // Fork bomb
+	":(){:|:&};:", // Fork bomb
 	"> /dev/sd",
 	"chmod -R 777 /",
 	"chown -R ",

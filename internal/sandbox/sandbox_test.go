@@ -232,8 +232,8 @@ func TestFactory_DetectBest(t *testing.T) {
 
 func TestDefaultMounts(t *testing.T) {
 	tests := []struct {
-		name     string
-		level    IsolationLevel
+		name      string
+		level     IsolationLevel
 		expectEtc bool
 	}{
 		{

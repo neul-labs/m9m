@@ -8,7 +8,7 @@ import (
 type Tag struct {
 	ID        string    `json:"id"`
 	Name      string    `json:"name"`
-	Color     string    `json:"color,omitempty"`     // Hex color code (e.g., "#FF5733")
+	Color     string    `json:"color,omitempty"` // Hex color code (e.g., "#FF5733")
 	CreatedAt time.Time `json:"createdAt"`
 	UpdatedAt time.Time `json:"updatedAt"`
 }

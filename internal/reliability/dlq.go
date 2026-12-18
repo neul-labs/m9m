@@ -61,11 +61,11 @@ func DefaultDLQConfig() *DLQConfig {
 
 // DeadLetterQueue manages failed executions
 type DeadLetterQueue struct {
-	config   *DLQConfig
-	items    map[string]*DeadLetterItem
-	order    []string // Maintains insertion order
-	mu       sync.RWMutex
-	stopCh   chan struct{}
+	config *DLQConfig
+	items  map[string]*DeadLetterItem
+	order  []string // Maintains insertion order
+	mu     sync.RWMutex
+	stopCh chan struct{}
 }
 
 // NewDeadLetterQueue creates a new dead letter queue

@@ -47,9 +47,9 @@ func (n *ErrorTriggerNode) Execute(inputData []model.DataItem, nodeParams map[st
 	// No input data — generate a default error trigger item
 	return []model.DataItem{
 		{JSON: map[string]interface{}{
-			"error":    "Unknown error",
-			"message":  "Error trigger activated without error context",
-			"trigger":  "error",
+			"error":     "Unknown error",
+			"message":   "Error trigger activated without error context",
+			"trigger":   "error",
 			"timestamp": time.Now().UTC().Format(time.RFC3339),
 		}},
 	}, nil

@@ -10,21 +10,21 @@ import (
 	"sync"
 	"time"
 
-	"github.com/neul-labs/m9m/internal/model"
 	_ "github.com/mattn/go-sqlite3"
+	"github.com/neul-labs/m9m/internal/model"
 )
 
 // SQLiteJobQueue implements JobQueue with SQLite persistence
 // Jobs are kept in memory for fast access and persisted to SQLite for durability
 type SQLiteJobQueue struct {
-	db        *sql.DB
-	jobs      chan *Job          // In-memory channel for fast dequeue
-	pending   map[string]*Job    // Track pending jobs in memory
-	running   map[string]*Job    // Track running jobs in memory
-	mu        sync.RWMutex
-	closed    bool
-	closeCh   chan struct{}
-	dbPath    string
+	db      *sql.DB
+	jobs    chan *Job       // In-memory channel for fast dequeue
+	pending map[string]*Job // Track pending jobs in memory
+	running map[string]*Job // Track running jobs in memory
+	mu      sync.RWMutex
+	closed  bool
+	closeCh chan struct{}
+	dbPath  string
 }
 
 // NewSQLiteJobQueue creates a new SQLite-backed job queue

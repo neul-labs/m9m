@@ -2,7 +2,7 @@ package transform
 
 import (
 	"testing"
-	
+
 	"github.com/neul-labs/m9m/internal/model"
 	"github.com/neul-labs/m9m/internal/nodes/base"
 )
@@ -12,7 +12,7 @@ func TestFunctionNodeCreation(t *testing.T) {
 	if node == nil {
 		t.Fatal("Expected node to be created, got nil")
 	}
-	
+
 	desc := node.Description()
 	if desc.Name != "Function" {
 		t.Errorf("Expected name 'Function', got '%s'", desc.Name)
@@ -21,20 +21,20 @@ func TestFunctionNodeCreation(t *testing.T) {
 
 func TestFunctionNodeValidateParameters(t *testing.T) {
 	node := NewFunctionNode()
-	
+
 	// Test with nil params
 	err := node.ValidateParameters(nil)
 	if err == nil {
 		t.Error("Expected error with nil params, got nil")
 	}
-	
+
 	// Test with missing jsCode
 	params := map[string]interface{}{}
 	err = node.ValidateParameters(params)
 	if err == nil {
 		t.Error("Expected error with missing jsCode, got nil")
 	}
-	
+
 	// Test with invalid jsCode type
 	invalidTypeParams := map[string]interface{}{
 		"jsCode": 123, // Not a string
@@ -43,7 +43,7 @@ func TestFunctionNodeValidateParameters(t *testing.T) {
 	if err == nil {
 		t.Error("Expected error with invalid jsCode type, got nil")
 	}
-	
+
 	// Test with empty jsCode
 	emptyJsCodeParams := map[string]interface{}{
 		"jsCode": "", // Empty string
@@ -52,7 +52,7 @@ func TestFunctionNodeValidateParameters(t *testing.T) {
 	if err == nil {
 		t.Error("Expected error with empty jsCode, got nil")
 	}
-	
+
 	// Test with valid jsCode
 	validJsCodeParams := map[string]interface{}{
 		"jsCode": "var result = $json; result;", // Valid JavaScript code
@@ -61,7 +61,7 @@ func TestFunctionNodeValidateParameters(t *testing.T) {
 	if err != nil {
 		t.Errorf("Expected no error with valid jsCode, got %v", err)
 	}
-	
+
 	// Test with complex jsCode
 	complexJsCodeParams := map[string]interface{}{
 		"jsCode": `
@@ -79,17 +79,17 @@ func TestFunctionNodeValidateParameters(t *testing.T) {
 
 func TestFunctionNodeExecuteWithEmptyInput(t *testing.T) {
 	node := NewFunctionNode()
-	
+
 	inputData := []model.DataItem{}
 	nodeParams := map[string]interface{}{
 		"jsCode": "var result = $json; result;",
 	}
-	
+
 	result, err := node.Execute(inputData, nodeParams)
 	if err != nil {
 		t.Fatalf("Unexpected error: %v", err)
 	}
-	
+
 	if len(result) != 0 {
 		t.Errorf("Expected empty result, got %d items", len(result))
 	}
@@ -97,7 +97,7 @@ func TestFunctionNodeExecuteWithEmptyInput(t *testing.T) {
 
 func TestFunctionNodeExecuteSimpleReturn(t *testing.T) {
 	node := NewFunctionNode()
-	
+
 	inputData := []model.DataItem{
 		{
 			JSON: map[string]interface{}{
@@ -106,27 +106,27 @@ func TestFunctionNodeExecuteSimpleReturn(t *testing.T) {
 			},
 		},
 	}
-	
+
 	nodeParams := map[string]interface{}{
 		"jsCode": "var result = $json; result;", // Valid JavaScript expression
 	}
-	
+
 	result, err := node.Execute(inputData, nodeParams)
 	if err != nil {
 		t.Fatalf("Unexpected error: %v", err)
 	}
-	
+
 	if len(result) != 1 {
 		t.Fatalf("Expected 1 result item, got %d", len(result))
 	}
-	
+
 	item := result[0]
-	
+
 	// Check that the item has the expected JSON data
 	if name, ok := item.JSON["name"].(string); !ok || name != "John" {
 		t.Errorf("Expected name 'John', got %v", item.JSON["name"])
 	}
-	
+
 	if age, ok := item.JSON["age"].(float64); !ok || int(age) != 30 {
 		t.Errorf("Expected age 30, got %v", item.JSON["age"])
 	}
@@ -134,7 +134,7 @@ func TestFunctionNodeExecuteSimpleReturn(t *testing.T) {
 
 func TestFunctionNodeExecuteWithStringManipulation(t *testing.T) {
 	node := NewFunctionNode()
-	
+
 	inputData := []model.DataItem{
 		{
 			JSON: map[string]interface{}{
@@ -142,22 +142,22 @@ func TestFunctionNodeExecuteWithStringManipulation(t *testing.T) {
 			},
 		},
 	}
-	
+
 	nodeParams := map[string]interface{}{
 		"jsCode": "var result = { uppercaseName: $json.name.toUpperCase() }; result;", // Valid JavaScript expression
 	}
-	
+
 	result, err := node.Execute(inputData, nodeParams)
 	if err != nil {
 		t.Fatalf("Unexpected error: %v", err)
 	}
-	
+
 	if len(result) != 1 {
 		t.Fatalf("Expected 1 result item, got %d", len(result))
 	}
-	
+
 	item := result[0]
-	
+
 	// Check that the item has the expected JSON data
 	if uppercaseName, ok := item.JSON["uppercaseName"].(string); !ok || uppercaseName != "JOHN" {
 		t.Errorf("Expected uppercaseName 'JOHN', got %v", item.JSON["uppercaseName"])
@@ -166,7 +166,7 @@ func TestFunctionNodeExecuteWithStringManipulation(t *testing.T) {
 
 func TestFunctionNodeExecuteWithMathOperations(t *testing.T) {
 	node := NewFunctionNode()
-	
+
 	inputData := []model.DataItem{
 		{
 			JSON: map[string]interface{}{
@@ -175,22 +175,22 @@ func TestFunctionNodeExecuteWithMathOperations(t *testing.T) {
 			},
 		},
 	}
-	
+
 	nodeParams := map[string]interface{}{
 		"jsCode": "var result = { sum: $json.a + $json.b, product: $json.a * $json.b }; result;", // Valid JavaScript expression
 	}
-	
+
 	result, err := node.Execute(inputData, nodeParams)
 	if err != nil {
 		t.Fatalf("Unexpected error: %v", err)
 	}
-	
+
 	if len(result) != 1 {
 		t.Fatalf("Expected 1 result item, got %d", len(result))
 	}
-	
+
 	item := result[0]
-	
+
 	// Check that the item has the expected JSON data
 	// Note: goja returns int64 for integer results, so we handle both int64 and float64
 	sum := getNumberValue(item.JSON["sum"])
@@ -220,7 +220,7 @@ func getNumberValue(v interface{}) float64 {
 
 func TestFunctionNodeExecuteWithConditionalLogic(t *testing.T) {
 	node := NewFunctionNode()
-	
+
 	inputData := []model.DataItem{
 		{
 			JSON: map[string]interface{}{
@@ -228,7 +228,7 @@ func TestFunctionNodeExecuteWithConditionalLogic(t *testing.T) {
 			},
 		},
 	}
-	
+
 	nodeParams := map[string]interface{}{
 		"jsCode": `
 			var result = {};
@@ -239,23 +239,23 @@ func TestFunctionNodeExecuteWithConditionalLogic(t *testing.T) {
 			result;
 		`, // Valid JavaScript expression
 	}
-	
+
 	result, err := node.Execute(inputData, nodeParams)
 	if err != nil {
 		t.Fatalf("Unexpected error: %v", err)
 	}
-	
+
 	if len(result) != 1 {
 		t.Fatalf("Expected 1 result item, got %d", len(result))
 	}
-	
+
 	item := result[0]
-	
+
 	// Check that the item has the expected JSON data
 	if grade, ok := item.JSON["grade"].(string); !ok || grade != "B" {
 		t.Errorf("Expected grade 'B', got %v", item.JSON["grade"])
 	}
-	
+
 	if passed, ok := item.JSON["passed"].(bool); !ok || !passed {
 		t.Errorf("Expected passed true, got %v", item.JSON["passed"])
 	}
@@ -263,7 +263,7 @@ func TestFunctionNodeExecuteWithConditionalLogic(t *testing.T) {
 
 func TestFunctionNodeExecuteWithError(t *testing.T) {
 	node := NewFunctionNode()
-	
+
 	inputData := []model.DataItem{
 		{
 			JSON: map[string]interface{}{
@@ -271,16 +271,16 @@ func TestFunctionNodeExecuteWithError(t *testing.T) {
 			},
 		},
 	}
-	
+
 	nodeParams := map[string]interface{}{
 		"jsCode": "throw new Error('Test error');", // Valid JavaScript that throws an error
 	}
-	
+
 	_, err := node.Execute(inputData, nodeParams)
 	if err == nil {
 		t.Error("Expected error with invalid JavaScript, got nil")
 	}
-	
+
 	// Check that the error contains the expected message
 	if !contains(err.Error(), "Function error") {
 		t.Errorf("Expected error to contain 'Function error', got %v", err)
@@ -289,7 +289,7 @@ func TestFunctionNodeExecuteWithError(t *testing.T) {
 
 func TestFunctionNodeExecuteWithSyntaxError(t *testing.T) {
 	node := NewFunctionNode()
-	
+
 	inputData := []model.DataItem{
 		{
 			JSON: map[string]interface{}{
@@ -297,16 +297,16 @@ func TestFunctionNodeExecuteWithSyntaxError(t *testing.T) {
 			},
 		},
 	}
-	
+
 	nodeParams := map[string]interface{}{
 		"jsCode": "var result = $json.name.toUpperCase(; result;", // Missing closing parenthesis
 	}
-	
+
 	_, err := node.Execute(inputData, nodeParams)
 	if err == nil {
 		t.Error("Expected error with invalid JavaScript syntax, got nil")
 	}
-	
+
 	// Check that the error contains the expected message
 	if !contains(err.Error(), "Function error") {
 		t.Errorf("Expected error to contain 'Function error', got %v", err)

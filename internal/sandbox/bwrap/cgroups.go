@@ -12,8 +12,8 @@ import (
 )
 
 const (
-	cgroupRoot    = "/sys/fs/cgroup"
-	cgroupPrefix  = "m9m-sandbox-"
+	cgroupRoot   = "/sys/fs/cgroup"
+	cgroupPrefix = "m9m-sandbox-"
 )
 
 var cgroupCounter uint64

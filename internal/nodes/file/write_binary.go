@@ -17,18 +17,18 @@ import (
 // WriteBinaryFileNode writes binary data to files on the filesystem with enhanced security
 type WriteBinaryFileNode struct {
 	*base.BaseNode
-	evaluator         *expressions.GojaExpressionEvaluator
+	evaluator          *expressions.GojaExpressionEvaluator
 	allowedDirectories []string // Security: restrict file access to specific directories
-	maxFileSize       int64    // Security: limit maximum file size
+	maxFileSize        int64    // Security: limit maximum file size
 }
 
 // NewWriteBinaryFileNode creates a new WriteBinaryFileNode instance
 func NewWriteBinaryFileNode() *WriteBinaryFileNode {
 	return &WriteBinaryFileNode{
-		BaseNode:          base.NewBaseNode(base.NodeDescription{Name: "Write Binary File", Description: "n8n-nodes-base.writeBinaryFile", Category: "core"}),
-		evaluator:         expressions.NewGojaExpressionEvaluator(expressions.DefaultEvaluatorConfig()),
+		BaseNode:           base.NewBaseNode(base.NodeDescription{Name: "Write Binary File", Description: "n8n-nodes-base.writeBinaryFile", Category: "core"}),
+		evaluator:          expressions.NewGojaExpressionEvaluator(expressions.DefaultEvaluatorConfig()),
 		allowedDirectories: []string{"/tmp", "/var/tmp", "./data", "./uploads", "./output"}, // Default allowed directories
-		maxFileSize:       100 * 1024 * 1024, // 100MB default limit
+		maxFileSize:        100 * 1024 * 1024,                                               // 100MB default limit
 	}
 }
 
@@ -40,11 +40,11 @@ func (n *WriteBinaryFileNode) Execute(inputData []model.DataItem, nodeParams map
 		// Create expression context
 		context := &expressions.ExpressionContext{
 			ActiveNodeName:      "Write Binary File",
-			RunIndex:           0,
-			ItemIndex:          0,
-			Mode:               expressions.ModeManual,
+			RunIndex:            0,
+			ItemIndex:           0,
+			Mode:                expressions.ModeManual,
 			ConnectionInputData: []model.DataItem{item},
-			AdditionalKeys: &expressions.AdditionalKeys{},
+			AdditionalKeys:      &expressions.AdditionalKeys{},
 		}
 
 		// Evaluate file path
@@ -153,7 +153,7 @@ func (n *WriteBinaryFileNode) Execute(inputData []model.DataItem, nodeParams map
 		if keepOriginalData {
 			for k, v := range item.JSON {
 				if k != "filePath" && k != "fileName" && k != "bytesWritten" &&
-				   k != "size" && k != "modTime" && k != "writtenAt" && k != "success" {
+					k != "size" && k != "modTime" && k != "writtenAt" && k != "success" {
 					resultItem.JSON[k] = v
 				}
 			}

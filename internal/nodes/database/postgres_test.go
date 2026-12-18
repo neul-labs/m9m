@@ -2,7 +2,7 @@ package database
 
 import (
 	"testing"
-	
+
 	"github.com/neul-labs/m9m/internal/model"
 	"github.com/neul-labs/m9m/internal/nodes/base"
 )
@@ -12,7 +12,7 @@ func TestPostgresNodeCreation(t *testing.T) {
 	if node == nil {
 		t.Fatal("Expected node to be created, got nil")
 	}
-	
+
 	desc := node.Description()
 	if desc.Name != "PostgreSQL" {
 		t.Errorf("Expected name 'PostgreSQL', got '%s'", desc.Name)
@@ -21,20 +21,20 @@ func TestPostgresNodeCreation(t *testing.T) {
 
 func TestPostgresNodeValidateParameters(t *testing.T) {
 	node := NewPostgresNode()
-	
+
 	// Test with nil params
 	err := node.ValidateParameters(nil)
 	if err == nil {
 		t.Error("Expected error with nil params, got nil")
 	}
-	
+
 	// Test with missing connection parameters
 	params := map[string]interface{}{}
 	err = node.ValidateParameters(params)
 	if err == nil {
 		t.Error("Expected error with missing connection parameters, got nil")
 	}
-	
+
 	// Test with connection URL
 	connectionParams := map[string]interface{}{
 		"connectionUrl": "postgres://user:pass@localhost:5432/db",
@@ -45,7 +45,7 @@ func TestPostgresNodeValidateParameters(t *testing.T) {
 	if err != nil {
 		t.Errorf("Expected no error with connection URL, got %v", err)
 	}
-	
+
 	// Test with individual connection parameters
 	individualParams := map[string]interface{}{
 		"host":      "localhost",
@@ -58,7 +58,7 @@ func TestPostgresNodeValidateParameters(t *testing.T) {
 	if err != nil {
 		t.Errorf("Expected no error with individual parameters, got %v", err)
 	}
-	
+
 	// Test with missing operation
 	missingOperationParams := map[string]interface{}{
 		"connectionUrl": "postgres://user:pass@localhost:5432/db",
@@ -67,7 +67,7 @@ func TestPostgresNodeValidateParameters(t *testing.T) {
 	if err == nil {
 		t.Error("Expected error with missing operation, got nil")
 	}
-	
+
 	// Test with invalid operation
 	invalidOperationParams := map[string]interface{}{
 		"connectionUrl": "postgres://user:pass@localhost:5432/db",
@@ -77,7 +77,7 @@ func TestPostgresNodeValidateParameters(t *testing.T) {
 	if err == nil {
 		t.Error("Expected error with invalid operation, got nil")
 	}
-	
+
 	// Test with executeQuery operation but missing query
 	missingQueryParams := map[string]interface{}{
 		"connectionUrl": "postgres://user:pass@localhost:5432/db",
@@ -87,7 +87,7 @@ func TestPostgresNodeValidateParameters(t *testing.T) {
 	if err == nil {
 		t.Error("Expected error with missing query for executeQuery operation, got nil")
 	}
-	
+
 	// Test with valid executeQuery parameters
 	validParams := map[string]interface{}{
 		"connectionUrl": "postgres://user:pass@localhost:5432/db",
@@ -102,19 +102,19 @@ func TestPostgresNodeValidateParameters(t *testing.T) {
 
 func TestPostgresNodeExecuteWithEmptyInput(t *testing.T) {
 	node := NewPostgresNode()
-	
+
 	inputData := []model.DataItem{}
 	nodeParams := map[string]interface{}{
 		"connectionUrl": "postgres://user:pass@localhost:5432/db",
 		"operation":     "executeQuery",
 		"query":         "SELECT * FROM users",
 	}
-	
+
 	result, err := node.Execute(inputData, nodeParams)
 	if err != nil {
 		t.Fatalf("Unexpected error: %v", err)
 	}
-	
+
 	if len(result) != 0 {
 		t.Errorf("Expected empty result, got %d items", len(result))
 	}

@@ -11,20 +11,20 @@ import (
 
 // GojaExpressionEvaluator provides n8n-compatible expression evaluation using Goja
 type GojaExpressionEvaluator struct {
-	parser           *ExpressionParser
-	runtimePool      *RuntimePool
-	cache            *ExpressionCache
-	config           *EvaluatorConfig
+	parser      *ExpressionParser
+	runtimePool *RuntimePool
+	cache       *ExpressionCache
+	config      *EvaluatorConfig
 }
 
 // EvaluatorConfig holds configuration for the expression evaluator
 type EvaluatorConfig struct {
-	EnableCaching     bool
-	CacheSize         int
-	ExecutionTimeout  time.Duration
-	MemoryLimit       int64
-	EnableProfiling   bool
-	PoolSize          int
+	EnableCaching    bool
+	CacheSize        int
+	ExecutionTimeout time.Duration
+	MemoryLimit      int64
+	EnableProfiling  bool
+	PoolSize         int
 }
 
 // DefaultEvaluatorConfig returns default configuration
@@ -43,16 +43,16 @@ func DefaultEvaluatorConfig() *EvaluatorConfig {
 type ExpressionCache struct {
 	compiledPrograms map[string]*goja.Program
 	executionResults map[string]*CachedResult
-	mutex           sync.RWMutex
-	maxSize         int
-	stats           *CacheStats
+	mutex            sync.RWMutex
+	maxSize          int
+	stats            *CacheStats
 }
 
 // CachedResult represents a cached expression evaluation result
 type CachedResult struct {
-	Value     interface{}
-	Timestamp time.Time
-	HitCount  int64
+	Value      interface{}
+	Timestamp  time.Time
+	HitCount   int64
 	ContextKey string
 }
 
@@ -86,8 +86,8 @@ func NewExpressionCache(maxSize int) *ExpressionCache {
 	return &ExpressionCache{
 		compiledPrograms: make(map[string]*goja.Program),
 		executionResults: make(map[string]*CachedResult),
-		maxSize:         maxSize,
-		stats:           &CacheStats{},
+		maxSize:          maxSize,
+		stats:            &CacheStats{},
 	}
 }
 
@@ -103,11 +103,11 @@ func (e *GojaExpressionEvaluator) EvaluateExpression(
 	parsed, err := e.parser.ParseExpression(expression)
 	if err != nil {
 		return nil, &ExpressionError{
-			Type:        "ParseError",
-			Message:     err.Error(),
-			Expression:  expression,
-			Context:     context,
-			Timestamp:   time.Now(),
+			Type:       "ParseError",
+			Message:    err.Error(),
+			Expression: expression,
+			Context:    context,
+			Timestamp:  time.Now(),
 		}
 	}
 
@@ -130,12 +130,12 @@ func (e *GojaExpressionEvaluator) EvaluateExpression(
 	err = proxy.Setup(runtime.vm)
 	if err != nil {
 		return nil, &ExpressionError{
-			Type:        "SetupError",
-			Message:     fmt.Sprintf("Failed to setup data proxy: %v", err),
-			Expression:  expression,
-			JavaScript:  parsed.JavaScriptCode,
-			Context:     context,
-			Timestamp:   time.Now(),
+			Type:       "SetupError",
+			Message:    fmt.Sprintf("Failed to setup data proxy: %v", err),
+			Expression: expression,
+			JavaScript: parsed.JavaScriptCode,
+			Context:    context,
+			Timestamp:  time.Now(),
 		}
 	}
 	runtime.SetContextVariable("this", proxy.CreateJavaScriptProxy())
@@ -144,12 +144,12 @@ func (e *GojaExpressionEvaluator) EvaluateExpression(
 	result, err := e.executeWithRuntime(runtime, parsed.JavaScriptCode)
 	if err != nil {
 		return nil, &ExpressionError{
-			Type:        "ExecutionError",
-			Message:     err.Error(),
-			Expression:  expression,
-			JavaScript:  parsed.JavaScriptCode,
-			Context:     context,
-			Timestamp:   time.Now(),
+			Type:       "ExecutionError",
+			Message:    err.Error(),
+			Expression: expression,
+			JavaScript: parsed.JavaScriptCode,
+			Context:    context,
+			Timestamp:  time.Now(),
 		}
 	}
 
@@ -289,9 +289,9 @@ func (e *GojaExpressionEvaluator) ResolveParameterValue(
 // GetStats returns evaluator statistics
 func (e *GojaExpressionEvaluator) GetStats() map[string]interface{} {
 	stats := map[string]interface{}{
-		"parser":       e.parser.GetCacheStats(),
-		"cache":        e.cache.GetStats(),
-		"runtimePool":  e.runtimePool.GetStats(),
+		"parser":      e.parser.GetCacheStats(),
+		"cache":       e.cache.GetStats(),
+		"runtimePool": e.runtimePool.GetStats(),
 	}
 
 	return stats
@@ -419,15 +419,15 @@ func (c *ExpressionCache) GetStats() map[string]interface{} {
 	}
 
 	return map[string]interface{}{
-		"resultCacheSize":     len(c.executionResults),
-		"programCacheSize":    len(c.compiledPrograms),
-		"maxSize":            c.maxSize,
-		"hits":               c.stats.Hits,
-		"misses":             c.stats.Misses,
-		"evictions":          c.stats.Evictions,
-		"hitRatio":           hitRatio,
-		"compilationTime":    c.stats.CompilationTime,
-		"executionTime":      c.stats.ExecutionTime,
+		"resultCacheSize":  len(c.executionResults),
+		"programCacheSize": len(c.compiledPrograms),
+		"maxSize":          c.maxSize,
+		"hits":             c.stats.Hits,
+		"misses":           c.stats.Misses,
+		"evictions":        c.stats.Evictions,
+		"hitRatio":         hitRatio,
+		"compilationTime":  c.stats.CompilationTime,
+		"executionTime":    c.stats.ExecutionTime,
 	}
 }
 
@@ -443,13 +443,13 @@ func (c *ExpressionCache) Clear() {
 
 // ExpressionError represents an error during expression evaluation
 type ExpressionError struct {
-	Type        string             `json:"type"`
-	Message     string             `json:"message"`
-	Expression  string             `json:"expression"`
-	JavaScript  string             `json:"javascript,omitempty"`
-	Context     *ExpressionContext `json:"context"`
-	Stack       string             `json:"stack,omitempty"`
-	Timestamp   time.Time          `json:"timestamp"`
+	Type       string             `json:"type"`
+	Message    string             `json:"message"`
+	Expression string             `json:"expression"`
+	JavaScript string             `json:"javascript,omitempty"`
+	Context    *ExpressionContext `json:"context"`
+	Stack      string             `json:"stack,omitempty"`
+	Timestamp  time.Time          `json:"timestamp"`
 }
 
 func (e *ExpressionError) Error() string {
@@ -472,7 +472,6 @@ func (e *ExpressionError) GetUserFriendlyMessage() string {
 		return e.Message
 	}
 }
-
 
 // Evaluate is an alias for EvaluateExpression for backward compatibility
 func (e *GojaExpressionEvaluator) Evaluate(expression string, context *ExpressionContext) (interface{}, error) {
@@ -567,8 +566,8 @@ func jsonMarshal(v interface{}) ([]byte, error) {
 // Pool statistics
 func (p *RuntimePool) GetStats() map[string]interface{} {
 	return map[string]interface{}{
-		"poolSize":     len(p.runtimes),
-		"maxSize":      p.maxSize,
-		"utilization":  float64(p.maxSize - len(p.runtimes)) / float64(p.maxSize),
+		"poolSize":    len(p.runtimes),
+		"maxSize":     p.maxSize,
+		"utilization": float64(p.maxSize-len(p.runtimes)) / float64(p.maxSize),
 	}
 }

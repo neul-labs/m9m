@@ -21,18 +21,18 @@ import (
 // ReadBinaryFileNode reads binary files from the filesystem with enhanced security and features
 type ReadBinaryFileNode struct {
 	*base.BaseNode
-	evaluator         *expressions.GojaExpressionEvaluator
+	evaluator          *expressions.GojaExpressionEvaluator
 	allowedDirectories []string // Security: restrict file access to specific directories
-	maxFileSize       int64    // Security: limit maximum file size
+	maxFileSize        int64    // Security: limit maximum file size
 }
 
 // NewReadBinaryFileNode creates a new ReadBinaryFileNode instance
 func NewReadBinaryFileNode() *ReadBinaryFileNode {
 	return &ReadBinaryFileNode{
-		BaseNode:          base.NewBaseNode(base.NodeDescription{Name: "Read Binary File", Description: "n8n-nodes-base.readBinaryFile", Category: "core"}),
-		evaluator:         expressions.NewGojaExpressionEvaluator(expressions.DefaultEvaluatorConfig()),
+		BaseNode:           base.NewBaseNode(base.NodeDescription{Name: "Read Binary File", Description: "n8n-nodes-base.readBinaryFile", Category: "core"}),
+		evaluator:          expressions.NewGojaExpressionEvaluator(expressions.DefaultEvaluatorConfig()),
 		allowedDirectories: []string{"/tmp", "/var/tmp", "./data", "./uploads"}, // Default allowed directories
-		maxFileSize:       100 * 1024 * 1024, // 100MB default limit
+		maxFileSize:        100 * 1024 * 1024,                                   // 100MB default limit
 	}
 }
 
@@ -44,11 +44,11 @@ func (n *ReadBinaryFileNode) Execute(inputData []model.DataItem, nodeParams map[
 		// Create expression context
 		context := &expressions.ExpressionContext{
 			ActiveNodeName:      "Read Binary File",
-			RunIndex:           0,
-			ItemIndex:          0,
-			Mode:               expressions.ModeManual,
+			RunIndex:            0,
+			ItemIndex:           0,
+			Mode:                expressions.ModeManual,
 			ConnectionInputData: []model.DataItem{item},
-			AdditionalKeys: &expressions.AdditionalKeys{},
+			AdditionalKeys:      &expressions.AdditionalKeys{},
 		}
 
 		// Evaluate file path
@@ -116,14 +116,14 @@ func (n *ReadBinaryFileNode) Execute(inputData []model.DataItem, nodeParams map[
 		// Create result item
 		resultItem := model.DataItem{
 			JSON: map[string]interface{}{
-				"data":      processedData,
-				"filePath":  filePathStr,
-				"fileName":  filepath.Base(filePathStr),
-				"size":      fileInfo.Size(),
-				"encoding":  encoding,
-				"mimeType":  n.detectMimeType(filePathStr),
-				"modTime":   fileInfo.ModTime().Format(time.RFC3339),
-				"readAt":    time.Now().UTC().Format(time.RFC3339),
+				"data":     processedData,
+				"filePath": filePathStr,
+				"fileName": filepath.Base(filePathStr),
+				"size":     fileInfo.Size(),
+				"encoding": encoding,
+				"mimeType": n.detectMimeType(filePathStr),
+				"modTime":  fileInfo.ModTime().Format(time.RFC3339),
+				"readAt":   time.Now().UTC().Format(time.RFC3339),
 			},
 			Binary: map[string]model.BinaryData{
 				"data": {

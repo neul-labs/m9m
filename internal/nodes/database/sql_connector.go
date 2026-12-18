@@ -14,8 +14,8 @@ import (
 	"github.com/neul-labs/m9m/internal/nodes/base"
 
 	// Import SQL drivers
-	_ "github.com/lib/pq"              // PostgreSQL
 	_ "github.com/go-sql-driver/mysql" // MySQL
+	_ "github.com/lib/pq"              // PostgreSQL
 	_ "github.com/mattn/go-sqlite3"    // SQLite
 )
 
@@ -73,24 +73,24 @@ type SQLConnectorNode struct {
 
 // DatabaseConfig holds database connection configuration
 type DatabaseConfig struct {
-	Type     string `json:"type"`     // postgres, mysql, sqlite
-	Host     string `json:"host"`
-	Port     int    `json:"port"`
-	Database string `json:"database"`
-	Username string `json:"username"`
-	Password string `json:"password"`
-	SSLMode  string `json:"sslMode,omitempty"`
+	Type     string            `json:"type"` // postgres, mysql, sqlite
+	Host     string            `json:"host"`
+	Port     int               `json:"port"`
+	Database string            `json:"database"`
+	Username string            `json:"username"`
+	Password string            `json:"password"`
+	SSLMode  string            `json:"sslMode,omitempty"`
 	Options  map[string]string `json:"options,omitempty"`
 }
 
 // QueryResult represents the result of a database query
 type QueryResult struct {
-	Rows         []map[string]interface{} `json:"rows"`
-	RowCount     int                      `json:"rowCount"`
-	AffectedRows int64                    `json:"affectedRows,omitempty"`
-	LastInsertID int64                    `json:"lastInsertId,omitempty"`
-	ExecutionTime time.Duration           `json:"executionTime"`
-	Query        string                   `json:"query"`
+	Rows          []map[string]interface{} `json:"rows"`
+	RowCount      int                      `json:"rowCount"`
+	AffectedRows  int64                    `json:"affectedRows,omitempty"`
+	LastInsertID  int64                    `json:"lastInsertId,omitempty"`
+	ExecutionTime time.Duration            `json:"executionTime"`
+	Query         string                   `json:"query"`
 }
 
 // NewSQLConnectorNode creates a new SQL connector node
@@ -132,11 +132,11 @@ func (n *SQLConnectorNode) Execute(inputData []model.DataItem, nodeParams map[st
 		// Create expression context
 		context := &expressions.ExpressionContext{
 			ActiveNodeName:      "SQL Database",
-			RunIndex:           0,
-			ItemIndex:          0,
-			Mode:               expressions.ModeManual,
+			RunIndex:            0,
+			ItemIndex:           0,
+			Mode:                expressions.ModeManual,
 			ConnectionInputData: []model.DataItem{item},
-			AdditionalKeys: &expressions.AdditionalKeys{},
+			AdditionalKeys:      &expressions.AdditionalKeys{},
 		}
 
 		var result *QueryResult

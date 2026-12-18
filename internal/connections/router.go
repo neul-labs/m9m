@@ -12,16 +12,16 @@ import (
 type ConnectionRouter interface {
 	// RouteData routes data from a source node to connected target nodes
 	RouteData(sourceNode string, workflow *model.Workflow, data []model.DataItem) (map[string][]model.DataItem, error)
-	
+
 	// GetConnections returns the connections for a specific node
 	GetConnections(nodeName string, workflow *model.Workflow) *model.Connections
-	
+
 	// ValidateConnections validates all connections in a workflow
 	ValidateConnections(workflow *model.Workflow) error
-	
+
 	// GetExecutionOrder determines the order in which nodes should be executed
 	GetExecutionOrder(workflow *model.Workflow) ([]string, error)
-	
+
 	// HasCycles detects if there are cycles in the workflow
 	HasCycles(workflow *model.Workflow) (bool, error)
 }
@@ -39,17 +39,17 @@ func (r *connectionRouterImpl) RouteData(sourceNode string, workflow *model.Work
 	if workflow == nil {
 		return nil, fmt.Errorf("workflow cannot be nil")
 	}
-	
+
 	// Get connections for the source node
 	connections := r.GetConnections(sourceNode, workflow)
 	if connections == nil {
 		// No connections, return empty map
 		return make(map[string][]model.DataItem), nil
 	}
-	
+
 	// Create result map
 	routedData := make(map[string][]model.DataItem)
-	
+
 	// For each connection type (main, etc.)
 	for _, typeConnections := range connections.Main {
 		// For each connection in this type
@@ -66,7 +66,7 @@ func (r *connectionRouterImpl) RouteData(sourceNode string, workflow *model.Work
 			}
 		}
 	}
-	
+
 	return routedData, nil
 }
 
@@ -75,12 +75,12 @@ func (r *connectionRouterImpl) GetConnections(nodeName string, workflow *model.W
 	if workflow == nil || workflow.Connections == nil {
 		return nil
 	}
-	
+
 	connections, exists := workflow.Connections[nodeName]
 	if !exists {
 		return nil
 	}
-	
+
 	return &connections
 }
 
@@ -89,25 +89,25 @@ func (r *connectionRouterImpl) ValidateConnections(workflow *model.Workflow) err
 	if workflow == nil {
 		return fmt.Errorf("workflow cannot be nil")
 	}
-	
+
 	if workflow.Connections == nil {
 		// No connections is valid
 		return nil
 	}
-	
+
 	// Create a set of all node names for quick lookup
 	nodeNames := make(map[string]bool)
 	for _, node := range workflow.Nodes {
 		nodeNames[node.Name] = true
 	}
-	
+
 	// Validate each connection
 	for sourceNode, connections := range workflow.Connections {
 		// Check if source node exists
 		if !nodeNames[sourceNode] {
 			return fmt.Errorf("connection references non-existent source node: %s", sourceNode)
 		}
-		
+
 		// Validate main connections
 		for _, typeConnections := range connections.Main {
 			for _, connection := range typeConnections {
@@ -115,12 +115,12 @@ func (r *connectionRouterImpl) ValidateConnections(workflow *model.Workflow) err
 				if !nodeNames[connection.Node] {
 					return fmt.Errorf("connection from %s references non-existent target node: %s", sourceNode, connection.Node)
 				}
-				
+
 				// Validate connection type
 				if connection.Type == "" {
 					return fmt.Errorf("connection from %s to %s has empty type", sourceNode, connection.Node)
 				}
-				
+
 				// Validate index
 				if connection.Index < 0 {
 					return fmt.Errorf("connection from %s to %s has negative index: %d", sourceNode, connection.Node, connection.Index)
@@ -128,7 +128,7 @@ func (r *connectionRouterImpl) ValidateConnections(workflow *model.Workflow) err
 			}
 		}
 	}
-	
+
 	return nil
 }
 
@@ -137,17 +137,17 @@ func (r *connectionRouterImpl) GetExecutionOrder(workflow *model.Workflow) ([]st
 	if workflow == nil {
 		return nil, fmt.Errorf("workflow cannot be nil")
 	}
-	
+
 	// Build dependency graph
 	dependencies := make(map[string][]string) // node -> list of dependencies
 	allNodes := make(map[string]bool)
-	
+
 	// Initialize dependencies for all nodes
 	for _, node := range workflow.Nodes {
 		allNodes[node.Name] = true
 		dependencies[node.Name] = []string{}
 	}
-	
+
 	// Build dependency relationships from connections
 	for sourceNode, connections := range workflow.Connections {
 		for _, typeConnections := range connections.Main {
@@ -158,12 +158,12 @@ func (r *connectionRouterImpl) GetExecutionOrder(workflow *model.Workflow) ([]st
 			}
 		}
 	}
-	
+
 	// Perform topological sort
 	executionOrder := []string{}
 	visited := make(map[string]bool)
 	temporaryMark := make(map[string]bool)
-	
+
 	// Visit each node
 	for nodeName := range allNodes {
 		hasCycle, err := r.visitNode(nodeName, dependencies, visited, temporaryMark, &executionOrder)
@@ -174,7 +174,7 @@ func (r *connectionRouterImpl) GetExecutionOrder(workflow *model.Workflow) ([]st
 			return nil, fmt.Errorf("workflow contains cycles - cannot determine execution order")
 		}
 	}
-	
+
 	return executionOrder, nil
 }
 
@@ -184,12 +184,12 @@ func (r *connectionRouterImpl) visitNode(node string, dependencies map[string][]
 	if temporaryMark[node] {
 		return true, nil // Cycle detected
 	}
-	
+
 	// If not visited yet
 	if !visited[node] {
 		// Mark temporarily
 		temporaryMark[node] = true
-		
+
 		// Visit all dependencies
 		for _, dependency := range dependencies[node] {
 			hasCycle, err := r.visitNode(dependency, dependencies, visited, temporaryMark, order)
@@ -200,15 +200,15 @@ func (r *connectionRouterImpl) visitNode(node string, dependencies map[string][]
 				return true, nil // Cycle detected in dependency
 			}
 		}
-		
+
 		// Mark as permanently visited
 		visited[node] = true
 		temporaryMark[node] = false
-		
+
 		// Add to order
 		*order = append(*order, node)
 	}
-	
+
 	return false, nil // No cycle
 }
 
@@ -217,12 +217,12 @@ func (r *connectionRouterImpl) HasCycles(workflow *model.Workflow) (bool, error)
 	if workflow == nil {
 		return false, fmt.Errorf("workflow cannot be nil")
 	}
-	
+
 	// Try to get execution order - if it fails due to cycles, there are cycles
 	_, err := r.GetExecutionOrder(workflow)
 	if err != nil && fmt.Sprintf("%v", err) == "workflow contains cycles - cannot determine execution order" {
 		return true, nil
 	}
-	
+
 	return false, nil
 }

@@ -9,9 +9,9 @@ import (
 
 	"github.com/dop251/goja"
 
+	"github.com/neul-labs/m9m/internal/expressions"
 	"github.com/neul-labs/m9m/internal/model"
 	"github.com/neul-labs/m9m/internal/nodes/base"
-	"github.com/neul-labs/m9m/internal/expressions"
 )
 
 // CodeNode implements the Code node functionality for executing custom code
@@ -26,7 +26,7 @@ func NewCodeNode() *CodeNode {
 		Description: "Executes custom code in various languages",
 		Category:    "Data Transformation",
 	}
-	
+
 	return &CodeNode{
 		BaseNode: base.NewBaseNode(description),
 	}
@@ -110,18 +110,18 @@ func (c *CodeNode) Execute(inputData []model.DataItem, nodeParams map[string]int
 	if len(inputData) == 0 {
 		return []model.DataItem{}, nil
 	}
-	
+
 	// Get parameters from node parameters
 	mode := c.GetStringParameter(nodeParams, "mode", "runOnceForAllItems")
 	language := normaliseCodeLanguage(c.GetStringParameter(nodeParams, "language", "javascript"))
 	key, _ := codeParamKey(nodeParams, language)
 	code := c.GetStringParameter(nodeParams, key, "")
-	
+
 	// Validate parameters
 	if code == "" {
 		return nil, c.CreateError("code parameter cannot be empty", nil)
 	}
-	
+
 	// Execute code based on language
 	switch language {
 	case "javascript":
@@ -156,21 +156,21 @@ func (c *CodeNode) executePython(mode, code string, inputData []model.DataItem, 
 	// For now, we'll return a simple result
 	// In a real implementation, we would execute the Python code
 	result := make([]model.DataItem, len(inputData))
-	
+
 	for i, item := range inputData {
 		newItem := model.DataItem{
 			JSON: make(map[string]interface{}),
 		}
-		
+
 		// Copy existing JSON data
 		for k, v := range item.JSON {
 			newItem.JSON[k] = v
 		}
-		
+
 		// Add Python execution result
 		newItem.JSON["pythonResult"] = "Executed Python code successfully"
 		newItem.JSON["pythonCode"] = code
-		
+
 		// Copy binary data if present
 		if item.Binary != nil {
 			newItem.Binary = make(map[string]model.BinaryData)
@@ -178,15 +178,15 @@ func (c *CodeNode) executePython(mode, code string, inputData []model.DataItem, 
 				newItem.Binary[k] = v
 			}
 		}
-		
+
 		// Copy paired item data if present
 		if item.PairedItem != nil {
 			newItem.PairedItem = item.PairedItem
 		}
-		
+
 		result[i] = newItem
 	}
-	
+
 	return result, nil
 }
 
@@ -195,21 +195,21 @@ func (c *CodeNode) executeGo(mode, code string, inputData []model.DataItem, node
 	// For now, we'll return a simple result
 	// In a real implementation, we would compile and execute the Go code
 	result := make([]model.DataItem, len(inputData))
-	
+
 	for i, item := range inputData {
 		newItem := model.DataItem{
 			JSON: make(map[string]interface{}),
 		}
-		
+
 		// Copy existing JSON data
 		for k, v := range item.JSON {
 			newItem.JSON[k] = v
 		}
-		
+
 		// Add Go execution result
 		newItem.JSON["goResult"] = "Executed Go code successfully"
 		newItem.JSON["goCode"] = code
-		
+
 		// Copy binary data if present
 		if item.Binary != nil {
 			newItem.Binary = make(map[string]model.BinaryData)
@@ -217,15 +217,15 @@ func (c *CodeNode) executeGo(mode, code string, inputData []model.DataItem, node
 				newItem.Binary[k] = v
 			}
 		}
-		
+
 		// Copy paired item data if present
 		if item.PairedItem != nil {
 			newItem.PairedItem = item.PairedItem
 		}
-		
+
 		result[i] = newItem
 	}
-	
+
 	return result, nil
 }
 

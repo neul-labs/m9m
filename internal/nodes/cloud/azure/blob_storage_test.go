@@ -552,8 +552,8 @@ func TestBlobStorageNode_DetectContentType(t *testing.T) {
 	node := NewBlobStorageNode()
 
 	tests := []struct {
-		blobName    string
-		expected    string
+		blobName string
+		expected string
 	}{
 		{"data.json", "application/json"},
 		{"config.xml", "application/xml"},
@@ -586,11 +586,11 @@ func TestBlobStorageNode_DetectContentType(t *testing.T) {
 
 func TestParseConnectionString(t *testing.T) {
 	tests := []struct {
-		name              string
-		connStr           string
-		expectedAccount   string
-		expectedKey       string
-		expectedEndpoint  string
+		name             string
+		connStr          string
+		expectedAccount  string
+		expectedKey      string
+		expectedEndpoint string
 	}{
 		{
 			name:             "full connection string",

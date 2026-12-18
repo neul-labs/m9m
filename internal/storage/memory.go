@@ -533,4 +533,3 @@ func (s *MemoryStorage) DeleteRaw(key string) error {
 func (s *MemoryStorage) Close() error {
 	return nil
 }
-

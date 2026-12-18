@@ -13,7 +13,7 @@ import (
 // where the SRE team caps each business unit's monthly executions.
 type ConfigProvider struct {
 	mu           sync.RWMutex
-	tierLimits   map[Tier]map[string]int64 // tier → kind → monthly limit
+	tierLimits   map[Tier]map[string]int64   // tier → kind → monthly limit
 	usage        map[string]map[string]int64 // workspaceID → kind → month-to-date
 	subscription map[string]*Subscription
 	// PeriodResetUnix is the unix-seconds timestamp at which usage counters

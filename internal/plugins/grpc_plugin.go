@@ -44,11 +44,11 @@ func DefaultGRPCPluginConfig() *GRPCPluginConfig {
 
 // GRPCPluginYAML represents the YAML configuration for a gRPC plugin
 type GRPCPluginYAML struct {
-	Name        string            `yaml:"name"`
-	Description string            `yaml:"description"`
-	Category    string            `yaml:"category"`
-	Address     string            `yaml:"address"`
-	Timeout     string            `yaml:"timeout"`
+	Name        string               `yaml:"name"`
+	Description string               `yaml:"description"`
+	Category    string               `yaml:"category"`
+	Address     string               `yaml:"address"`
+	Timeout     string               `yaml:"timeout"`
 	Parameters  map[string]ParamSpec `yaml:"parameters"`
 }
 

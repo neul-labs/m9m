@@ -9,24 +9,24 @@ import (
 
 // MetricsCollector collects and manages system and application metrics
 type MetricsCollector struct {
-	mu                    sync.RWMutex
-	startTime             time.Time
-	workflowExecutions    int64
-	nodeExecutions        int64
-	successfulExecutions  int64
-	failedExecutions      int64
-	totalExecutionTime    int64 // in nanoseconds
-	activeWorkflows       int64
-	activeExecutions      int64
-	httpRequests          int64
-	httpErrors            int64
-	responseTime          int64 // average response time in nanoseconds
-	memoryUsage           int64
-	goroutineCount        int64
-	executionHistory      []ExecutionMetric
-	errorHistory          []ErrorMetric
-	performanceHistory    []PerformanceMetric
-	maxHistorySize        int
+	mu                   sync.RWMutex
+	startTime            time.Time
+	workflowExecutions   int64
+	nodeExecutions       int64
+	successfulExecutions int64
+	failedExecutions     int64
+	totalExecutionTime   int64 // in nanoseconds
+	activeWorkflows      int64
+	activeExecutions     int64
+	httpRequests         int64
+	httpErrors           int64
+	responseTime         int64 // average response time in nanoseconds
+	memoryUsage          int64
+	goroutineCount       int64
+	executionHistory     []ExecutionMetric
+	errorHistory         []ErrorMetric
+	performanceHistory   []PerformanceMetric
+	maxHistorySize       int
 }
 
 // ExecutionMetric represents metrics for a single execution
@@ -44,43 +44,43 @@ type ExecutionMetric struct {
 
 // ErrorMetric represents error metrics
 type ErrorMetric struct {
-	Timestamp   time.Time `json:"timestamp"`
-	ErrorType   string    `json:"errorType"`
-	ErrorCode   string    `json:"errorCode,omitempty"`
-	Message     string    `json:"message"`
-	WorkflowID  string    `json:"workflowId,omitempty"`
-	NodeID      string    `json:"nodeId,omitempty"`
-	StackTrace  string    `json:"stackTrace,omitempty"`
-	Severity    string    `json:"severity"` // low, medium, high, critical
+	Timestamp  time.Time `json:"timestamp"`
+	ErrorType  string    `json:"errorType"`
+	ErrorCode  string    `json:"errorCode,omitempty"`
+	Message    string    `json:"message"`
+	WorkflowID string    `json:"workflowId,omitempty"`
+	NodeID     string    `json:"nodeId,omitempty"`
+	StackTrace string    `json:"stackTrace,omitempty"`
+	Severity   string    `json:"severity"` // low, medium, high, critical
 }
 
 // PerformanceMetric represents system performance metrics
 type PerformanceMetric struct {
-	Timestamp         time.Time `json:"timestamp"`
-	CPUUsage          float64   `json:"cpuUsage"`
-	MemoryUsage       int64     `json:"memoryUsage"`
-	MemoryPercent     float64   `json:"memoryPercent"`
-	GoroutineCount    int       `json:"goroutineCount"`
-	ActiveWorkflows   int64     `json:"activeWorkflows"`
-	ActiveExecutions  int64     `json:"activeExecutions"`
-	DatabaseConns     int       `json:"databaseConnections,omitempty"`
-	RedisConns        int       `json:"redisConnections,omitempty"`
-	HTTPConnections   int       `json:"httpConnections,omitempty"`
+	Timestamp        time.Time `json:"timestamp"`
+	CPUUsage         float64   `json:"cpuUsage"`
+	MemoryUsage      int64     `json:"memoryUsage"`
+	MemoryPercent    float64   `json:"memoryPercent"`
+	GoroutineCount   int       `json:"goroutineCount"`
+	ActiveWorkflows  int64     `json:"activeWorkflows"`
+	ActiveExecutions int64     `json:"activeExecutions"`
+	DatabaseConns    int       `json:"databaseConnections,omitempty"`
+	RedisConns       int       `json:"redisConnections,omitempty"`
+	HTTPConnections  int       `json:"httpConnections,omitempty"`
 }
 
 // SystemInfo represents overall system information
 type SystemInfo struct {
-	Version           string        `json:"version"`
-	BuildDate         string        `json:"buildDate"`
-	GoVersion         string        `json:"goVersion"`
-	Platform          string        `json:"platform"`
-	Uptime            time.Duration `json:"uptime"`
-	StartTime         time.Time     `json:"startTime"`
-	ProcessID         int           `json:"processId"`
-	WorkingDirectory  string        `json:"workingDirectory"`
-	HostName          string        `json:"hostName"`
-	MemoryLimit       int64         `json:"memoryLimit"`
-	CPUCount          int           `json:"cpuCount"`
+	Version          string        `json:"version"`
+	BuildDate        string        `json:"buildDate"`
+	GoVersion        string        `json:"goVersion"`
+	Platform         string        `json:"platform"`
+	Uptime           time.Duration `json:"uptime"`
+	StartTime        time.Time     `json:"startTime"`
+	ProcessID        int           `json:"processId"`
+	WorkingDirectory string        `json:"workingDirectory"`
+	HostName         string        `json:"hostName"`
+	MemoryLimit      int64         `json:"memoryLimit"`
+	CPUCount         int           `json:"cpuCount"`
 }
 
 // MetricsSummary provides aggregated metrics
@@ -106,26 +106,26 @@ type MetricsSummary struct {
 type AlertRule struct {
 	ID          string  `json:"id"`
 	Name        string  `json:"name"`
-	Condition   string  `json:"condition"`   // memory_high, error_rate_high, execution_time_high, etc.
-	Threshold   float64 `json:"threshold"`   // threshold value
-	Duration    int     `json:"duration"`    // duration in seconds to evaluate
-	Severity    string  `json:"severity"`    // low, medium, high, critical
+	Condition   string  `json:"condition"` // memory_high, error_rate_high, execution_time_high, etc.
+	Threshold   float64 `json:"threshold"` // threshold value
+	Duration    int     `json:"duration"`  // duration in seconds to evaluate
+	Severity    string  `json:"severity"`  // low, medium, high, critical
 	Enabled     bool    `json:"enabled"`
 	Description string  `json:"description"`
 }
 
 // Alert represents a triggered alert
 type Alert struct {
-	ID          string    `json:"id"`
-	RuleID      string    `json:"ruleId"`
-	RuleName    string    `json:"ruleName"`
-	Severity    string    `json:"severity"`
-	Message     string    `json:"message"`
-	Value       float64   `json:"value"`
-	Threshold   float64   `json:"threshold"`
-	Timestamp   time.Time `json:"timestamp"`
-	Resolved    bool      `json:"resolved"`
-	ResolvedAt  *time.Time `json:"resolvedAt,omitempty"`
+	ID         string     `json:"id"`
+	RuleID     string     `json:"ruleId"`
+	RuleName   string     `json:"ruleName"`
+	Severity   string     `json:"severity"`
+	Message    string     `json:"message"`
+	Value      float64    `json:"value"`
+	Threshold  float64    `json:"threshold"`
+	Timestamp  time.Time  `json:"timestamp"`
+	Resolved   bool       `json:"resolved"`
+	ResolvedAt *time.Time `json:"resolvedAt,omitempty"`
 }
 
 // NewMetricsCollector creates a new metrics collector

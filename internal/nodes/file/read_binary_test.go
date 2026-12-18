@@ -13,7 +13,7 @@ func TestReadBinaryFileNodeCreation(t *testing.T) {
 	if node == nil {
 		t.Fatal("Expected node to be created, got nil")
 	}
-	
+
 	desc := node.Description()
 	if desc.Name != "Read Binary File" {
 		t.Errorf("Expected name 'Read Binary File', got '%s'", desc.Name)
@@ -22,20 +22,20 @@ func TestReadBinaryFileNodeCreation(t *testing.T) {
 
 func TestReadBinaryFileNodeValidateParameters(t *testing.T) {
 	node := NewReadBinaryFileNode()
-	
+
 	// Test with nil params
 	err := node.ValidateParameters(nil)
 	if err == nil {
 		t.Error("Expected error with nil params, got nil")
 	}
-	
+
 	// Test with missing filePath
 	params := map[string]interface{}{}
 	err = node.ValidateParameters(params)
 	if err == nil {
 		t.Error("Expected error with missing filePath, got nil")
 	}
-	
+
 	// Test with valid filePath
 	validParams := map[string]interface{}{
 		"filePath": "/path/to/file.txt",
@@ -48,17 +48,17 @@ func TestReadBinaryFileNodeValidateParameters(t *testing.T) {
 
 func TestReadBinaryFileNodeExecuteWithEmptyInput(t *testing.T) {
 	node := NewReadBinaryFileNode()
-	
+
 	inputData := []model.DataItem{}
 	nodeParams := map[string]interface{}{
 		"filePath": "/path/to/file.txt",
 	}
-	
+
 	result, err := node.Execute(inputData, nodeParams)
 	if err != nil {
 		t.Fatalf("Unexpected error: %v", err)
 	}
-	
+
 	if len(result) != 0 {
 		t.Errorf("Expected empty result, got %d items", len(result))
 	}
@@ -66,7 +66,7 @@ func TestReadBinaryFileNodeExecuteWithEmptyInput(t *testing.T) {
 
 func TestReadBinaryFileNodeReadFile(t *testing.T) {
 	node := NewReadBinaryFileNode()
-	
+
 	// Create a temporary file for testing
 	content := "Hello, World!"
 	tmpFile, err := os.CreateTemp("", "test-file-*.txt")
@@ -74,13 +74,13 @@ func TestReadBinaryFileNodeReadFile(t *testing.T) {
 		t.Fatalf("Failed to create temp file: %v", err)
 	}
 	defer os.Remove(tmpFile.Name())
-	
+
 	_, err = tmpFile.WriteString(content)
 	if err != nil {
 		t.Fatalf("Failed to write to temp file: %v", err)
 	}
 	tmpFile.Close()
-	
+
 	// Test reading the file
 	fileContent, _, err := node.readFile(tmpFile.Name())
 	if err != nil {
@@ -89,7 +89,7 @@ func TestReadBinaryFileNodeReadFile(t *testing.T) {
 
 	// Verify content directly (readFile returns raw bytes, not base64)
 	decodedContent := fileContent
-	
+
 	if string(decodedContent) != content {
 		t.Errorf("Expected content '%s', got '%s'", content, string(decodedContent))
 	}

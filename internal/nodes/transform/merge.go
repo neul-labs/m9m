@@ -143,9 +143,9 @@ func (m *MergeNode) chooseBranchMerge(inputData []model.DataItem, nodeParams map
 	for _, item := range inputData {
 		context := &expressions.ExpressionContext{
 			ActiveNodeName:      "Merge",
-			RunIndex:           0,
-			ItemIndex:          0,
-			Mode:               expressions.ModeManual,
+			RunIndex:            0,
+			ItemIndex:           0,
+			Mode:                expressions.ModeManual,
 			ConnectionInputData: []model.DataItem{item},
 			Workflow: &model.Workflow{
 				Name: "Merge Processing",

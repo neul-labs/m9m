@@ -16,14 +16,14 @@ import (
 
 // PythonRuntime provides Python code execution capabilities compatible with n8n
 type PythonRuntime struct {
-	mu              sync.RWMutex
-	pythonPath      string
-	venvPath        string
-	tempDir         string
+	mu               sync.RWMutex
+	pythonPath       string
+	venvPath         string
+	tempDir          string
 	maxExecutionTime time.Duration
-	enabledPackages map[string]bool
-	sandboxMode     bool
-	initialized     bool
+	enabledPackages  map[string]bool
+	sandboxMode      bool
+	initialized      bool
 }
 
 // PythonExecutionResult contains the result of Python code execution
@@ -42,11 +42,11 @@ func NewPythonRuntime() (*PythonRuntime, error) {
 	}
 
 	pr := &PythonRuntime{
-		pythonPath:      "python3",
-		tempDir:         tempDir,
+		pythonPath:       "python3",
+		tempDir:          tempDir,
 		maxExecutionTime: 30 * time.Second,
-		enabledPackages: make(map[string]bool),
-		sandboxMode:     true,
+		enabledPackages:  make(map[string]bool),
+		sandboxMode:      true,
 	}
 
 	// Initialize default allowed packages
@@ -365,13 +365,13 @@ func (pr *PythonRuntime) executeScript(scriptPath string) (*PythonExecutionResul
 	defer cancel()
 
 	cmd := exec.CommandContext(ctx, pr.getPythonPath(), scriptPath)
-	
+
 	var stdout, stderr bytes.Buffer
 	cmd.Stdout = &stdout
 	cmd.Stderr = &stderr
 
 	err := cmd.Run()
-	
+
 	// Parse output
 	var result PythonExecutionResult
 	if jsonErr := json.Unmarshal(stdout.Bytes(), &result); jsonErr != nil {
@@ -448,7 +448,7 @@ func (pr *PythonRuntime) isPackageAllowed(packageName string) bool {
 	if !pr.sandboxMode {
 		return true
 	}
-	
+
 	// Check against allowed list
 	baseName := strings.Split(packageName, "==")[0] // Remove version specifier
 	return pr.enabledPackages[baseName]

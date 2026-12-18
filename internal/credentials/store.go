@@ -176,7 +176,7 @@ func (cs *CredentialStore) generateEncryptionKey() ([]byte, error) {
 		lowerKey := strings.ToLower(envKey)
 		for _, weak := range weakKeys {
 			if strings.Contains(lowerKey, weak) {
-				return nil, fmt.Errorf("N8N_ENCRYPTION_KEY appears to be a default/weak key. "+
+				return nil, fmt.Errorf("N8N_ENCRYPTION_KEY appears to be a default/weak key. " +
 					"Please use a properly random key (e.g., `openssl rand -hex 32`)")
 			}
 		}

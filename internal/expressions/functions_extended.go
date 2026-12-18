@@ -55,26 +55,26 @@ func (m *MathExtensions) GetFunctionNames() []string {
 
 func (m *MathExtensions) RegisterFunctions(vm *goja.Runtime) error {
 	functions := map[string]func(call goja.FunctionCall) goja.Value{
-		"min":        m.min(vm),
-		"max":        m.max(vm),
-		"average":    m.average(vm),
-		"sum":        m.sum(vm),
-		"round":      m.round(vm),
-		"ceil":       m.ceil(vm),
-		"floor":      m.floor(vm),
-		"abs":        m.abs(vm),
-		"random":     m.random(vm),
-		"randomInt":  m.randomInt(vm),
-		"add":        m.add(vm),
-		"subtract":   m.subtract(vm),
-		"multiply":   m.multiply(vm),
-		"divide":     m.divide(vm),
-		"modulo":     m.modulo(vm),
-		"pow":        m.pow(vm),
-		"sqrt":       m.sqrt(vm),
-		"sin":        m.sin(vm),
-		"cos":        m.cos(vm),
-		"tan":        m.tan(vm),
+		"min":       m.min(vm),
+		"max":       m.max(vm),
+		"average":   m.average(vm),
+		"sum":       m.sum(vm),
+		"round":     m.round(vm),
+		"ceil":      m.ceil(vm),
+		"floor":     m.floor(vm),
+		"abs":       m.abs(vm),
+		"random":    m.random(vm),
+		"randomInt": m.randomInt(vm),
+		"add":       m.add(vm),
+		"subtract":  m.subtract(vm),
+		"multiply":  m.multiply(vm),
+		"divide":    m.divide(vm),
+		"modulo":    m.modulo(vm),
+		"pow":       m.pow(vm),
+		"sqrt":      m.sqrt(vm),
+		"sin":       m.sin(vm),
+		"cos":       m.cos(vm),
+		"tan":       m.tan(vm),
 	}
 
 	for name, fn := range functions {
@@ -1080,7 +1080,7 @@ func (l *LogicExtensions) RegisterFunctions(vm *goja.Runtime) error {
 
 	// Register 'if' function using alias method
 	ifFunc := l.ifFunc(vm)
-_ = vm.Set("_if", ifFunc)
+	_ = vm.Set("_if", ifFunc)
 
 	// Set 'if' function on the global object using this instead of globalThis
 	_, _ = vm.RunString(`this['if'] = this._if;`)

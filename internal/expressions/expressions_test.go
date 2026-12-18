@@ -211,40 +211,40 @@ func TestExpressionParser(t *testing.T) {
 	parser := NewExpressionParser()
 
 	tests := []struct {
-		name           string
-		input          string
+		name             string
+		input            string
 		expectExpression bool
-		expectChunks   int
+		expectChunks     int
 	}{
 		{
-			name:           "plain_text",
-			input:          "Hello World",
+			name:             "plain_text",
+			input:            "Hello World",
 			expectExpression: false,
-			expectChunks:   1,
+			expectChunks:     1,
 		},
 		{
-			name:           "simple_expression",
-			input:          "={{ $json.name }}",
+			name:             "simple_expression",
+			input:            "={{ $json.name }}",
 			expectExpression: true,
-			expectChunks:   1,
+			expectChunks:     1,
 		},
 		{
-			name:           "mixed_content",
-			input:          "Hello {{ $json.name }}!",
+			name:             "mixed_content",
+			input:            "Hello {{ $json.name }}!",
 			expectExpression: false,
-			expectChunks:   3,
+			expectChunks:     3,
 		},
 		{
-			name:           "multiple_expressions",
-			input:          "{{ $json.first }} and {{ $json.second }}",
+			name:             "multiple_expressions",
+			input:            "{{ $json.first }} and {{ $json.second }}",
 			expectExpression: false,
-			expectChunks:   3,
+			expectChunks:     3,
 		},
 		{
-			name:           "escaped_brackets",
-			input:          "Use \\{\\{ and \\}\\} for literal brackets",
+			name:             "escaped_brackets",
+			input:            "Use \\{\\{ and \\}\\} for literal brackets",
 			expectExpression: false,
-			expectChunks:   1,
+			expectChunks:     1,
 		},
 	}
 
@@ -414,11 +414,11 @@ func TestDataProxy(t *testing.T) {
 	context := &ExpressionContext{
 		Workflow:            workflow,
 		RunExecutionData:    runData,
-		RunIndex:           0,
-		ItemIndex:          0,
-		ActiveNodeName:     "node2",
+		RunIndex:            0,
+		ItemIndex:           0,
+		ActiveNodeName:      "node2",
 		ConnectionInputData: inputData,
-		Mode:               ModeManual,
+		Mode:                ModeManual,
 	}
 
 	tests := []struct {
@@ -567,18 +567,18 @@ func createTestContext(data map[string]interface{}) *ExpressionContext {
 			ExecutionMode: ModeManual,
 			StartedAt:     time.Now(),
 		},
-		RunIndex:           0,
-		ItemIndex:          0,
-		ActiveNodeName:     "test-node",
+		RunIndex:            0,
+		ItemIndex:           0,
+		ActiveNodeName:      "test-node",
 		ConnectionInputData: inputData,
-		Mode:               ModeManual,
+		Mode:                ModeManual,
 		AdditionalKeys: &AdditionalKeys{
 			ExecutionId:           "test-execution-123",
-			RestApiUrl:           "http://localhost:5678/api/v1",
-			InstanceBaseUrl:      "http://localhost:5678",
-			WebhookBaseUrl:       "http://localhost:5678/webhook",
+			RestApiUrl:            "http://localhost:5678/api/v1",
+			InstanceBaseUrl:       "http://localhost:5678",
+			WebhookBaseUrl:        "http://localhost:5678/webhook",
 			WebhookWaitingBaseUrl: "http://localhost:5678/webhook-waiting",
-			WebhookTestBaseUrl:   "http://localhost:5678/webhook-test",
+			WebhookTestBaseUrl:    "http://localhost:5678/webhook-test",
 		},
 	}
 }

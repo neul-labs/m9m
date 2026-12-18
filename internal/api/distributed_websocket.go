@@ -12,9 +12,9 @@ import (
 	"sync"
 	"time"
 
+	"github.com/gorilla/websocket"
 	"github.com/neul-labs/m9m/internal/messaging"
 	"github.com/neul-labs/m9m/internal/model"
-	"github.com/gorilla/websocket"
 )
 
 // DistributedWebSocketManager manages WebSocket connections across cluster nodes

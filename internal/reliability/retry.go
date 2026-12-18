@@ -192,11 +192,11 @@ func (s CircuitBreakerState) String() string {
 
 // CircuitBreakerConfig configures the circuit breaker
 type CircuitBreakerConfig struct {
-	FailureThreshold    int           // Failures before opening
-	SuccessThreshold    int           // Successes in half-open before closing
-	Timeout             time.Duration // Time before trying half-open
-	MaxConcurrentCalls  int           // Max concurrent calls in half-open
-	OnStateChange       func(from, to CircuitBreakerState)
+	FailureThreshold   int           // Failures before opening
+	SuccessThreshold   int           // Successes in half-open before closing
+	Timeout            time.Duration // Time before trying half-open
+	MaxConcurrentCalls int           // Max concurrent calls in half-open
+	OnStateChange      func(from, to CircuitBreakerState)
 }
 
 // DefaultCircuitBreakerConfig returns sensible defaults
@@ -211,13 +211,13 @@ func DefaultCircuitBreakerConfig() *CircuitBreakerConfig {
 
 // CircuitBreaker implements the circuit breaker pattern
 type CircuitBreaker struct {
-	config           *CircuitBreakerConfig
-	state            CircuitBreakerState
-	failureCount     int
-	successCount     int
-	lastFailureTime  time.Time
-	halfOpenCalls    int
-	mu               sync.RWMutex
+	config          *CircuitBreakerConfig
+	state           CircuitBreakerState
+	failureCount    int
+	successCount    int
+	lastFailureTime time.Time
+	halfOpenCalls   int
+	mu              sync.RWMutex
 }
 
 // NewCircuitBreaker creates a new circuit breaker

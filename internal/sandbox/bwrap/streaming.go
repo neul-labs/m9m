@@ -16,20 +16,20 @@ import (
 
 // StreamingExecution implements sandbox.StreamingExecution for bubblewrap
 type StreamingExecution struct {
-	cmd         *exec.Cmd
-	ptyFile     *os.File
-	stdin       io.WriteCloser
-	stdout      io.Reader
-	stderr      io.Reader
-	cgroupPath  string
-	cgroupMgr   *CgroupManager
-	cleanup     func()
-	startTime   time.Time
-	done        chan struct{}
-	result      *sandbox.ExecutionResult
-	resultErr   error
-	mu          sync.Mutex
-	usePTY      bool
+	cmd        *exec.Cmd
+	ptyFile    *os.File
+	stdin      io.WriteCloser
+	stdout     io.Reader
+	stderr     io.Reader
+	cgroupPath string
+	cgroupMgr  *CgroupManager
+	cleanup    func()
+	startTime  time.Time
+	done       chan struct{}
+	result     *sandbox.ExecutionResult
+	resultErr  error
+	mu         sync.Mutex
+	usePTY     bool
 }
 
 // NewStreamingExecution creates a new streaming execution

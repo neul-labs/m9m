@@ -12,24 +12,24 @@ import (
 // PrometheusCollector handles Prometheus metrics
 type PrometheusCollector struct {
 	// Workflow metrics
-	workflowExecutions      *prometheus.CounterVec
-	workflowDuration        *prometheus.HistogramVec
-	workflowErrors          *prometheus.CounterVec
-	concurrentWorkflows     prometheus.Gauge
+	workflowExecutions  *prometheus.CounterVec
+	workflowDuration    *prometheus.HistogramVec
+	workflowErrors      *prometheus.CounterVec
+	concurrentWorkflows prometheus.Gauge
 
 	// Node metrics
-	nodeExecutions          *prometheus.CounterVec
-	nodeDuration            *prometheus.HistogramVec
-	nodeErrors              *prometheus.CounterVec
+	nodeExecutions *prometheus.CounterVec
+	nodeDuration   *prometheus.HistogramVec
+	nodeErrors     *prometheus.CounterVec
 
 	// System metrics
-	queueSize               prometheus.Gauge
-	databaseConnections     prometheus.Gauge
-	httpRequests            *prometheus.CounterVec
-	httpDuration            *prometheus.HistogramVec
-	memoryUsage             prometheus.Gauge
-	cpuUsage                prometheus.Gauge
-	goroutines              prometheus.Gauge
+	queueSize           prometheus.Gauge
+	databaseConnections prometheus.Gauge
+	httpRequests        *prometheus.CounterVec
+	httpDuration        *prometheus.HistogramVec
+	memoryUsage         prometheus.Gauge
+	cpuUsage            prometheus.Gauge
+	goroutines          prometheus.Gauge
 }
 
 // NewPrometheusCollector creates a new Prometheus metrics collector

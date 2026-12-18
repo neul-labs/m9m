@@ -50,11 +50,11 @@ type LogAlertHandler struct {
 
 // EmailAlertHandler sends alerts via email (placeholder)
 type EmailAlertHandler struct {
-	name      string
-	smtpHost  string
-	smtpPort  int
-	username  string
-	password  string
+	name       string
+	smtpHost   string
+	smtpPort   int
+	username   string
+	password   string
 	recipients []string
 }
 

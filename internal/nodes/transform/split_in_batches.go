@@ -5,7 +5,7 @@ package transform
 
 import (
 	"math"
-	
+
 	"github.com/neul-labs/m9m/internal/model"
 	"github.com/neul-labs/m9m/internal/nodes/base"
 )
@@ -22,7 +22,7 @@ func NewSplitInBatchesNode() *SplitInBatchesNode {
 		Description: "Splits items into batches of specified size",
 		Category:    "Data Transformation",
 	}
-	
+
 	return &SplitInBatchesNode{
 		BaseNode: base.NewBaseNode(description),
 	}
@@ -38,13 +38,13 @@ func (s *SplitInBatchesNode) ValidateParameters(params map[string]interface{}) e
 	if params == nil {
 		return s.CreateError("parameters cannot be nil", nil)
 	}
-	
+
 	// Check if batchSize exists
 	batchSize, ok := params["batchSize"]
 	if !ok {
 		return s.CreateError("batchSize parameter is required", nil)
 	}
-	
+
 	// Check if batchSize is a number
 	batchSizeFloat, ok := batchSize.(float64)
 	if !ok {
@@ -55,12 +55,12 @@ func (s *SplitInBatchesNode) ValidateParameters(params map[string]interface{}) e
 			return s.CreateError("batchSize must be a number", nil)
 		}
 	}
-	
+
 	// Check if batchSize is positive (0 is not allowed)
 	if batchSizeFloat <= 0 {
 		return s.CreateError("batchSize must be positive", nil)
 	}
-	
+
 	// Check if options exist (optional)
 	options, ok := params["options"]
 	if ok {
@@ -69,7 +69,7 @@ func (s *SplitInBatchesNode) ValidateParameters(params map[string]interface{}) e
 		if !ok {
 			return s.CreateError("options must be an object", nil)
 		}
-		
+
 		// Validate reset option
 		if reset, ok := optionsMap["reset"]; ok {
 			if _, ok := reset.(bool); !ok {
@@ -77,7 +77,7 @@ func (s *SplitInBatchesNode) ValidateParameters(params map[string]interface{}) e
 			}
 		}
 	}
-	
+
 	return nil
 }
 
@@ -86,26 +86,26 @@ func (s *SplitInBatchesNode) Execute(inputData []model.DataItem, nodeParams map[
 	if len(inputData) == 0 {
 		return []model.DataItem{}, nil
 	}
-	
+
 	// Get batchSize from node parameters
 	batchSize := s.GetIntParameter(nodeParams, "batchSize", 10)
 	if batchSize <= 0 {
 		// If batchSize is 0 or negative, default to 10
 		batchSize = 10
 	}
-	
+
 	// Get options from node parameters
 	options := s.GetMapParameter(nodeParams, "options", make(map[string]interface{}))
 	reset := s.GetBoolParameter(options, "reset", false)
-	
+
 	// Split data into batches
 	batches := s.splitIntoBatches(inputData, batchSize, reset)
-	
+
 	// Return the first batch as output
 	if len(batches) > 0 {
 		return batches[0], nil
 	}
-	
+
 	return []model.DataItem{}, nil
 }
 
@@ -114,31 +114,31 @@ func (s *SplitInBatchesNode) splitIntoBatches(data []model.DataItem, batchSize i
 	if len(data) == 0 {
 		return [][]model.DataItem{}
 	}
-	
+
 	if batchSize <= 0 {
 		batchSize = 10 // Default batch size
 	}
-	
+
 	// Calculate number of batches needed
 	numBatches := int(math.Ceil(float64(len(data)) / float64(batchSize)))
-	
+
 	// Create batches
 	batches := make([][]model.DataItem, numBatches)
-	
+
 	for i := 0; i < numBatches; i++ {
 		start := i * batchSize
 		end := start + batchSize
 		if end > len(data) {
 			end = len(data)
 		}
-		
+
 		// Create batch with proper size
 		batch := make([]model.DataItem, end-start)
 		copy(batch, data[start:end])
-		
+
 		batches[i] = batch
 	}
-	
+
 	return batches
 }
 
@@ -147,13 +147,13 @@ func (s *SplitInBatchesNode) GetMapParameter(params map[string]interface{}, name
 	if params == nil {
 		return defaultValue
 	}
-	
+
 	if value, exists := params[name]; exists {
 		if mapValue, ok := value.(map[string]interface{}); ok {
 			return mapValue
 		}
 	}
-	
+
 	return defaultValue
 }
 
@@ -162,13 +162,13 @@ func (s *SplitInBatchesNode) GetBoolParameter(params map[string]interface{}, nam
 	if params == nil {
 		return defaultValue
 	}
-	
+
 	if value, exists := params[name]; exists {
 		if boolValue, ok := value.(bool); ok {
 			return boolValue
 		}
 	}
-	
+
 	return defaultValue
 }
 
@@ -177,7 +177,7 @@ func (s *SplitInBatchesNode) GetIntParameter(params map[string]interface{}, name
 	if params == nil {
 		return defaultValue
 	}
-	
+
 	if value, exists := params[name]; exists {
 		if num, ok := value.(int); ok {
 			return num
@@ -186,6 +186,6 @@ func (s *SplitInBatchesNode) GetIntParameter(params map[string]interface{}, name
 			return int(floatVal)
 		}
 	}
-	
+
 	return defaultValue
 }

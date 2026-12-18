@@ -77,11 +77,11 @@ func (n *SMTPNode) Execute(inputData []model.DataItem, nodeParams map[string]int
 		// Create expression context
 		context := &expressions.ExpressionContext{
 			ActiveNodeName:      "Send Email",
-			RunIndex:           0,
-			ItemIndex:          0,
-			Mode:               expressions.ModeManual,
+			RunIndex:            0,
+			ItemIndex:           0,
+			Mode:                expressions.ModeManual,
 			ConnectionInputData: []model.DataItem{item},
-			AdditionalKeys: &expressions.AdditionalKeys{},
+			AdditionalKeys:      &expressions.AdditionalKeys{},
 		}
 
 		// Build email message
@@ -138,15 +138,15 @@ func (n *SMTPNode) Execute(inputData []model.DataItem, nodeParams map[string]int
 		// Create result item
 		resultItem := model.DataItem{
 			JSON: map[string]interface{}{
-				"messageId":    messageID,
-				"to":           message.To,
-				"cc":           message.CC,
-				"bcc":          message.BCC,
-				"subject":      message.Subject,
-				"sentAt":       time.Now().UTC().Format(time.RFC3339),
-				"status":       "sent",
-				"attachments":  len(message.Attachments),
-				"smtpServer":   smtpConfig.Host,
+				"messageId":   messageID,
+				"to":          message.To,
+				"cc":          message.CC,
+				"bcc":         message.BCC,
+				"subject":     message.Subject,
+				"sentAt":      time.Now().UTC().Format(time.RFC3339),
+				"status":      "sent",
+				"attachments": len(message.Attachments),
+				"smtpServer":  smtpConfig.Host,
 			},
 		}
 
@@ -155,7 +155,7 @@ func (n *SMTPNode) Execute(inputData []model.DataItem, nodeParams map[string]int
 		if keepOriginalData {
 			for k, v := range item.JSON {
 				if k != "messageId" && k != "to" && k != "cc" && k != "bcc" &&
-				   k != "subject" && k != "sentAt" && k != "status" && k != "attachments" && k != "smtpServer" {
+					k != "subject" && k != "sentAt" && k != "status" && k != "attachments" && k != "smtpServer" {
 					resultItem.JSON[k] = v
 				}
 			}

@@ -39,10 +39,10 @@ const (
 	EventTypeUserDisabled EventType = "user.disabled"
 
 	// Workflow events
-	EventTypeWorkflowCreated   EventType = "workflow.created"
-	EventTypeWorkflowUpdated   EventType = "workflow.updated"
-	EventTypeWorkflowDeleted   EventType = "workflow.deleted"
-	EventTypeWorkflowActivated EventType = "workflow.activated"
+	EventTypeWorkflowCreated     EventType = "workflow.created"
+	EventTypeWorkflowUpdated     EventType = "workflow.updated"
+	EventTypeWorkflowDeleted     EventType = "workflow.deleted"
+	EventTypeWorkflowActivated   EventType = "workflow.activated"
 	EventTypeWorkflowDeactivated EventType = "workflow.deactivated"
 	EventTypeWorkflowDuplicated  EventType = "workflow.duplicated"
 	EventTypeWorkflowExported    EventType = "workflow.exported"
@@ -55,9 +55,9 @@ const (
 	EventTypeExecutionCancelled EventType = "execution.cancelled"
 
 	// Credential events
-	EventTypeCredentialCreated EventType = "credential.created"
-	EventTypeCredentialUpdated EventType = "credential.updated"
-	EventTypeCredentialDeleted EventType = "credential.deleted"
+	EventTypeCredentialCreated  EventType = "credential.created"
+	EventTypeCredentialUpdated  EventType = "credential.updated"
+	EventTypeCredentialDeleted  EventType = "credential.deleted"
 	EventTypeCredentialAccessed EventType = "credential.accessed"
 
 	// Settings events
@@ -65,9 +65,9 @@ const (
 	EventTypeLicenseUpdated  EventType = "settings.license_updated"
 
 	// System events
-	EventTypeSystemStartup  EventType = "system.startup"
-	EventTypeSystemShutdown EventType = "system.shutdown"
-	EventTypeSystemError    EventType = "system.error"
+	EventTypeSystemStartup   EventType = "system.startup"
+	EventTypeSystemShutdown  EventType = "system.shutdown"
+	EventTypeSystemError     EventType = "system.error"
 	EventTypeMaintenanceMode EventType = "system.maintenance_mode"
 
 	// Webhook events
@@ -93,24 +93,24 @@ const (
 
 // AuditEvent represents a single audit log entry
 type AuditEvent struct {
-	ID          string                 `json:"id"`
-	Timestamp   time.Time              `json:"timestamp"`
-	EventType   EventType              `json:"eventType"`
-	Severity    EventSeverity          `json:"severity"`
-	UserID      string                 `json:"userId,omitempty"`
-	UserEmail   string                 `json:"userEmail,omitempty"`
-	UserIP      string                 `json:"userIp,omitempty"`
-	UserAgent   string                 `json:"userAgent,omitempty"`
-	RequestID   string                 `json:"requestId,omitempty"`
-	ResourceType string                `json:"resourceType,omitempty"`
-	ResourceID   string                `json:"resourceId,omitempty"`
-	Action       string                `json:"action,omitempty"`
-	Description  string                `json:"description,omitempty"`
-	OldValue     interface{}           `json:"oldValue,omitempty"`
-	NewValue     interface{}           `json:"newValue,omitempty"`
+	ID           string                 `json:"id"`
+	Timestamp    time.Time              `json:"timestamp"`
+	EventType    EventType              `json:"eventType"`
+	Severity     EventSeverity          `json:"severity"`
+	UserID       string                 `json:"userId,omitempty"`
+	UserEmail    string                 `json:"userEmail,omitempty"`
+	UserIP       string                 `json:"userIp,omitempty"`
+	UserAgent    string                 `json:"userAgent,omitempty"`
+	RequestID    string                 `json:"requestId,omitempty"`
+	ResourceType string                 `json:"resourceType,omitempty"`
+	ResourceID   string                 `json:"resourceId,omitempty"`
+	Action       string                 `json:"action,omitempty"`
+	Description  string                 `json:"description,omitempty"`
+	OldValue     interface{}            `json:"oldValue,omitempty"`
+	NewValue     interface{}            `json:"newValue,omitempty"`
 	Metadata     map[string]interface{} `json:"metadata,omitempty"`
-	Success      bool                  `json:"success"`
-	ErrorMessage string                `json:"errorMessage,omitempty"`
+	Success      bool                   `json:"success"`
+	ErrorMessage string                 `json:"errorMessage,omitempty"`
 }
 
 // AuditLoggerConfig configures the audit logger

@@ -298,9 +298,9 @@ func TestS3OperationsNode_ParseS3Operation_MetadataConversion(t *testing.T) {
 		"operation": "upload",
 		"bucket":    "my-bucket",
 		"metadata": map[string]interface{}{
-			"count":   42,
-			"active":  true,
-			"name":    "test",
+			"count":  42,
+			"active": true,
+			"name":   "test",
 		},
 	}
 	op, err := node.parseS3Operation(params)
@@ -520,8 +520,8 @@ func TestS3LifecycleConfig_Fields(t *testing.T) {
 func TestS3OperationsNode_InitializeS3Client_WithCredentials(t *testing.T) {
 	node := NewS3OperationsNode()
 	config := &S3Config{
-		Region:         "us-west-2",
-		AccessKeyID:    "AKIAIOSFODNN7EXAMPLE",
+		Region:          "us-west-2",
+		AccessKeyID:     "AKIAIOSFODNN7EXAMPLE",
 		SecretAccessKey: "wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY",
 	}
 	err := node.initializeS3Client(config)

@@ -110,10 +110,10 @@ func TestBaseNode_GetStringParameter(t *testing.T) {
 func TestBaseNode_GetIntParameter(t *testing.T) {
 	node := NewBaseNode(NodeDescription{Name: "Test"})
 	params := map[string]interface{}{
-		"int":     42,
-		"int64":   int64(100),
-		"float":   3.14,
-		"string":  "not a number",
+		"int":    42,
+		"int64":  int64(100),
+		"float":  3.14,
+		"string": "not a number",
 	}
 
 	// Test int parameter

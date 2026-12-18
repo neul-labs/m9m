@@ -366,9 +366,9 @@ func TestDiscordNode_Execute_BoundaryStatusCodes(t *testing.T) {
 
 func TestDiscordNode_Execute_AvatarURLConditionalInclusion(t *testing.T) {
 	tests := []struct {
-		name          string
-		avatarURL     string
-		expectInBody  bool
+		name         string
+		avatarURL    string
+		expectInBody bool
 	}{
 		{"avatar provided", "https://example.com/img.png", true},
 		{"avatar empty string", "", false},

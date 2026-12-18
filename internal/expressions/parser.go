@@ -19,20 +19,20 @@ const (
 // ExpressionChunkType represents a piece of text or expression code
 type ExpressionChunkType struct {
 	Type    ExpressionChunkTypeType `json:"type"`
-	Content string              `json:"content"`
-	Start   int                 `json:"start"`
-	End     int                 `json:"end"`
+	Content string                  `json:"content"`
+	Start   int                     `json:"start"`
+	End     int                     `json:"end"`
 }
 
 // ParsedExpression represents a parsed n8n expression
 type ParsedExpression struct {
-	OriginalText    string             `json:"originalText"`
-	JavaScriptCode  string             `json:"javascriptCode"`
-	Chunks          []ExpressionChunkType  `json:"chunks"`
-	Variables       []string           `json:"variables"`
-	HasExpressions  bool               `json:"hasExpressions"`
-	IsExpression    bool               `json:"isExpression"`
-	CacheTime       time.Time          `json:"cacheTime"`
+	OriginalText   string                `json:"originalText"`
+	JavaScriptCode string                `json:"javascriptCode"`
+	Chunks         []ExpressionChunkType `json:"chunks"`
+	Variables      []string              `json:"variables"`
+	HasExpressions bool                  `json:"hasExpressions"`
+	IsExpression   bool                  `json:"isExpression"`
+	CacheTime      time.Time             `json:"cacheTime"`
 }
 
 // ExpressionParser handles parsing n8n expressions into executable JavaScript
@@ -49,13 +49,13 @@ type ExpressionParser struct {
 func NewExpressionParser() *ExpressionParser {
 	return &ExpressionParser{
 		// Matches {{ with optional escape character (exactly like n8n)
-		openBracketRegex:  regexp.MustCompile(`(?P<escape>\\?)(?P<brackets>\{\{)`),
+		openBracketRegex: regexp.MustCompile(`(?P<escape>\\?)(?P<brackets>\{\{)`),
 		// Matches }} with optional escape character (exactly like n8n)
 		closeBracketRegex: regexp.MustCompile(`(?P<escape>\\?)(?P<brackets>\}\})`),
 		// Matches variable references like $json, $node, $input etc.
-		variableRegex:     regexp.MustCompile(`\$(?:json|input|node|parameter|workflow|execution|env|binary|vars)\b`),
-		cache:             make(map[string]*ParsedExpression),
-		maxCacheSize:      1000,
+		variableRegex: regexp.MustCompile(`\$(?:json|input|node|parameter|workflow|execution|env|binary|vars)\b`),
+		cache:         make(map[string]*ParsedExpression),
+		maxCacheSize:  1000,
 	}
 }
 
@@ -217,7 +217,7 @@ func (p *ExpressionParser) splitIntoChunks(input string) ([]ExpressionChunkType,
 		}
 
 		// Add expression chunk
-		expressionContent := input[openEnd:closePos-2] // Exclude the closing }}
+		expressionContent := input[openEnd : closePos-2] // Exclude the closing }}
 		chunks = append(chunks, ExpressionChunkType{
 			Type:    ExpressionChunk,
 			Content: expressionContent,

@@ -50,13 +50,13 @@ type HealthStatus struct {
 
 // HealthIssue represents a health issue
 type HealthIssue struct {
-	Type        string `json:"type"`
-	Severity    string `json:"severity"`
-	Message     string `json:"message"`
-	Metric      string `json:"metric,omitempty"`
-	Value       string `json:"value,omitempty"`
-	Threshold   string `json:"threshold,omitempty"`
-	Suggestion  string `json:"suggestion,omitempty"`
+	Type       string `json:"type"`
+	Severity   string `json:"severity"`
+	Message    string `json:"message"`
+	Metric     string `json:"metric,omitempty"`
+	Value      string `json:"value,omitempty"`
+	Threshold  string `json:"threshold,omitempty"`
+	Suggestion string `json:"suggestion,omitempty"`
 }
 
 // MonitoringDashboard provides dashboard data
@@ -350,11 +350,11 @@ func (mm *MonitoringManager) GetHealthStatus() HealthStatus {
 	}
 
 	details := map[string]interface{}{
-		"activeAlertsCount":    len(activeAlerts),
-		"criticalAlertsCount":  criticalAlerts,
-		"memoryUsageMB":        memoryUsageMB,
-		"cpuCount":             runtime.NumCPU(),
-		"goVersion":            runtime.Version(),
+		"activeAlertsCount":   len(activeAlerts),
+		"criticalAlertsCount": criticalAlerts,
+		"memoryUsageMB":       memoryUsageMB,
+		"cpuCount":            runtime.NumCPU(),
+		"goVersion":           runtime.Version(),
 	}
 
 	return HealthStatus{
@@ -437,18 +437,18 @@ func (mm *MonitoringManager) GetSystemStats() map[string]interface{} {
 
 	return map[string]interface{}{
 		"memory": map[string]interface{}{
-			"alloc":        m.Alloc,
-			"totalAlloc":   m.TotalAlloc,
-			"sys":          m.Sys,
-			"heapAlloc":    m.HeapAlloc,
-			"heapSys":      m.HeapSys,
-			"heapInuse":    m.HeapInuse,
-			"heapObjects":  m.HeapObjects,
-			"stackInuse":   m.StackInuse,
-			"stackSys":     m.StackSys,
-			"nextGC":       m.NextGC,
-			"lastGC":       m.LastGC,
-			"numGC":        m.NumGC,
+			"alloc":         m.Alloc,
+			"totalAlloc":    m.TotalAlloc,
+			"sys":           m.Sys,
+			"heapAlloc":     m.HeapAlloc,
+			"heapSys":       m.HeapSys,
+			"heapInuse":     m.HeapInuse,
+			"heapObjects":   m.HeapObjects,
+			"stackInuse":    m.StackInuse,
+			"stackSys":      m.StackSys,
+			"nextGC":        m.NextGC,
+			"lastGC":        m.LastGC,
+			"numGC":         m.NumGC,
 			"gcCPUFraction": m.GCCPUFraction,
 		},
 		"runtime": map[string]interface{}{

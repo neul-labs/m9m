@@ -5,14 +5,14 @@ import (
 	"fmt"
 	"os"
 
-	"github.com/spf13/cobra"
 	"github.com/neul-labs/m9m/internal/service"
+	"github.com/spf13/cobra"
 )
 
 var (
-	createName        string
-	createFrom        string
-	createDescription string
+	createName         string
+	createFrom         string
+	createDescription  string
 	createSkipValidate bool
 )
 

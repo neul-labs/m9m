@@ -33,21 +33,21 @@ type WebhookRequest struct {
 
 // WebhookResponse represents a webhook execution response
 type WebhookResponse struct {
-	StatusCode int                    `json:"statusCode"`
-	Headers    map[string]string      `json:"headers"`
-	Body       interface{}            `json:"body"`
+	StatusCode int                      `json:"statusCode"`
+	Headers    map[string]string        `json:"headers"`
+	Body       interface{}              `json:"body"`
 	Data       []map[string]interface{} `json:"data,omitempty"`
 }
 
 // WebhookExecution tracks webhook execution
 type WebhookExecution struct {
-	ID          string        `json:"id"`
-	WebhookID   string        `json:"webhookId"`
-	ExecutionID string        `json:"executionId"`
-	Status      string        `json:"status"` // success, failed, timeout
+	ID          string           `json:"id"`
+	WebhookID   string           `json:"webhookId"`
+	ExecutionID string           `json:"executionId"`
+	Status      string           `json:"status"` // success, failed, timeout
 	Request     *WebhookRequest  `json:"request"`
 	Response    *WebhookResponse `json:"response,omitempty"`
-	Error       string        `json:"error,omitempty"`
-	Duration    int64         `json:"duration"` // milliseconds
-	CreatedAt   time.Time     `json:"createdAt"`
+	Error       string           `json:"error,omitempty"`
+	Duration    int64            `json:"duration"` // milliseconds
+	CreatedAt   time.Time        `json:"createdAt"`
 }

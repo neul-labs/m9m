@@ -25,20 +25,20 @@ type TemplateManager struct {
 }
 
 type WorkflowTemplate struct {
-	ID           string                 `json:"id"`
-	Name         string                 `json:"name"`
-	Description  string                 `json:"description"`
-	Version      string                 `json:"version"`
-	Author       string                 `json:"author"`
-	Category     string                 `json:"category"`
-	Tags         []string               `json:"tags"`
-	Parameters   map[string]*Parameter  `json:"parameters"`
-	Workflow     *model.Workflow        `json:"workflow"`
-	Dependencies []string               `json:"dependencies"`
-	Requirements *TemplateRequirements  `json:"requirements"`
-	Metadata     *TemplateMetadata      `json:"metadata"`
-	CreatedAt    time.Time              `json:"created_at"`
-	UpdatedAt    time.Time              `json:"updated_at"`
+	ID           string                `json:"id"`
+	Name         string                `json:"name"`
+	Description  string                `json:"description"`
+	Version      string                `json:"version"`
+	Author       string                `json:"author"`
+	Category     string                `json:"category"`
+	Tags         []string              `json:"tags"`
+	Parameters   map[string]*Parameter `json:"parameters"`
+	Workflow     *model.Workflow       `json:"workflow"`
+	Dependencies []string              `json:"dependencies"`
+	Requirements *TemplateRequirements `json:"requirements"`
+	Metadata     *TemplateMetadata     `json:"metadata"`
+	CreatedAt    time.Time             `json:"created_at"`
+	UpdatedAt    time.Time             `json:"updated_at"`
 }
 
 type Parameter struct {
@@ -54,25 +54,25 @@ type Parameter struct {
 }
 
 type TemplateRequirements struct {
-	MinVersion     string            `json:"min_version"`
-	RequiredNodes  []string          `json:"required_nodes"`
-	OptionalNodes  []string          `json:"optional_nodes"`
-	Credentials    []string          `json:"credentials"`
-	Environment    map[string]string `json:"environment"`
-	Permissions    []string          `json:"permissions"`
+	MinVersion    string            `json:"min_version"`
+	RequiredNodes []string          `json:"required_nodes"`
+	OptionalNodes []string          `json:"optional_nodes"`
+	Credentials   []string          `json:"credentials"`
+	Environment   map[string]string `json:"environment"`
+	Permissions   []string          `json:"permissions"`
 }
 
 type TemplateMetadata struct {
-	Downloads     int64             `json:"downloads"`
-	Rating        float64           `json:"rating"`
-	Reviews       int               `json:"reviews"`
-	Screenshots   []string          `json:"screenshots"`
-	Documentation string            `json:"documentation"`
-	Repository    string            `json:"repository"`
-	License       string            `json:"license"`
-	Keywords      []string          `json:"keywords"`
-	UseCases      []string          `json:"use_cases"`
-	Industry      []string          `json:"industry"`
+	Downloads     int64    `json:"downloads"`
+	Rating        float64  `json:"rating"`
+	Reviews       int      `json:"reviews"`
+	Screenshots   []string `json:"screenshots"`
+	Documentation string   `json:"documentation"`
+	Repository    string   `json:"repository"`
+	License       string   `json:"license"`
+	Keywords      []string `json:"keywords"`
+	UseCases      []string `json:"use_cases"`
+	Industry      []string `json:"industry"`
 }
 
 type TemplateCategory struct {
@@ -87,10 +87,10 @@ type TemplateCategory struct {
 }
 
 type ValidationRule struct {
-	Name        string `json:"name"`
-	Expression  string `json:"expression"`
-	Message     string `json:"message"`
-	Severity    string `json:"severity"`
+	Name       string `json:"name"`
+	Expression string `json:"expression"`
+	Message    string `json:"message"`
+	Severity   string `json:"severity"`
 }
 
 type InstallationRequest struct {

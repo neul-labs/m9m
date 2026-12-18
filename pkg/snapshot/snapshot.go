@@ -27,10 +27,10 @@ import (
 // Snapshot is the metadata for a single snapshot.
 type Snapshot struct {
 	WorkspaceID string
-	Version     string    // implementation-defined; typically a timestamp or generation
-	Size        int64     // bytes, may be -1 if unknown
+	Version     string // implementation-defined; typically a timestamp or generation
+	Size        int64  // bytes, may be -1 if unknown
 	CreatedAt   time.Time
-	SHA256      string    // hex digest of payload; empty if not computed
+	SHA256      string // hex digest of payload; empty if not computed
 }
 
 // Sink is the extension contract for snapshot storage.

@@ -17,7 +17,6 @@ import (
 
 // --- DefaultAuditLoggerConfig ---
 
-
 func TestDefaultAuditLoggerConfig(t *testing.T) {
 	cfg := DefaultAuditLoggerConfig()
 

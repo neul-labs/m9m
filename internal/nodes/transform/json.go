@@ -46,9 +46,9 @@ func (j *JSONNode) Execute(inputData []model.DataItem, nodeParams map[string]int
 	for _, item := range inputData {
 		context := &expressions.ExpressionContext{
 			ActiveNodeName:      "JSON",
-			RunIndex:           0,
-			ItemIndex:          0,
-			Mode:               expressions.ModeManual,
+			RunIndex:            0,
+			ItemIndex:           0,
+			Mode:                expressions.ModeManual,
 			ConnectionInputData: []model.DataItem{item},
 			Workflow: &model.Workflow{
 				Name: "JSON Processing",

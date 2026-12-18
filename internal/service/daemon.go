@@ -37,10 +37,10 @@ type Request struct {
 
 // Response represents a JSON-RPC style response
 type Response struct {
-	Success bool                   `json:"success"`
-	Data    interface{}            `json:"data,omitempty"`
-	Error   string                 `json:"error,omitempty"`
-	ID      string                 `json:"id,omitempty"`
+	Success bool        `json:"success"`
+	Data    interface{} `json:"data,omitempty"`
+	Error   string      `json:"error,omitempty"`
+	ID      string      `json:"id,omitempty"`
 }
 
 // workspaceContext holds engine and storage for a workspace

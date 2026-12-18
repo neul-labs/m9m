@@ -19,8 +19,8 @@ var ExpressionRef = map[string]int64{
 
 // WorkflowRef holds n8n reference throughput (workflows/sec).
 var WorkflowRef = map[string]float64{
-	"2-node (Set)":         100,
-	"5-node (transform)":   40,
+	"2-node (Set)":       100,
+	"5-node (transform)": 40,
 }
 
 // MemoryRef holds n8n reference memory values in MB.

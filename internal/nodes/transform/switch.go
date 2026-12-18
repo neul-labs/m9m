@@ -61,9 +61,9 @@ func (s *SwitchNode) Execute(inputData []model.DataItem, nodeParams map[string]i
 	for _, item := range inputData {
 		context := &expressions.ExpressionContext{
 			ActiveNodeName:      "Switch",
-			RunIndex:           0,
-			ItemIndex:          0,
-			Mode:               expressions.ModeManual,
+			RunIndex:            0,
+			ItemIndex:           0,
+			Mode:                expressions.ModeManual,
 			ConnectionInputData: []model.DataItem{item},
 			Workflow: &model.Workflow{
 				Name: "Switch Processing",
@@ -364,6 +364,7 @@ func (s *SwitchNode) ValidateParameters(params map[string]interface{}) error {
 
 	return nil
 }
+
 // isN8nSwitch reports whether params use n8n's Switch v3 shape
 // (rules.values or mode "expression") rather than m9m's flat rules list.
 func isN8nSwitch(params map[string]interface{}) bool {

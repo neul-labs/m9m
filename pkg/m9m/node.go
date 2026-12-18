@@ -166,12 +166,12 @@ func (b *BaseNode) CreateErrorf(format string, args ...interface{}) error {
 
 // NodeProperty describes a node parameter/property for documentation purposes.
 type NodeProperty struct {
-	DisplayName string      `json:"displayName"`
-	Name        string      `json:"name"`
-	Type        string      `json:"type"`
-	Default     interface{} `json:"default"`
-	Description string      `json:"description"`
-	Required    bool        `json:"required"`
+	DisplayName string         `json:"displayName"`
+	Name        string         `json:"name"`
+	Type        string         `json:"type"`
+	Default     interface{}    `json:"default"`
+	Description string         `json:"description"`
+	Required    bool           `json:"required"`
 	Options     []SelectOption `json:"options,omitempty"`
 }
 

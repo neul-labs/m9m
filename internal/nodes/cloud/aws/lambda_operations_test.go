@@ -315,10 +315,10 @@ func TestLambdaOperationsNode_Execute_EmptyInputData(t *testing.T) {
 
 func TestLambdaConfig_FieldsAssignment(t *testing.T) {
 	config := &LambdaConfig{
-		Region:         "ap-southeast-1",
-		AccessKeyID:    "AKID",
+		Region:          "ap-southeast-1",
+		AccessKeyID:     "AKID",
 		SecretAccessKey: "SECRET",
-		SessionToken:   "TOKEN",
+		SessionToken:    "TOKEN",
 	}
 	assert.Equal(t, "ap-southeast-1", config.Region)
 	assert.Equal(t, "AKID", config.AccessKeyID)
@@ -407,8 +407,8 @@ func TestLambdaTracingConfig_Fields(t *testing.T) {
 func TestLambdaOperationsNode_InitializeLambdaClient_WithCredentials(t *testing.T) {
 	node := NewLambdaOperationsNode()
 	config := &LambdaConfig{
-		Region:         "us-west-2",
-		AccessKeyID:    "AKIAIOSFODNN7EXAMPLE",
+		Region:          "us-west-2",
+		AccessKeyID:     "AKIAIOSFODNN7EXAMPLE",
 		SecretAccessKey: "wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY",
 	}
 	err := node.initializeLambdaClient(config)
@@ -433,10 +433,10 @@ func TestLambdaOperationsNode_InitializeLambdaClient_WithoutCredentials(t *testi
 func TestLambdaOperationsNode_InitializeLambdaClient_WithSessionToken(t *testing.T) {
 	node := NewLambdaOperationsNode()
 	config := &LambdaConfig{
-		Region:         "us-east-1",
-		AccessKeyID:    "AKID",
+		Region:          "us-east-1",
+		AccessKeyID:     "AKID",
 		SecretAccessKey: "SECRET",
-		SessionToken:   "TOKEN",
+		SessionToken:    "TOKEN",
 	}
 	err := node.initializeLambdaClient(config)
 	require.NoError(t, err)

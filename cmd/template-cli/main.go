@@ -8,17 +8,17 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/spf13/cobra"
 	"github.com/neul-labs/m9m/internal/templates"
+	"github.com/spf13/cobra"
 )
 
 var (
-	templatePath      string
-	outputDir         string
-	parametersFile    string
-	marketplaceRepo   string
-	verbose           bool
-	dryRun           bool
+	templatePath    string
+	outputDir       string
+	parametersFile  string
+	marketplaceRepo string
+	verbose         bool
+	dryRun          bool
 )
 
 func main() {
@@ -471,4 +471,3 @@ func loadTemplateFromFile(filePath string) (*templates.WorkflowTemplate, error) 
 
 	return &template, nil
 }
-

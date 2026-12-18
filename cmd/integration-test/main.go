@@ -11,8 +11,8 @@ import (
 	"github.com/neul-labs/m9m/internal/engine"
 	"github.com/neul-labs/m9m/internal/model"
 	"github.com/neul-labs/m9m/internal/nodes/core"
-	"github.com/neul-labs/m9m/internal/nodes/transform"
 	"github.com/neul-labs/m9m/internal/nodes/http"
+	"github.com/neul-labs/m9m/internal/nodes/transform"
 	"github.com/neul-labs/m9m/internal/nodes/trigger"
 )
 

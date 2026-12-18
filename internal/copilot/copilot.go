@@ -125,25 +125,25 @@ type ExplainWorkflowResponse struct {
 
 // NodeExplanation explains a single node
 type NodeExplanation struct {
-	NodeName    string `json:"nodeName"`
-	Purpose     string `json:"purpose"`
-	InputData   string `json:"inputData"`
-	OutputData  string `json:"outputData"`
+	NodeName   string `json:"nodeName"`
+	Purpose    string `json:"purpose"`
+	InputData  string `json:"inputData"`
+	OutputData string `json:"outputData"`
 }
 
 // FixErrorRequest represents a request to fix an error
 type FixErrorRequest struct {
-	Workflow     *model.Workflow `json:"workflow"`
-	ErrorMessage string          `json:"errorMessage"`
-	FailedNode   string          `json:"failedNode"`
-	ExecutionData interface{}    `json:"executionData,omitempty"`
+	Workflow      *model.Workflow `json:"workflow"`
+	ErrorMessage  string          `json:"errorMessage"`
+	FailedNode    string          `json:"failedNode"`
+	ExecutionData interface{}     `json:"executionData,omitempty"`
 }
 
 // FixErrorResponse represents error fix suggestions
 type FixErrorResponse struct {
-	Diagnosis   string           `json:"diagnosis"`
-	Fixes       []ErrorFix       `json:"fixes"`
-	Prevention  string           `json:"prevention"`
+	Diagnosis  string     `json:"diagnosis"`
+	Fixes      []ErrorFix `json:"fixes"`
+	Prevention string     `json:"prevention"`
 }
 
 // ErrorFix represents a suggested fix

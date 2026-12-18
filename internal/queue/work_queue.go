@@ -25,14 +25,14 @@ import (
 
 // WorkMessage represents a work item to be executed by a worker
 type WorkMessage struct {
-	Type        string                `json:"type"`         // "execute_workflow"
-	ExecutionID string                `json:"execution_id"` // Unique execution ID
-	WorkflowID  string                `json:"workflow_id"`  // Workflow ID
-	Workflow    *model.Workflow       `json:"workflow"`     // Full workflow definition
-	InputData   []model.DataItem      `json:"input_data"`   // Initial input data
-	Priority    string                `json:"priority"`     // "high", "normal", "low"
-	Timestamp   time.Time             `json:"timestamp"`    // When work was queued
-	RetryCount  int                   `json:"retry_count"`  // Number of retries
+	Type        string           `json:"type"`         // "execute_workflow"
+	ExecutionID string           `json:"execution_id"` // Unique execution ID
+	WorkflowID  string           `json:"workflow_id"`  // Workflow ID
+	Workflow    *model.Workflow  `json:"workflow"`     // Full workflow definition
+	InputData   []model.DataItem `json:"input_data"`   // Initial input data
+	Priority    string           `json:"priority"`     // "high", "normal", "low"
+	Timestamp   time.Time        `json:"timestamp"`    // When work was queued
+	RetryCount  int              `json:"retry_count"`  // Number of retries
 }
 
 // ResultMessage represents a result from a worker
@@ -49,12 +49,12 @@ type ResultMessage struct {
 
 // WorkerRegistration represents a worker registration message
 type WorkerRegistration struct {
-	Type           string   `json:"type"`            // "register" or "heartbeat"
-	WorkerID       string   `json:"worker_id"`       // Unique worker ID
-	Capabilities   []string `json:"capabilities"`    // Supported node types
-	MaxConcurrent  int      `json:"max_concurrent"`  // Max concurrent executions
-	ActiveExecutions int    `json:"active_executions"` // Current active count
-	UptimeSeconds  int64    `json:"uptime_seconds"`  // Worker uptime
+	Type             string   `json:"type"`              // "register" or "heartbeat"
+	WorkerID         string   `json:"worker_id"`         // Unique worker ID
+	Capabilities     []string `json:"capabilities"`      // Supported node types
+	MaxConcurrent    int      `json:"max_concurrent"`    // Max concurrent executions
+	ActiveExecutions int      `json:"active_executions"` // Current active count
+	UptimeSeconds    int64    `json:"uptime_seconds"`    // Worker uptime
 }
 
 // WorkerStatus represents the status of a worker
