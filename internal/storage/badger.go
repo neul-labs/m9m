@@ -312,6 +312,7 @@ func (s *BadgerStorage) SaveCredential(credential *Credential) error {
 		credential.CreatedAt = time.Now()
 	}
 	credential.UpdatedAt = time.Now()
+	credential.WorkspaceID = resolveWorkspaceID(credential.WorkspaceID)
 
 	data, err := json.Marshal(credential)
 	if err != nil {
@@ -408,6 +409,7 @@ func (s *BadgerStorage) SaveTag(tag *Tag) error {
 		tag.CreatedAt = time.Now()
 	}
 	tag.UpdatedAt = time.Now()
+	tag.WorkspaceID = resolveWorkspaceID(tag.WorkspaceID)
 
 	data, err := json.Marshal(tag)
 	if err != nil {

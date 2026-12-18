@@ -84,19 +84,25 @@ type ExecutionFilters struct {
 
 // Credential represents a stored credential
 type Credential struct {
-	ID        string                 `json:"id"`
-	Name      string                 `json:"name"`
-	Type      string                 `json:"type"`
-	Data      map[string]interface{} `json:"data"`
-	CreatedAt time.Time              `json:"createdAt"`
-	UpdatedAt time.Time              `json:"updatedAt"`
+	ID string `json:"id"`
+	// WorkspaceID is the tenant that owns the credential. Empty is stored
+	// as tenancy.DefaultID.
+	WorkspaceID string                 `json:"workspaceId,omitempty"`
+	Name        string                 `json:"name"`
+	Type        string                 `json:"type"`
+	Data        map[string]interface{} `json:"data"`
+	CreatedAt   time.Time              `json:"createdAt"`
+	UpdatedAt   time.Time              `json:"updatedAt"`
 }
 
 // Tag represents a workflow tag
 type Tag struct {
-	ID        string    `json:"id"`
-	Name      string    `json:"name"`
-	Color     string    `json:"color,omitempty"`
-	CreatedAt time.Time `json:"createdAt"`
-	UpdatedAt time.Time `json:"updatedAt"`
+	ID string `json:"id"`
+	// WorkspaceID is the tenant that owns the tag. Empty is stored as
+	// tenancy.DefaultID. Tag names are unique per workspace.
+	WorkspaceID string    `json:"workspaceId,omitempty"`
+	Name        string    `json:"name"`
+	Color       string    `json:"color,omitempty"`
+	CreatedAt   time.Time `json:"createdAt"`
+	UpdatedAt   time.Time `json:"updatedAt"`
 }

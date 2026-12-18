@@ -79,6 +79,7 @@ func (s *SQLiteStorage) initSchema() error {
 
 		CREATE TABLE IF NOT EXISTS credentials (
 			id TEXT PRIMARY KEY,
+			workspace_id TEXT NOT NULL DEFAULT '00000000-0000-0000-0000-000000000000',
 			name TEXT NOT NULL,
 			type TEXT NOT NULL,
 			data TEXT NOT NULL,
@@ -88,7 +89,8 @@ func (s *SQLiteStorage) initSchema() error {
 
 		CREATE TABLE IF NOT EXISTS tags (
 			id TEXT PRIMARY KEY,
-			name TEXT NOT NULL UNIQUE,
+			workspace_id TEXT NOT NULL DEFAULT '00000000-0000-0000-0000-000000000000',
+			name TEXT NOT NULL,
 			color TEXT,
 			created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
 			updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
@@ -128,8 +130,65 @@ func (s *SQLiteStorage) initSchema() error {
 		"TEXT NOT NULL DEFAULT '00000000-0000-0000-0000-000000000000'"); err != nil {
 		return err
 	}
-	return ensureColumn(s.db, "executions", "workspace_id",
-		"TEXT NOT NULL DEFAULT '00000000-0000-0000-0000-000000000000'")
+	if err := ensureColumn(s.db, "executions", "workspace_id",
+		"TEXT NOT NULL DEFAULT '00000000-0000-0000-0000-000000000000'"); err != nil {
+		return err
+	}
+	if err := ensureColumn(s.db, "credentials", "workspace_id",
+		"TEXT NOT NULL DEFAULT '00000000-0000-0000-0000-000000000000'"); err != nil {
+		return err
+	}
+	if err := s.migrateTagsPerWorkspace(); err != nil {
+		return fmt.Errorf("failed to migrate tags table: %w", err)
+	}
+	_, err := s.db.Exec(`
+		CREATE INDEX IF NOT EXISTS idx_credentials_workspace ON credentials(workspace_id);
+		CREATE UNIQUE INDEX IF NOT EXISTS idx_tags_workspace_name ON tags(workspace_id, name);
+	`)
+	return err
+}
+
+// migrateTagsPerWorkspace rebuilds a tags table created before tenancy, whose
+// name column was globally UNIQUE and which had no workspace_id. Tag names
+// are now unique per workspace; existing rows move to the default workspace.
+// SQLite cannot drop an inline UNIQUE constraint, hence the table rebuild.
+func (s *SQLiteStorage) migrateTagsPerWorkspace() error {
+	var ddl string
+	if err := s.db.QueryRow("SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'tags'").Scan(&ddl); err != nil {
+		return err
+	}
+	if strings.Contains(ddl, "workspace_id") && !strings.Contains(strings.ToUpper(ddl), "UNIQUE") {
+		return nil
+	}
+	tx, err := s.db.Begin()
+	if err != nil {
+		return err
+	}
+	defer func() { _ = tx.Rollback() }()
+	stmts := []string{
+		`CREATE TABLE tags_tenant_migration (
+			id TEXT PRIMARY KEY,
+			workspace_id TEXT NOT NULL DEFAULT '00000000-0000-0000-0000-000000000000',
+			name TEXT NOT NULL,
+			color TEXT,
+			created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+			updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+		)`,
+	}
+	if strings.Contains(ddl, "workspace_id") {
+		stmts = append(stmts, `INSERT INTO tags_tenant_migration (id, workspace_id, name, color, created_at, updated_at)
+			SELECT id, workspace_id, name, color, created_at, updated_at FROM tags`)
+	} else {
+		stmts = append(stmts, `INSERT INTO tags_tenant_migration (id, name, color, created_at, updated_at)
+			SELECT id, name, color, created_at, updated_at FROM tags`)
+	}
+	stmts = append(stmts, `DROP TABLE tags`, `ALTER TABLE tags_tenant_migration RENAME TO tags`)
+	for _, stmt := range stmts {
+		if _, err := tx.Exec(stmt); err != nil {
+			return err
+		}
+	}
+	return tx.Commit()
 }
 
 // Workflow operations (similar to PostgreSQL but adapted for SQLite)
@@ -514,27 +573,29 @@ func (s *SQLiteStorage) SaveCredential(credential *Credential) error {
 	}
 	credential.UpdatedAt = now
 
+	credential.WorkspaceID = resolveWorkspaceID(credential.WorkspaceID)
+
 	dataJSON, _ := json.Marshal(credential.Data)
 
 	query := `
-		INSERT OR REPLACE INTO credentials (id, name, type, data, created_at, updated_at)
-		VALUES (?, ?, ?, ?, ?, ?)
+		INSERT OR REPLACE INTO credentials (id, workspace_id, name, type, data, created_at, updated_at)
+		VALUES (?, ?, ?, ?, ?, ?, ?)
 	`
 
-	_, err := s.db.Exec(query, credential.ID, credential.Name, credential.Type,
+	_, err := s.db.Exec(query, credential.ID, credential.WorkspaceID, credential.Name, credential.Type,
 		string(dataJSON), credential.CreatedAt, credential.UpdatedAt)
 
 	return err
 }
 
 func (s *SQLiteStorage) GetCredential(id string) (*Credential, error) {
-	query := "SELECT id, name, type, data, created_at, updated_at FROM credentials WHERE id = ?"
+	query := "SELECT id, workspace_id, name, type, data, created_at, updated_at FROM credentials WHERE id = ?"
 
 	var credential Credential
 	var dataJSON string
 
 	err := s.db.QueryRow(query, id).Scan(
-		&credential.ID, &credential.Name, &credential.Type,
+		&credential.ID, &credential.WorkspaceID, &credential.Name, &credential.Type,
 		&dataJSON, &credential.CreatedAt, &credential.UpdatedAt,
 	)
 
@@ -551,7 +612,7 @@ func (s *SQLiteStorage) GetCredential(id string) (*Credential, error) {
 }
 
 func (s *SQLiteStorage) ListCredentials() ([]*Credential, error) {
-	query := "SELECT id, name, type, data, created_at, updated_at FROM credentials ORDER BY name"
+	query := "SELECT id, workspace_id, name, type, data, created_at, updated_at FROM credentials ORDER BY name"
 
 	rows, err := s.db.Query(query)
 	if err != nil {
@@ -565,7 +626,7 @@ func (s *SQLiteStorage) ListCredentials() ([]*Credential, error) {
 		var dataJSON string
 
 		err := rows.Scan(
-			&credential.ID, &credential.Name, &credential.Type,
+			&credential.ID, &credential.WorkspaceID, &credential.Name, &credential.Type,
 			&dataJSON, &credential.CreatedAt, &credential.UpdatedAt,
 		)
 		if err != nil {
@@ -612,21 +673,22 @@ func (s *SQLiteStorage) SaveTag(tag *Tag) error {
 		tag.CreatedAt = now
 	}
 	tag.UpdatedAt = now
+	tag.WorkspaceID = resolveWorkspaceID(tag.WorkspaceID)
 
 	query := `
-		INSERT OR REPLACE INTO tags (id, name, color, created_at, updated_at)
-		VALUES (?, ?, ?, ?, ?)
+		INSERT OR REPLACE INTO tags (id, workspace_id, name, color, created_at, updated_at)
+		VALUES (?, ?, ?, ?, ?, ?)
 	`
 
-	_, err := s.db.Exec(query, tag.ID, tag.Name, tag.Color, tag.CreatedAt, tag.UpdatedAt)
+	_, err := s.db.Exec(query, tag.ID, tag.WorkspaceID, tag.Name, tag.Color, tag.CreatedAt, tag.UpdatedAt)
 	return err
 }
 
 func (s *SQLiteStorage) GetTag(id string) (*Tag, error) {
-	query := "SELECT id, name, color, created_at, updated_at FROM tags WHERE id = ?"
+	query := "SELECT id, workspace_id, name, color, created_at, updated_at FROM tags WHERE id = ?"
 
 	var tag Tag
-	err := s.db.QueryRow(query, id).Scan(&tag.ID, &tag.Name, &tag.Color, &tag.CreatedAt, &tag.UpdatedAt)
+	err := s.db.QueryRow(query, id).Scan(&tag.ID, &tag.WorkspaceID, &tag.Name, &tag.Color, &tag.CreatedAt, &tag.UpdatedAt)
 
 	if err == sql.ErrNoRows {
 		return nil, fmt.Errorf("tag not found: %s", id)
@@ -639,7 +701,7 @@ func (s *SQLiteStorage) GetTag(id string) (*Tag, error) {
 }
 
 func (s *SQLiteStorage) ListTags() ([]*Tag, error) {
-	query := "SELECT id, name, color, created_at, updated_at FROM tags ORDER BY name"
+	query := "SELECT id, workspace_id, name, color, created_at, updated_at FROM tags ORDER BY name"
 
 	rows, err := s.db.Query(query)
 	if err != nil {
@@ -650,7 +712,7 @@ func (s *SQLiteStorage) ListTags() ([]*Tag, error) {
 	var tags []*Tag
 	for rows.Next() {
 		var tag Tag
-		err := rows.Scan(&tag.ID, &tag.Name, &tag.Color, &tag.CreatedAt, &tag.UpdatedAt)
+		err := rows.Scan(&tag.ID, &tag.WorkspaceID, &tag.Name, &tag.Color, &tag.CreatedAt, &tag.UpdatedAt)
 		if err != nil {
 			continue
 		}

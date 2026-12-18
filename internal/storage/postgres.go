@@ -79,6 +79,7 @@ func (s *PostgresStorage) initSchema() error {
 
 		CREATE TABLE IF NOT EXISTS credentials (
 			id VARCHAR(255) PRIMARY KEY,
+			workspace_id VARCHAR(255) NOT NULL DEFAULT '00000000-0000-0000-0000-000000000000',
 			name VARCHAR(255) NOT NULL,
 			type VARCHAR(255) NOT NULL,
 			data JSONB NOT NULL,
@@ -88,7 +89,8 @@ func (s *PostgresStorage) initSchema() error {
 
 		CREATE TABLE IF NOT EXISTS tags (
 			id VARCHAR(255) PRIMARY KEY,
-			name VARCHAR(255) NOT NULL UNIQUE,
+			workspace_id VARCHAR(255) NOT NULL DEFAULT '00000000-0000-0000-0000-000000000000',
+			name VARCHAR(255) NOT NULL,
 			color VARCHAR(50),
 			created_at TIMESTAMP NOT NULL DEFAULT NOW(),
 			updated_at TIMESTAMP NOT NULL DEFAULT NOW()
@@ -126,8 +128,23 @@ func (s *PostgresStorage) initSchema() error {
 		"VARCHAR(255) NOT NULL DEFAULT '00000000-0000-0000-0000-000000000000'"); err != nil {
 		return err
 	}
-	return ensureColumn(s.db, "executions", "workspace_id",
-		"VARCHAR(255) NOT NULL DEFAULT '00000000-0000-0000-0000-000000000000'")
+	if err := ensureColumn(s.db, "executions", "workspace_id",
+		"VARCHAR(255) NOT NULL DEFAULT '00000000-0000-0000-0000-000000000000'"); err != nil {
+		return err
+	}
+	for _, table := range []string{"credentials", "tags"} {
+		if err := ensureColumn(s.db, table, "workspace_id",
+			"VARCHAR(255) NOT NULL DEFAULT '00000000-0000-0000-0000-000000000000'"); err != nil {
+			return err
+		}
+	}
+	// Tag names used to be globally unique; they are now unique per workspace.
+	_, err := s.db.Exec(`
+		ALTER TABLE tags DROP CONSTRAINT IF EXISTS tags_name_key;
+		CREATE INDEX IF NOT EXISTS idx_credentials_workspace ON credentials(workspace_id);
+		CREATE UNIQUE INDEX IF NOT EXISTS idx_tags_workspace_name ON tags(workspace_id, name);
+	`)
+	return err
 }
 
 // Workflow operations
@@ -514,32 +531,35 @@ func (s *PostgresStorage) SaveCredential(credential *Credential) error {
 	}
 	credential.UpdatedAt = now
 
+	credential.WorkspaceID = resolveWorkspaceID(credential.WorkspaceID)
+
 	dataJSON, _ := json.Marshal(credential.Data)
 
 	query := `
-		INSERT INTO credentials (id, name, type, data, created_at, updated_at)
-		VALUES ($1, $2, $3, $4, $5, $6)
+		INSERT INTO credentials (id, workspace_id, name, type, data, created_at, updated_at)
+		VALUES ($1, $2, $3, $4, $5, $6, $7)
 		ON CONFLICT (id) DO UPDATE SET
+			workspace_id = EXCLUDED.workspace_id,
 			name = EXCLUDED.name,
 			type = EXCLUDED.type,
 			data = EXCLUDED.data,
 			updated_at = EXCLUDED.updated_at
 	`
 
-	_, err := s.db.Exec(query, credential.ID, credential.Name, credential.Type,
+	_, err := s.db.Exec(query, credential.ID, credential.WorkspaceID, credential.Name, credential.Type,
 		dataJSON, credential.CreatedAt, credential.UpdatedAt)
 
 	return err
 }
 
 func (s *PostgresStorage) GetCredential(id string) (*Credential, error) {
-	query := "SELECT id, name, type, data, created_at, updated_at FROM credentials WHERE id = $1"
+	query := "SELECT id, workspace_id, name, type, data, created_at, updated_at FROM credentials WHERE id = $1"
 
 	var credential Credential
 	var dataJSON []byte
 
 	err := s.db.QueryRow(query, id).Scan(
-		&credential.ID, &credential.Name, &credential.Type,
+		&credential.ID, &credential.WorkspaceID, &credential.Name, &credential.Type,
 		&dataJSON, &credential.CreatedAt, &credential.UpdatedAt,
 	)
 
@@ -556,7 +576,7 @@ func (s *PostgresStorage) GetCredential(id string) (*Credential, error) {
 }
 
 func (s *PostgresStorage) ListCredentials() ([]*Credential, error) {
-	query := "SELECT id, name, type, data, created_at, updated_at FROM credentials ORDER BY name"
+	query := "SELECT id, workspace_id, name, type, data, created_at, updated_at FROM credentials ORDER BY name"
 
 	rows, err := s.db.Query(query)
 	if err != nil {
@@ -570,7 +590,7 @@ func (s *PostgresStorage) ListCredentials() ([]*Credential, error) {
 		var dataJSON []byte
 
 		err := rows.Scan(
-			&credential.ID, &credential.Name, &credential.Type,
+			&credential.ID, &credential.WorkspaceID, &credential.Name, &credential.Type,
 			&dataJSON, &credential.CreatedAt, &credential.UpdatedAt,
 		)
 		if err != nil {
@@ -617,25 +637,27 @@ func (s *PostgresStorage) SaveTag(tag *Tag) error {
 		tag.CreatedAt = now
 	}
 	tag.UpdatedAt = now
+	tag.WorkspaceID = resolveWorkspaceID(tag.WorkspaceID)
 
 	query := `
-		INSERT INTO tags (id, name, color, created_at, updated_at)
-		VALUES ($1, $2, $3, $4, $5)
+		INSERT INTO tags (id, workspace_id, name, color, created_at, updated_at)
+		VALUES ($1, $2, $3, $4, $5, $6)
 		ON CONFLICT (id) DO UPDATE SET
+			workspace_id = EXCLUDED.workspace_id,
 			name = EXCLUDED.name,
 			color = EXCLUDED.color,
 			updated_at = EXCLUDED.updated_at
 	`
 
-	_, err := s.db.Exec(query, tag.ID, tag.Name, tag.Color, tag.CreatedAt, tag.UpdatedAt)
+	_, err := s.db.Exec(query, tag.ID, tag.WorkspaceID, tag.Name, tag.Color, tag.CreatedAt, tag.UpdatedAt)
 	return err
 }
 
 func (s *PostgresStorage) GetTag(id string) (*Tag, error) {
-	query := "SELECT id, name, color, created_at, updated_at FROM tags WHERE id = $1"
+	query := "SELECT id, workspace_id, name, color, created_at, updated_at FROM tags WHERE id = $1"
 
 	var tag Tag
-	err := s.db.QueryRow(query, id).Scan(&tag.ID, &tag.Name, &tag.Color, &tag.CreatedAt, &tag.UpdatedAt)
+	err := s.db.QueryRow(query, id).Scan(&tag.ID, &tag.WorkspaceID, &tag.Name, &tag.Color, &tag.CreatedAt, &tag.UpdatedAt)
 
 	if err == sql.ErrNoRows {
 		return nil, fmt.Errorf("tag not found: %s", id)
@@ -648,7 +670,7 @@ func (s *PostgresStorage) GetTag(id string) (*Tag, error) {
 }
 
 func (s *PostgresStorage) ListTags() ([]*Tag, error) {
-	query := "SELECT id, name, color, created_at, updated_at FROM tags ORDER BY name"
+	query := "SELECT id, workspace_id, name, color, created_at, updated_at FROM tags ORDER BY name"
 
 	rows, err := s.db.Query(query)
 	if err != nil {
@@ -659,7 +681,7 @@ func (s *PostgresStorage) ListTags() ([]*Tag, error) {
 	var tags []*Tag
 	for rows.Next() {
 		var tag Tag
-		err := rows.Scan(&tag.ID, &tag.Name, &tag.Color, &tag.CreatedAt, &tag.UpdatedAt)
+		err := rows.Scan(&tag.ID, &tag.WorkspaceID, &tag.Name, &tag.Color, &tag.CreatedAt, &tag.UpdatedAt)
 		if err != nil {
 			continue
 		}

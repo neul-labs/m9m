@@ -290,6 +290,7 @@ func (s *MemoryStorage) SaveCredential(credential *Credential) error {
 		credential.CreatedAt = now
 	}
 	credential.UpdatedAt = now
+	credential.WorkspaceID = resolveWorkspaceID(credential.WorkspaceID)
 
 	s.credentials[credential.ID] = credential
 	return nil
@@ -361,6 +362,7 @@ func (s *MemoryStorage) SaveTag(tag *Tag) error {
 		tag.CreatedAt = now
 	}
 	tag.UpdatedAt = now
+	tag.WorkspaceID = resolveWorkspaceID(tag.WorkspaceID)
 
 	s.tags[tag.ID] = tag
 	return nil
