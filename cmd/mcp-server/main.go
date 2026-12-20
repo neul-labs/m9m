@@ -122,7 +122,7 @@ func main() {
 	toolRegistry := tools.NewRegistry()
 
 	// Register node discovery tools
-	tools.RegisterNodeTools(toolRegistry)
+	tools.RegisterNodeTools(toolRegistry, eng)
 
 	// Register action tools (http_request, send_slack, ai_openai, etc.)
 	tools.RegisterActionTools(toolRegistry)
