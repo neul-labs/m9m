@@ -42,7 +42,7 @@ type Node struct {
 	ID          string                 `json:"id,omitempty"`
 	Name        string                 `json:"name"`
 	Type        string                 `json:"type"`
-	TypeVersion int                    `json:"typeVersion"`
+	TypeVersion float64                `json:"typeVersion"`
 	Position    []int                  `json:"position"`
 	Parameters  map[string]interface{} `json:"parameters"`
 	Credentials map[string]Credential  `json:"credentials,omitempty"`
