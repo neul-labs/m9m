@@ -2,6 +2,7 @@ package transform
 
 import (
 	"fmt"
+	"math"
 	"regexp"
 	"strconv"
 	"strings"
@@ -11,10 +12,161 @@ import (
 	"github.com/neul-labs/m9m/internal/nodes/base"
 )
 
-// SwitchNode implements the Switch node functionality for conditional routing
+// SwitchNode implements the Switch node functionality for conditional routing.
+//
+// It accepts n8n's Switch v3 parameters ("mode" rules or expression;
+// "rules": {"values": [{"conditions": <filter>}]}; "options.fallbackOutput")
+// and m9m's older shape ("rules" is a list of {field, operation, value}).
 type SwitchNode struct {
 	*base.BaseNode
 	evaluator *expressions.GojaExpressionEvaluator
+	filter    *n8nFilterEvaluator
+}
+
+// isN8nSwitch reports whether params use n8n's Switch v3 shape.
+func isN8nSwitch(params map[string]interface{}) bool {
+	if mode, _ := params["mode"].(string); mode != "" {
+		return true
+	}
+	_, isList := params["rules"].([]interface{})
+	return !isList
+}
+
+// n8nSwitchRules returns the filter of each rule, in output order.
+func n8nSwitchRules(params map[string]interface{}) ([]map[string]interface{}, error) {
+	rules, ok := params["rules"].(map[string]interface{})
+	if !ok {
+		if _, present := params["rules"]; present {
+			return nil, fmt.Errorf("rules must be an object with a values list")
+		}
+		return nil, nil
+	}
+	values, ok := rules["values"].([]interface{})
+	if !ok {
+		if _, present := rules["values"]; present {
+			return nil, fmt.Errorf("rules.values must be a list")
+		}
+		return nil, nil
+	}
+	out := make([]map[string]interface{}, len(values))
+	for i, raw := range values {
+		rule, ok := raw.(map[string]interface{})
+		if !ok {
+			return nil, fmt.Errorf("rule %d must be an object", i)
+		}
+		filter, ok := asN8nFilter(rule["conditions"])
+		if !ok {
+			return nil, fmt.Errorf("rule %d needs a conditions object", i)
+		}
+		out[i] = filter
+	}
+	return out, nil
+}
+
+// executeN8n routes items using n8n's Switch v3 parameters.
+func (s *SwitchNode) executeN8n(inputData []model.DataItem, params map[string]interface{}) ([][]model.DataItem, error) {
+	options, _ := params["options"].(map[string]interface{})
+	settings := n8nFilterSettings{}
+	if ic, ok := options["ignoreCase"].(bool); ok {
+		settings.ignoreCase = ic
+	}
+	if loose, ok := options["looseTypeValidation"].(bool); ok {
+		settings.loose = loose
+	}
+
+	mode, _ := params["mode"].(string)
+	if mode == "expression" {
+		numberOutputs := 4
+		if v, ok := params["numberOutputs"]; ok {
+			n, ok := n8nToNumber(v)
+			if !ok || n < 1 || n != math.Trunc(n) {
+				return nil, fmt.Errorf("numberOutputs must be a whole number of at least 1")
+			}
+			numberOutputs = int(n)
+		}
+		outputs := emptyOutputs(numberOutputs)
+		for i, item := range inputData {
+			v, err := s.filter.resolve(params["output"], inputData, i)
+			if err != nil {
+				return nil, fmt.Errorf("item %d: %w", i, err)
+			}
+			n, ok := n8nToNumber(v)
+			if !ok || n != math.Trunc(n) || n < 0 || int(n) >= numberOutputs {
+				return nil, fmt.Errorf("item %d: output %v is not allowed; it has to be between 0 and %d", i, v, numberOutputs-1)
+			}
+			outputs[int(n)] = append(outputs[int(n)], item)
+		}
+		return outputs, nil
+	}
+	if mode != "" && mode != "rules" {
+		return nil, fmt.Errorf("unsupported mode %q", mode)
+	}
+
+	rules, err := n8nSwitchRules(params)
+	if err != nil {
+		return nil, err
+	}
+	allMatching, _ := options["allMatchingOutputs"].(bool)
+
+	// fallbackOutput: "none" (default) drops unmatched items, "extra" adds
+	// an output after the rules, and a number sends them to that output.
+	fallback := -1
+	outputCount := len(rules)
+	switch fb := options["fallbackOutput"].(type) {
+	case nil:
+	case string:
+		switch fb {
+		case "none", "":
+		case "extra":
+			fallback = len(rules)
+			outputCount++
+		default:
+			n, err := strconv.Atoi(fb)
+			if err != nil {
+				return nil, fmt.Errorf("unsupported fallbackOutput %q", fb)
+			}
+			fallback = n
+		}
+	default:
+		n, ok := n8nToNumber(fb)
+		if !ok || n != math.Trunc(n) {
+			return nil, fmt.Errorf("unsupported fallbackOutput %v", fb)
+		}
+		fallback = int(n)
+	}
+	if fallback >= outputCount || fallback < -1 {
+		return nil, fmt.Errorf("fallbackOutput %d is not one of the %d outputs", fallback, outputCount)
+	}
+
+	outputs := emptyOutputs(outputCount)
+	for i, item := range inputData {
+		matched := false
+		for r, filter := range rules {
+			ok, err := s.filter.matches(filter, inputData, i, settings)
+			if err != nil {
+				return nil, fmt.Errorf("item %d, rule %d: %w", i, r, err)
+			}
+			if ok {
+				outputs[r] = append(outputs[r], item)
+				matched = true
+				if !allMatching {
+					break
+				}
+			}
+		}
+		if !matched && fallback >= 0 {
+			outputs[fallback] = append(outputs[fallback], item)
+		}
+	}
+	return outputs, nil
+}
+
+func emptyOutputs(n int) [][]model.DataItem {
+	out := make([][]model.DataItem, n)
+	for i := range out {
+		out[i] = []model.DataItem{}
+	}
+	return out
 }
 
 // NewSwitchNode creates a new Switch node
@@ -28,6 +180,7 @@ func NewSwitchNode() *SwitchNode {
 	return &SwitchNode{
 		BaseNode:  base.NewBaseNode(description),
 		evaluator: expressions.NewGojaExpressionEvaluator(expressions.DefaultEvaluatorConfig()),
+		filter:    newN8nFilterEvaluator("Switch"),
 	}
 }
 
@@ -35,6 +188,17 @@ func NewSwitchNode() *SwitchNode {
 func (s *SwitchNode) Execute(inputData []model.DataItem, nodeParams map[string]interface{}) ([]model.DataItem, error) {
 	if len(inputData) == 0 {
 		return []model.DataItem{}, nil
+	}
+	if isN8nSwitch(nodeParams) {
+		outputs, err := s.executeN8n(inputData, nodeParams)
+		if err != nil {
+			return nil, err
+		}
+		var all []model.DataItem
+		for _, out := range outputs {
+			all = append(all, out...)
+		}
+		return all, nil
 	}
 
 	// Get routing rules
@@ -120,6 +284,9 @@ func (s *SwitchNode) Execute(inputData []model.DataItem, nodeParams map[string]i
 // matching output. With fallbackToLast, unmatched items go to an extra
 // output after the rules; otherwise they are dropped.
 func (s *SwitchNode) ExecuteMultiOutput(inputData []model.DataItem, nodeParams map[string]interface{}) ([][]model.DataItem, error) {
+	if isN8nSwitch(nodeParams) {
+		return s.executeN8n(inputData, nodeParams)
+	}
 	rules, ok := nodeParams["rules"].([]interface{})
 	if !ok || len(rules) == 0 {
 		return nil, fmt.Errorf("switch rules are required")
@@ -325,6 +492,31 @@ func (s *SwitchNode) toNumber(value interface{}) (float64, error) {
 
 // ValidateParameters validates Switch node parameters
 func (s *SwitchNode) ValidateParameters(params map[string]interface{}) error {
+	if params == nil {
+		return fmt.Errorf("parameters cannot be nil")
+	}
+	if isN8nSwitch(params) {
+		mode, _ := params["mode"].(string)
+		switch mode {
+		case "", "rules":
+			rules, err := n8nSwitchRules(params)
+			if err != nil {
+				return err
+			}
+			for i, filter := range rules {
+				if err := validateN8nFilter(filter); err != nil {
+					return fmt.Errorf("rule %d: %w", i, err)
+				}
+			}
+		case "expression":
+			if _, ok := params["output"]; !ok {
+				return fmt.Errorf("output is required in expression mode")
+			}
+		default:
+			return fmt.Errorf("unsupported mode %q", mode)
+		}
+		return nil
+	}
 	rules, ok := params["rules"].([]interface{})
 	if !ok {
 		return fmt.Errorf("rules parameter is required")
