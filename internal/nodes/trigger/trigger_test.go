@@ -328,229 +328,36 @@ func TestWebhookNode_Execute_NoAuth(t *testing.T) {
 	require.Len(t, result, 1)
 }
 
-// TestWebhookNode_Execute_BasicAuthValid verifies that the webhook node
-// passes data through when a valid Basic Auth header is present.
-func TestWebhookNode_Execute_BasicAuthValid(t *testing.T) {
-	node := NewWebhookNode()
-
-	inputData := []model.DataItem{
-		{
-			JSON: map[string]interface{}{
-				"headers": map[string]interface{}{
-					"authorization": "Basic dXNlcjpwYXNz", // user:pass in base64
+// TestWebhookNode_Execute_DoesNotAuthenticate verifies that the node passes
+// request data through whatever its authentication setting. Authentication
+// is enforced by the HTTP webhook handler (internal/webhooks) before the
+// workflow runs; the node used to have its own check, which accepted any
+// "Basic" header without verifying it and could not read the headers the
+// handler actually passes.
+func TestWebhookNode_Execute_DoesNotAuthenticate(t *testing.T) {
+	for _, authType := range []string{"basicAuth", "headerAuth"} {
+		t.Run(authType, func(t *testing.T) {
+			node := NewWebhookNode()
+			inputData := []model.DataItem{
+				{
+					JSON: map[string]interface{}{
+						"headers": map[string][]string{"Content-Type": {"application/json"}},
+						"body":    map[string]interface{}{"data": "test"},
+					},
 				},
-				"body": map[string]interface{}{"data": "secure"},
-			},
-		},
+			}
+			params := map[string]interface{}{
+				"path":           "/hooks/auth",
+				"httpMethod":     "POST",
+				"authentication": authType,
+			}
+
+			result, err := node.Execute(inputData, params)
+			require.NoError(t, err)
+			require.Len(t, result, 1)
+			assert.Equal(t, map[string]interface{}{"data": "test"}, result[0].JSON["body"])
+		})
 	}
-
-	params := map[string]interface{}{
-		"path":           "/hooks/basic-auth",
-		"httpMethod":     "POST",
-		"authentication": "basicAuth",
-	}
-
-	result, err := node.Execute(inputData, params)
-	require.NoError(t, err)
-	require.Len(t, result, 1)
-}
-
-// TestWebhookNode_Execute_BasicAuthMissingHeader verifies that the webhook
-// node returns an error when Basic Auth is configured but no authorization
-// header is present.
-func TestWebhookNode_Execute_BasicAuthMissingHeader(t *testing.T) {
-	node := NewWebhookNode()
-
-	inputData := []model.DataItem{
-		{
-			JSON: map[string]interface{}{
-				"headers": map[string]interface{}{},
-				"body":    map[string]interface{}{"data": "test"},
-			},
-		},
-	}
-
-	params := map[string]interface{}{
-		"path":           "/hooks/basic-auth",
-		"httpMethod":     "POST",
-		"authentication": "basicAuth",
-	}
-
-	_, err := node.Execute(inputData, params)
-	require.Error(t, err)
-	assert.Contains(t, err.Error(), "webhook authentication failed")
-}
-
-// TestWebhookNode_Execute_BasicAuthNoHeaders verifies that the webhook node
-// returns an error when Basic Auth is configured but no headers exist at all.
-func TestWebhookNode_Execute_BasicAuthNoHeaders(t *testing.T) {
-	node := NewWebhookNode()
-
-	inputData := []model.DataItem{
-		{
-			JSON: map[string]interface{}{
-				"body": map[string]interface{}{"data": "test"},
-			},
-		},
-	}
-
-	params := map[string]interface{}{
-		"path":           "/hooks/basic-auth",
-		"httpMethod":     "POST",
-		"authentication": "basicAuth",
-	}
-
-	_, err := node.Execute(inputData, params)
-	require.Error(t, err)
-	assert.Contains(t, err.Error(), "webhook authentication failed")
-}
-
-// TestWebhookNode_Execute_BasicAuthInvalidFormat verifies that the webhook
-// node returns an error when the authorization header does not start with
-// "Basic ".
-func TestWebhookNode_Execute_BasicAuthInvalidFormat(t *testing.T) {
-	node := NewWebhookNode()
-
-	inputData := []model.DataItem{
-		{
-			JSON: map[string]interface{}{
-				"headers": map[string]interface{}{
-					"authorization": "Bearer sometoken",
-				},
-				"body": map[string]interface{}{"data": "test"},
-			},
-		},
-	}
-
-	params := map[string]interface{}{
-		"path":           "/hooks/basic-auth",
-		"httpMethod":     "POST",
-		"authentication": "basicAuth",
-	}
-
-	_, err := node.Execute(inputData, params)
-	require.Error(t, err)
-	assert.Contains(t, err.Error(), "webhook authentication failed")
-}
-
-// TestWebhookNode_Execute_HeaderAuthValid verifies that the webhook node
-// accepts a request when header-based auth is configured and the correct
-// header is present.
-func TestWebhookNode_Execute_HeaderAuthValid(t *testing.T) {
-	node := NewWebhookNode()
-
-	inputData := []model.DataItem{
-		{
-			JSON: map[string]interface{}{
-				"headers": map[string]interface{}{
-					"x-api-key": "my-secret-key",
-				},
-				"body": map[string]interface{}{"data": "secure"},
-			},
-		},
-	}
-
-	params := map[string]interface{}{
-		"path":           "/hooks/header-auth",
-		"httpMethod":     "POST",
-		"authentication": "headerAuth",
-		"headerName":     "X-API-Key",
-		"headerValue":    "my-secret-key",
-	}
-
-	result, err := node.Execute(inputData, params)
-	require.NoError(t, err)
-	require.Len(t, result, 1)
-}
-
-// TestWebhookNode_Execute_HeaderAuthInvalidValue verifies that the webhook
-// node rejects requests when the header value does not match the expected
-// value.
-func TestWebhookNode_Execute_HeaderAuthInvalidValue(t *testing.T) {
-	node := NewWebhookNode()
-
-	inputData := []model.DataItem{
-		{
-			JSON: map[string]interface{}{
-				"headers": map[string]interface{}{
-					"x-api-key": "wrong-key",
-				},
-				"body": map[string]interface{}{"data": "test"},
-			},
-		},
-	}
-
-	params := map[string]interface{}{
-		"path":           "/hooks/header-auth",
-		"httpMethod":     "POST",
-		"authentication": "headerAuth",
-		"headerName":     "X-API-Key",
-		"headerValue":    "correct-key",
-	}
-
-	_, err := node.Execute(inputData, params)
-	require.Error(t, err)
-	assert.Contains(t, err.Error(), "invalid credentials")
-}
-
-// TestWebhookNode_Execute_HeaderAuthMissingHeader verifies that the webhook
-// node returns an error when header auth is configured but the required
-// header is missing from the request.
-func TestWebhookNode_Execute_HeaderAuthMissingHeader(t *testing.T) {
-	node := NewWebhookNode()
-
-	inputData := []model.DataItem{
-		{
-			JSON: map[string]interface{}{
-				"headers": map[string]interface{}{
-					"other-header": "some-value",
-				},
-				"body": map[string]interface{}{"data": "test"},
-			},
-		},
-	}
-
-	params := map[string]interface{}{
-		"path":           "/hooks/header-auth",
-		"httpMethod":     "POST",
-		"authentication": "headerAuth",
-		"headerName":     "X-API-Key",
-		"headerValue":    "secret",
-	}
-
-	_, err := node.Execute(inputData, params)
-	require.Error(t, err)
-	assert.Contains(t, err.Error(), "webhook authentication failed")
-}
-
-// TestWebhookNode_Execute_HeaderAuthMissingHeaderName verifies that the
-// webhook node returns an error when header auth is configured but no
-// header name is specified.
-func TestWebhookNode_Execute_HeaderAuthMissingHeaderName(t *testing.T) {
-	node := NewWebhookNode()
-
-	inputData := []model.DataItem{
-		{
-			JSON: map[string]interface{}{
-				"headers": map[string]interface{}{
-					"x-api-key": "secret",
-				},
-				"body": map[string]interface{}{"data": "test"},
-			},
-		},
-	}
-
-	params := map[string]interface{}{
-		"path":           "/hooks/header-auth",
-		"httpMethod":     "POST",
-		"authentication": "headerAuth",
-		// headerName intentionally omitted
-		"headerValue": "secret",
-	}
-
-	_, err := node.Execute(inputData, params)
-	require.Error(t, err)
-	assert.Contains(t, err.Error(), "webhook authentication failed")
 }
 
 // ---------------------------------------------------------------------------

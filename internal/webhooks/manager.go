@@ -231,6 +231,15 @@ func (m *WebhookManager) LoadActiveWebhooks() error {
 
 // Helper methods
 
+// credentialLookup returns the store webhook credentials are resolved from:
+// the workflow storage, which also backs the credentials API.
+func (m *WebhookManager) credentialLookup() CredentialLookup {
+	if m.workflowStorage == nil {
+		return nil
+	}
+	return m.workflowStorage
+}
+
 func (m *WebhookManager) validateWebhook(webhook *Webhook) error {
 	if webhook.WorkflowID == "" {
 		return fmt.Errorf("workflow ID is required")
@@ -245,8 +254,17 @@ func (m *WebhookManager) createWebhookFromNode(workflow *model.Workflow, node *m
 	// Extract webhook configuration from node parameters
 	path := getStringParam(node.Parameters, "path", "")
 	method := strings.ToUpper(getStringParam(node.Parameters, "httpMethod", "POST"))
-	authType := getStringParam(node.Parameters, "authentication", "none")
 	responseMode := getStringParam(node.Parameters, "responseMode", "onReceived")
+
+	// Resolve auth the way n8n does: the node names an auth type and
+	// references a stored credential. If that fails, the webhook is still
+	// created but rejects every request (see resolveAuthRequirement).
+	authType, authData, authErr := authFromNode(node, m.credentialLookup())
+	authError := ""
+	if authErr != nil {
+		authError = authErr.Error()
+		log.Printf("ERROR: webhook for node %q in workflow %s will reject all requests: %v", node.Name, workflow.ID, authErr)
+	}
 
 	return &Webhook{
 		WorkflowID:   workflow.ID,
@@ -256,6 +274,8 @@ func (m *WebhookManager) createWebhookFromNode(workflow *model.Workflow, node *m
 		IsTest:       isTest,
 		Active:       workflow.Active && !isTest,
 		AuthType:     authType,
+		AuthData:     authData,
+		AuthError:    authError,
 		ResponseMode: responseMode,
 		ResponseData: "firstEntryJson",
 	}
