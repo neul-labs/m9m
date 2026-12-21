@@ -3,6 +3,7 @@ package auth
 import (
 	"crypto/rand"
 	"encoding/base64"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"time"
@@ -40,6 +41,11 @@ func (m *JWTManager) GenerateToken(user *User) (string, error) {
 		return "", errors.New("user cannot be nil")
 	}
 
+	tokenID, err := newTokenID()
+	if err != nil {
+		return "", err
+	}
+
 	now := time.Now()
 	expiresAt := now.Add(m.tokenDuration)
 
@@ -48,6 +54,7 @@ func (m *JWTManager) GenerateToken(user *User) (string, error) {
 		Email:  user.Email,
 		Role:   user.Role,
 		RegisteredClaims: jwt.RegisteredClaims{
+			ID:        tokenID,
 			Subject:   user.ID,
 			IssuedAt:  jwt.NewNumericDate(now),
 			ExpiresAt: jwt.NewNumericDate(expiresAt),
@@ -63,6 +70,18 @@ func (m *JWTManager) GenerateToken(user *User) (string, error) {
 	}
 
 	return signedToken, nil
+}
+
+// newTokenID returns a random JWT ID ("jti"). Sessions are keyed by the
+// signed token, and the other claims have one-second resolution, so without
+// it two tokens issued to the same user in the same second are identical:
+// they share one session, and logging out of either ends both.
+func newTokenID() (string, error) {
+	b := make([]byte, 16)
+	if _, err := rand.Read(b); err != nil {
+		return "", fmt.Errorf("failed to generate token ID: %w", err)
+	}
+	return hex.EncodeToString(b), nil
 }
 
 // ValidateToken validates a JWT token and returns the claims
@@ -98,6 +117,11 @@ func (m *JWTManager) RefreshToken(tokenString string) (string, error) {
 		return "", fmt.Errorf("invalid token for refresh: %w", err)
 	}
 
+	tokenID, err := newTokenID()
+	if err != nil {
+		return "", err
+	}
+
 	// Create new token with extended expiration
 	now := time.Now()
 	expiresAt := now.Add(m.tokenDuration)
@@ -107,6 +131,7 @@ func (m *JWTManager) RefreshToken(tokenString string) (string, error) {
 		Email:  claims.Email,
 		Role:   claims.Role,
 		RegisteredClaims: jwt.RegisteredClaims{
+			ID:        tokenID,
 			Subject:   claims.UserID,
 			IssuedAt:  jwt.NewNumericDate(now),
 			ExpiresAt: jwt.NewNumericDate(expiresAt),

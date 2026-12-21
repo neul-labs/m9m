@@ -578,6 +578,47 @@ func TestAuthManager_Logout(t *testing.T) {
 	assert.Error(t, err)
 }
 
+// Two logins in the same second used to get byte-identical tokens (all other
+// claims have one-second resolution), so they shared one session and logging
+// out of one ended the other. This made TestServeAuthFlow flaky.
+func TestAuthManager_LogoutLeavesOtherSessions(t *testing.T) {
+	manager, userStorage := setupAuthManager()
+	registerTestUser(t, manager, "two@example.com")
+	creds := &UserCredentials{Email: "two@example.com", Password: validPassword}
+
+	first, _, err := manager.Login(creds)
+	require.NoError(t, err)
+	second, _, err := manager.Login(creds)
+	require.NoError(t, err)
+	require.NotEqual(t, first, second, "each login gets its own token")
+
+	require.NoError(t, manager.Logout(first))
+	_, err = userStorage.GetSession(first)
+	assert.Error(t, err)
+	_, err = manager.ValidateToken(second)
+	assert.NoError(t, err, "the other session is unaffected")
+}
+
+func TestJWTManager_TokensAreUnique(t *testing.T) {
+	jwtMgr := NewJWTManager("test-secret", 60*time.Second, "m9m-test")
+	user := &User{ID: "user_123", Email: "jwt@example.com", Role: string(RoleMember)}
+
+	seen := make(map[string]bool)
+	for i := 0; i < 50; i++ {
+		token, err := jwtMgr.GenerateToken(user)
+		require.NoError(t, err)
+		refreshed, err := jwtMgr.RefreshToken(token)
+		require.NoError(t, err)
+		for _, tok := range []string{token, refreshed} {
+			require.False(t, seen[tok], "token issued twice")
+			seen[tok] = true
+		}
+		claims, err := jwtMgr.ValidateToken(token)
+		require.NoError(t, err)
+		assert.Len(t, claims.ID, 32)
+	}
+}
+
 // ---------------------------------------------------------------------------
 // 14. TestAuthManager_CreateAPIKey
 // ---------------------------------------------------------------------------
