@@ -7,9 +7,15 @@ import (
 	"github.com/neul-labs/m9m/internal/nodes/base"
 )
 
-// IfNode routes items based on conditions, tagging each with the evaluation result.
+// IfNode routes items based on conditions.
+//
+// It accepts n8n's IF v2 parameters ("conditions" is a filter object with a
+// "conditions" list and a "combinator", see n8n_filter.go) and m9m's older
+// shape ("conditions" is a list of {leftValue, operator, rightValue} with a
+// "combiner").
 type IfNode struct {
 	*base.BaseNode
+	filter *n8nFilterEvaluator
 }
 
 // NewIfNode creates a new IF node.
@@ -20,7 +26,25 @@ func NewIfNode() *IfNode {
 			Description: "Routes items based on conditions",
 			Category:    "Data Transformation",
 		}),
+		filter: newN8nFilterEvaluator("IF"),
 	}
+}
+
+// n8nIfSettings reads IF v2's node-level options.
+func n8nIfSettings(params map[string]interface{}) n8nFilterSettings {
+	var s n8nFilterSettings
+	if loose, ok := params["looseTypeValidation"].(bool); ok {
+		s.loose = loose
+	}
+	if opts, ok := params["options"].(map[string]interface{}); ok {
+		if ic, ok := opts["ignoreCase"].(bool); ok {
+			s.ignoreCase = ic
+		}
+		if loose, ok := opts["looseTypeValidation"].(bool); ok && loose {
+			s.loose = true
+		}
+	}
+	return s
 }
 
 // Execute evaluates conditions for each input item.
@@ -29,6 +53,13 @@ func NewIfNode() *IfNode {
 func (n *IfNode) Execute(inputData []model.DataItem, nodeParams map[string]interface{}) ([]model.DataItem, error) {
 	if len(inputData) == 0 {
 		return []model.DataItem{}, nil
+	}
+	if _, ok := asN8nFilter(nodeParams["conditions"]); ok {
+		outputs, err := n.ExecuteMultiOutput(inputData, nodeParams)
+		if err != nil {
+			return nil, err
+		}
+		return outputs[0], nil
 	}
 
 	conditions, ok := nodeParams["conditions"]
@@ -81,6 +112,21 @@ func (n *IfNode) ExecuteMultiOutput(inputData []model.DataItem, nodeParams map[s
 	if len(inputData) == 0 {
 		return [][]model.DataItem{trueItems, falseItems}, nil
 	}
+	if filter, ok := asN8nFilter(nodeParams["conditions"]); ok {
+		settings := n8nIfSettings(nodeParams)
+		for i, item := range inputData {
+			pass, err := n.filter.matches(filter, inputData, i, settings)
+			if err != nil {
+				return nil, n.CreateError(fmt.Sprintf("item %d: %v", i, err), nil)
+			}
+			if pass {
+				trueItems = append(trueItems, item)
+			} else {
+				falseItems = append(falseItems, item)
+			}
+		}
+		return [][]model.DataItem{trueItems, falseItems}, nil
+	}
 	conditionsArr, ok := nodeParams["conditions"].([]interface{})
 	if !ok {
 		return nil, n.CreateError("conditions must be an array", nil)
@@ -105,6 +151,12 @@ func (n *IfNode) ValidateParameters(params map[string]interface{}) error {
 	conditions, ok := params["conditions"]
 	if !ok {
 		return n.CreateError("conditions parameter is required", nil)
+	}
+	if filter, ok := asN8nFilter(conditions); ok {
+		if err := validateN8nFilter(filter); err != nil {
+			return fmt.Errorf("node IF error: %w", err)
+		}
+		return nil
 	}
 
 	combiner := n.GetStringParameter(params, "combiner", "and")

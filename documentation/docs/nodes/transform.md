@@ -284,9 +284,56 @@ n8n-nodes-base.json
 
 ---
 
+## IF Node
+
+Send each item to the **true** output (0) or the **false** output (1). Nodes on an output that receives no items do not run.
+
+### Type
+
+```
+n8n-nodes-base.if
+```
+
+### Parameters
+
+n8n's IF (v2) parameters work unchanged:
+
+| Parameter | Description |
+|-----------|-------------|
+| `conditions` | n8n filter object: `conditions` (list of `leftValue`, `rightValue`, `operator: {type, operation}`), `combinator` (`and`/`or`), `options.caseSensitive`, `options.typeValidation` (`strict`/`loose`) |
+| `looseTypeValidation` | Convert types where required instead of failing |
+| `options.ignoreCase` | Compare strings case-insensitively |
+
+Values starting with `=` are expressions, evaluated per item (`"={{ $json.status }}"`). Operator types: `string`, `number`, `dateTime`, `boolean`, `array`, `object`, with n8n's operations for each (`equals`, `contains`, `regex`, `gt`, `lte`, `after`, `lengthGt`, `empty`, `exists`, ...).
+
+With strict type validation (the default), a value that cannot be read as the operator's type fails the node. m9m reads numeric strings such as `"12"` as numbers; n8n's strict mode does not.
+
+m9m's earlier shape (`conditions` as a list of `{leftValue: "$json.field", operator, rightValue}` with `combiner`) is still accepted.
+
+### Example
+
+```json
+{
+  "type": "n8n-nodes-base.if",
+  "typeVersion": 2.2,
+  "parameters": {
+    "conditions": {
+      "options": {"caseSensitive": true, "leftValue": "", "typeValidation": "strict", "version": 2},
+      "conditions": [
+        {"leftValue": "={{ $json.amount }}", "rightValue": 100, "operator": {"type": "number", "operation": "gt"}}
+      ],
+      "combinator": "and"
+    },
+    "options": {}
+  }
+}
+```
+
+---
+
 ## Switch Node
 
-Route data to different outputs based on conditions.
+Route each item to one of several outputs. Nodes on an output that receives no items do not run.
 
 ### Type
 
@@ -296,28 +343,33 @@ n8n-nodes-base.switch
 
 ### Parameters
 
-| Parameter | Type | Required | Description |
-|-----------|------|----------|-------------|
-| `rules` | array | Yes | Routing rules |
-| `fallbackOutput` | number | No | Default output index |
+n8n's Switch (v3) parameters work unchanged:
+
+| Parameter | Description |
+|-----------|-------------|
+| `mode` | `rules` (default) or `expression` |
+| `rules.values` | One entry per output, each with a `conditions` filter object (same shape as IF) |
+| `options.fallbackOutput` | Unmatched items: `none` (default, dropped), `extra` (an extra output after the rules), or an output number |
+| `options.allMatchingOutputs` | Send an item to every matching output, not only the first |
+| `options.ignoreCase`, `options.looseTypeValidation` | As for IF |
+| `numberOutputs`, `output` | Expression mode: the number of outputs, and an expression giving each item's output index |
+
+m9m's earlier shape (`rules` as a list of `{field, operation, value}`) is still accepted.
 
 ### Example
 
 ```json
 {
   "type": "n8n-nodes-base.switch",
+  "typeVersion": 3.2,
   "parameters": {
-    "rules": [
-      {
-        "conditions": [{"leftValue": "={{ $json.type }}", "operator": "equals", "rightValue": "order"}],
-        "output": 0
-      },
-      {
-        "conditions": [{"leftValue": "={{ $json.type }}", "operator": "equals", "rightValue": "refund"}],
-        "output": 1
-      }
-    ],
-    "fallbackOutput": 2
+    "rules": {
+      "values": [
+        {"conditions": {"conditions": [{"leftValue": "={{ $json.type }}", "rightValue": "order", "operator": {"type": "string", "operation": "equals"}}], "combinator": "and"}},
+        {"conditions": {"conditions": [{"leftValue": "={{ $json.type }}", "rightValue": "refund", "operator": {"type": "string", "operation": "equals"}}], "combinator": "and"}}
+      ]
+    },
+    "options": {"fallbackOutput": "extra"}
   }
 }
 ```
