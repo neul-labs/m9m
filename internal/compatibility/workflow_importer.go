@@ -3,6 +3,8 @@ package compatibility
 import (
 	"encoding/json"
 	"fmt"
+	"sort"
+	"strconv"
 	"strings"
 	"time"
 
@@ -40,7 +42,7 @@ type N8nNodeData struct {
 	TypeVersion   float64                `json:"typeVersion"`
 	Position      []float64              `json:"position"`
 	Parameters    map[string]interface{} `json:"parameters"`
-	Credentials   map[string]string      `json:"credentials"`
+	Credentials   map[string]N8nCredentialRef `json:"credentials,omitempty"`
 	Disabled      bool                   `json:"disabled"`
 	Notes         string                 `json:"notes"`
 	Color         string                 `json:"color"`
@@ -51,6 +53,45 @@ type N8nNodeData struct {
 	AlwaysOutputData bool                `json:"alwaysOutputData"`
 	ExecuteOnce   bool                   `json:"executeOnce"`
 	ContinueOnFail bool                  `json:"continueOnFail"`
+}
+
+// N8nCredentialRef is a node's reference to a stored n8n credential. n8n
+// exports it as {"id": "...", "name": "..."}; very old exports used just the
+// credential name as a string. Both forms are accepted. Exports never contain
+// the secret values.
+type N8nCredentialRef struct {
+	ID   string `json:"id,omitempty"`
+	Name string `json:"name"`
+}
+
+// UnmarshalJSON accepts both the {"id", "name"} object and a bare name string.
+func (ref *N8nCredentialRef) UnmarshalJSON(data []byte) error {
+	var name string
+	if err := json.Unmarshal(data, &name); err == nil {
+		*ref = N8nCredentialRef{Name: name}
+		return nil
+	}
+
+	var obj struct {
+		ID   interface{} `json:"id"`
+		Name string      `json:"name"`
+	}
+	if err := json.Unmarshal(data, &obj); err != nil {
+		return fmt.Errorf("credential reference must be a name or an {id, name} object: %w", err)
+	}
+	ref.Name = obj.Name
+	switch id := obj.ID.(type) {
+	case nil:
+		ref.ID = ""
+	case string:
+		ref.ID = id
+	case float64:
+		// Older n8n versions used numeric credential IDs.
+		ref.ID = strconv.FormatFloat(id, 'f', -1, 64)
+	default:
+		return fmt.Errorf("credential id must be a string or a number, got %T", obj.ID)
+	}
+	return nil
 }
 
 type N8nConnection struct {
@@ -136,6 +177,7 @@ func (importer *N8nWorkflowImporter) ImportWorkflow(n8nJson []byte) (*ImportResu
 	nodeIdMap := make(map[string]string) // n8n ID -> n8n-go ID mapping
 	for _, n8nNode := range n8nWorkflow.Nodes {
 		convertedNode, issues := importer.convertNode(n8nNode)
+		result.Statistics.CredentialsFound += len(n8nNode.Credentials)
 		if convertedNode != nil {
 			workflow.Nodes = append(workflow.Nodes, *convertedNode)
 			nodeIdMap[n8nNode.ID] = convertedNode.ID
@@ -219,6 +261,7 @@ func (importer *N8nWorkflowImporter) convertNode(n8nNode N8nNodeData) (*model.No
 		Notes:       n8nNode.Notes,
 		Credentials: importer.convertCredentials(n8nNode.Credentials),
 	}
+	issues = append(issues, credentialIssues(n8nNode)...)
 
 	return node, issues
 }
@@ -406,15 +449,57 @@ func (importer *N8nWorkflowImporter) convertPosition(position []float64) []int {
 	return []int{0, 0}
 }
 
-func (importer *N8nWorkflowImporter) convertCredentials(creds map[string]string) map[string]model.Credential {
-	result := make(map[string]model.Credential)
-	for credType, credName := range creds {
+// convertCredentials keeps each reference's n8n credential ID, name and type.
+// At run time the engine looks a node's credentials up by ID and passes their
+// fields to the node as "<credentialType>_<field>" parameters, so a credential
+// created in m9m with the same ID and type is used without editing the
+// workflow.
+func (importer *N8nWorkflowImporter) convertCredentials(creds map[string]N8nCredentialRef) map[string]model.Credential {
+	if len(creds) == 0 {
+		return nil
+	}
+	result := make(map[string]model.Credential, len(creds))
+	for credType, ref := range creds {
 		result[credType] = model.Credential{
-			Name: credName,
+			ID:   ref.ID,
+			Name: ref.Name,
 			Type: credType,
 		}
 	}
 	return result
+}
+
+// credentialIssues tells the user which credentials an imported node needs,
+// since n8n exports carry only references, not the secrets.
+func credentialIssues(n8nNode N8nNodeData) []ConversionIssue {
+	credTypes := make([]string, 0, len(n8nNode.Credentials))
+	for credType := range n8nNode.Credentials {
+		credTypes = append(credTypes, credType)
+	}
+	sort.Strings(credTypes)
+
+	var issues []ConversionIssue
+	for _, credType := range credTypes {
+		ref := n8nNode.Credentials[credType]
+		if ref.ID == "" {
+			issues = append(issues, ConversionIssue{
+				Type:       "warning",
+				NodeID:     n8nNode.ID,
+				Field:      "credentials." + credType,
+				Message:    fmt.Sprintf("Credential '%s' (%s) is referenced by name only, so it cannot be resolved", ref.Name, credType),
+				Suggestion: "Create the credential in m9m and set its ID on this node",
+			})
+			continue
+		}
+		issues = append(issues, ConversionIssue{
+			Type:       "info",
+			NodeID:     n8nNode.ID,
+			Field:      "credentials." + credType,
+			Message:    fmt.Sprintf("Node needs credential '%s' (%s, id %s); n8n exports do not include its secrets", ref.Name, credType, ref.ID),
+			Suggestion: fmt.Sprintf("Create a %s credential with id %s in m9m", credType, ref.ID),
+		})
+	}
+	return issues
 }
 
 func (importer *N8nWorkflowImporter) convertSettings(settings map[string]interface{}) *model.WorkflowSettings {
@@ -534,9 +619,12 @@ func (importer *N8nWorkflowImporter) ExportWorkflow(workflow *model.Workflow) ([
 	// Convert nodes
 	for _, node := range workflow.Nodes {
 		// Convert credentials
-		credMap := make(map[string]string)
-		for credType, cred := range node.Credentials {
-			credMap[credType] = cred.Name
+		var credMap map[string]N8nCredentialRef
+		if len(node.Credentials) > 0 {
+			credMap = make(map[string]N8nCredentialRef, len(node.Credentials))
+			for credType, cred := range node.Credentials {
+				credMap[credType] = N8nCredentialRef{ID: cred.ID, Name: cred.Name}
+			}
 		}
 
 		// Convert disabled

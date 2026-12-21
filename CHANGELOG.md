@@ -184,6 +184,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   sign-up only while the first account is still to be created.
 - The `deploy/` manifests started m9m with a `--mode` flag that does not exist; they now
   run `m9m serve`.
+- Importing an n8n export whose nodes use credentials no longer fails. n8n writes each
+  node credential as an `{"id", "name"}` object; the importer only accepted a name string.
+  Both forms are accepted now. The credential ID is kept, so a credential created in m9m
+  with the same ID and type is used by the imported node, and the import reports which
+  credentials to create ([#48](https://github.com/neul-labs/m9m/issues/48)).
 
 ### Planned for 0.3.0
 - **Workflow Editor**: Web-based visual workflow editor
