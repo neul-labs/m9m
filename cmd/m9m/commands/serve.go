@@ -223,7 +223,7 @@ func runServe(cmd *cobra.Command, args []string) {
 	logger.Printf("Started %d workers for job processing", serveWorkers)
 
 	// Initialize scheduler
-	sched := scheduler.NewWorkflowScheduler(eng)
+	sched := newServeScheduler(eng, store)
 	_ = sched.Start()
 	defer func() {
 		_ = sched.Stop()
@@ -331,4 +331,12 @@ func startMetricsServer(host string, port int, logger *log.Logger) {
 	if err := http.ListenAndServe(addr, router); err != nil {
 		logger.Printf("Metrics server error: %v", err)
 	}
+}
+
+// newServeScheduler creates the scheduler with the storage it loads
+// scheduled workflows from. Without storage every scheduled run fails.
+func newServeScheduler(eng engine.WorkflowEngine, store storage.WorkflowStorage) *scheduler.WorkflowScheduler {
+	sched := scheduler.NewWorkflowScheduler(eng)
+	sched.SetStorage(store)
+	return sched
 }

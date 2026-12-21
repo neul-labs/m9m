@@ -90,6 +90,7 @@ func main() {
 
 	// Initialize scheduler
 	sched := scheduler.NewWorkflowScheduler(eng)
+	sched.SetStorage(store)
 
 	// Determine plugin directory
 	pluginPath := *pluginDir
