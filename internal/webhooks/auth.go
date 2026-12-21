@@ -21,15 +21,15 @@ const (
 
 // n8n credential types used by the Webhook node's "authentication" option.
 const (
-	n8nBasicAuthCredential  = "httpBasicAuth"
-	n8nHeaderAuthCredential = "httpHeaderAuth"
+	n8nBasicAuthCredential  = "httpBasicAuth"  // #nosec G101 -- a credential type name, not a secret
+	n8nHeaderAuthCredential = "httpHeaderAuth" // #nosec G101 -- a credential type name, not a secret
 )
 
 // AuthData keys that point a webhook at a stored credential instead of
 // holding the expected values inline.
 const (
-	authDataCredentialID   = "credentialId"
-	authDataCredentialType = "credentialType"
+	authDataCredentialID   = "credentialId"   // #nosec G101 -- a map key, not a secret
+	authDataCredentialType = "credentialType" // #nosec G101 -- a map key, not a secret
 )
 
 // CredentialLookup returns a stored credential by ID. storage.WorkflowStorage
