@@ -58,17 +58,9 @@ func (w *WebhookNode) Execute(inputData []model.DataItem, nodeParams map[string]
 			"path":    path,
 		}
 
-		// Process authentication if configured
-		authType, _ := nodeParams["authentication"].(string)
-		if authType != "" {
-			authenticated, err := w.validateAuthentication(item.JSON, nodeParams)
-			if err != nil {
-				return nil, fmt.Errorf("webhook authentication failed: %w", err)
-			}
-			if !authenticated {
-				return nil, fmt.Errorf("webhook authentication failed: invalid credentials")
-			}
-		}
+		// Authentication is enforced by the HTTP webhook handler
+		// (internal/webhooks) before the workflow runs, using the node's
+		// stored credential. The node itself does not re-check it.
 
 		outputItem := model.DataItem{
 			JSON: webhookData,
@@ -78,67 +70,6 @@ func (w *WebhookNode) Execute(inputData []model.DataItem, nodeParams map[string]
 	}
 
 	return outputData, nil
-}
-
-// validateAuthentication validates webhook authentication
-func (w *WebhookNode) validateAuthentication(requestData map[string]interface{}, nodeParams map[string]interface{}) (bool, error) {
-	authType, _ := nodeParams["authentication"].(string)
-
-	switch authType {
-	case "basicAuth":
-		// Basic Auth validation
-		return w.validateBasicAuth(requestData, nodeParams)
-	case "headerAuth":
-		// Header-based authentication
-		return w.validateHeaderAuth(requestData, nodeParams)
-	case "none":
-		return true, nil
-	default:
-		return true, nil // No authentication required
-	}
-}
-
-// validateBasicAuth validates basic authentication
-func (w *WebhookNode) validateBasicAuth(requestData map[string]interface{}, nodeParams map[string]interface{}) (bool, error) {
-	headers, ok := requestData["headers"].(map[string]interface{})
-	if !ok {
-		return false, fmt.Errorf("no headers found in request")
-	}
-
-	authHeader, ok := headers["authorization"].(string)
-	if !ok {
-		return false, fmt.Errorf("no authorization header found")
-	}
-
-	if !strings.HasPrefix(strings.ToLower(authHeader), "basic ") {
-		return false, fmt.Errorf("invalid authorization header format")
-	}
-
-	// In a real implementation, you would decode and validate the credentials
-	// For now, we'll assume valid if the header is present
-	return true, nil
-}
-
-// validateHeaderAuth validates header-based authentication
-func (w *WebhookNode) validateHeaderAuth(requestData map[string]interface{}, nodeParams map[string]interface{}) (bool, error) {
-	headers, ok := requestData["headers"].(map[string]interface{})
-	if !ok {
-		return false, fmt.Errorf("no headers found in request")
-	}
-
-	headerName, _ := nodeParams["headerName"].(string)
-	expectedValue, _ := nodeParams["headerValue"].(string)
-
-	if headerName == "" {
-		return false, fmt.Errorf("header name not configured")
-	}
-
-	headerValue, ok := headers[strings.ToLower(headerName)].(string)
-	if !ok {
-		return false, fmt.Errorf("required header %s not found", headerName)
-	}
-
-	return headerValue == expectedValue, nil
 }
 
 // ValidateParameters validates Webhook node parameters

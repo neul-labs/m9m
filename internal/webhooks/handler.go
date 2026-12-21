@@ -1,7 +1,6 @@
 package webhooks
 
 import (
-	"crypto/subtle"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -205,66 +204,18 @@ func (h *Handler) parseRequest(r *http.Request) (*WebhookRequest, error) {
 	return request, nil
 }
 
+// authenticateRequest checks r against the webhook's configured auth. It
+// fails closed: a webhook whose auth is enabled but has no usable expected
+// credential rejects every request and logs a configuration error.
 func (h *Handler) authenticateRequest(r *http.Request, webhook *Webhook) error {
-	switch webhook.AuthType {
-	case "none", "":
-		return nil
-
-	case "basic":
-		// Basic authentication
-		username, password, ok := r.BasicAuth()
-		if !ok {
-			return fmt.Errorf("basic auth required")
+	req, err := resolveAuthRequirement(webhook, h.manager.credentialLookup())
+	if err != nil {
+		if isAuthConfigError(err) {
+			log.Printf("ERROR: webhook configuration: %v", err)
 		}
-
-		expectedUsername := getAuthData(webhook.AuthData, "username", "")
-		expectedPassword := getAuthData(webhook.AuthData, "password", "")
-
-		// SECURITY: Use constant-time comparison to prevent timing attacks
-		usernameMatch := subtle.ConstantTimeCompare([]byte(username), []byte(expectedUsername)) == 1
-		passwordMatch := subtle.ConstantTimeCompare([]byte(password), []byte(expectedPassword)) == 1
-
-		if !usernameMatch || !passwordMatch {
-			return fmt.Errorf("invalid credentials")
-		}
-
-	case "apiKey":
-		// API key authentication
-		// SECURITY: Only accept API key from header, NOT from query parameters
-		// Query parameters are logged in server logs, browser history, proxy caches, and referrer headers
-		apiKey := r.Header.Get("X-API-Key")
-		if apiKey == "" {
-			// SECURITY: Log warning but don't accept query parameter API keys
-			if r.URL.Query().Get("apiKey") != "" {
-				log.Printf("SECURITY WARNING: API key provided in query parameter (rejected). Use X-API-Key header instead.")
-			}
-			return fmt.Errorf("API key required in X-API-Key header")
-		}
-
-		expectedKey := getAuthData(webhook.AuthData, "apiKey", "")
-
-		// SECURITY: Use constant-time comparison to prevent timing attacks
-		if subtle.ConstantTimeCompare([]byte(apiKey), []byte(expectedKey)) != 1 {
-			return fmt.Errorf("invalid API key")
-		}
-
-	case "header":
-		// Custom header authentication
-		headerName := getAuthData(webhook.AuthData, "headerName", "Authorization")
-		headerValue := getAuthData(webhook.AuthData, "headerValue", "")
-
-		actualValue := r.Header.Get(headerName)
-
-		// SECURITY: Use constant-time comparison to prevent timing attacks
-		if subtle.ConstantTimeCompare([]byte(actualValue), []byte(headerValue)) != 1 {
-			return fmt.Errorf("invalid header authentication")
-		}
-
-	default:
-		return fmt.Errorf("unsupported auth type: %s", webhook.AuthType)
+		return err
 	}
-
-	return nil
+	return req.checkRequest(r)
 }
 
 func (h *Handler) sendResponse(w http.ResponseWriter, response *WebhookResponse) {
