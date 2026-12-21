@@ -172,6 +172,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   only delete their own API keys; API key hashes are no longer returned by the API.
 
 ### Fixed
+- Each sign-in gets its own session token. Two sign-ins by the same user in the same
+  second used to get identical tokens and share one session, so signing out of one
+  signed out the other. Tokens now carry a random `jti`.
 - Auth routes are served under `/api/v1/auth/` (`login`, `register`, `logout`, `me`,
   `change-password`, `invites/accept`), matching the web UI. Sign-up no longer returns
   `404` ([#1](https://github.com/neul-labs/m9m/issues/1)).
