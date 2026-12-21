@@ -143,7 +143,7 @@ Supported platforms: macOS (Intel + Apple Silicon), Linux (AMD64 + ARM64), Windo
 ## Use cases
 
 ### AI agent orchestration
-Run Claude Code, Codex, or Aider in sandboxed environments with resource limits and namespace isolation. Chain multiple AI models, add human-review steps, route by sentiment. See [docs/nodes/cli.md](docs/nodes/cli.md).
+Run Claude Code, Codex, or Aider in sandboxed environments with resource limits and namespace isolation. Chain multiple AI models, add human-review steps, route by sentiment. See [CLI nodes](documentation/docs/nodes/cli.md).
 
 ### Data operations
 Sync databases on a schedule with conflict resolution. Merge reports from multiple SaaS sources into a single dashboard. Clean and validate incoming data before it hits production tables.
