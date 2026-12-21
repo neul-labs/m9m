@@ -1,0 +1,96 @@
+{
+  "name": "Order status router",
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "6f1c2a1e-6c35-4c8e-9a51-0b7f3b1d2e01",
+      "name": "When clicking ‘Test workflow’",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [240, 300]
+    },
+    {
+      "parameters": {
+        "values": {
+          "string": [
+            { "name": "status", "value": "shipped" }
+          ]
+        },
+        "options": {}
+      },
+      "id": "a3d9b7c4-1f2e-4b6a-8c0d-2e4f6a8b0c02",
+      "name": "Prepare Order",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 2,
+      "position": [460, 300]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "string": [
+            { "value1": "={{ $json.status }}", "value2": "shipped" }
+          ]
+        }
+      },
+      "id": "c5e1f3a7-9b2d-4d8e-a6f0-4b8c0e2a4c03",
+      "name": "Is Shipped?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 1,
+      "position": [680, 300]
+    },
+    {
+      "parameters": {},
+      "id": "e7a3b5c9-3d4f-4fa0-b2c4-6d8e0a2c4e04",
+      "name": "Notify Customer",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [900, 200]
+    },
+    {
+      "parameters": {},
+      "id": "09b5d7e1-5f6a-4b2c-94e6-8f0a2c4e6a05",
+      "name": "Log Pending",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [900, 400]
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "When clicking ‘Test workflow’": {
+      "main": [
+        [
+          { "node": "Prepare Order", "type": "main", "index": 0 }
+        ]
+      ]
+    },
+    "Prepare Order": {
+      "main": [
+        [
+          { "node": "Is Shipped?", "type": "main", "index": 0 }
+        ]
+      ]
+    },
+    "Is Shipped?": {
+      "main": [
+        [
+          { "node": "Notify Customer", "type": "main", "index": 0 }
+        ],
+        [
+          { "node": "Log Pending", "type": "main", "index": 0 }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "1d0f6c3e-2b4a-4e8c-9f1a-3c5e7a9b1d06",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "4b8e2f6a0c1d3e5f7a9b1c3d5e7f9a1b3c5d7e9f1a3b5c7d9e1f3a5b7c9d1e3f"
+  },
+  "id": "Xq2mT9vLk3RwP8sN",
+  "tags": []
+}
