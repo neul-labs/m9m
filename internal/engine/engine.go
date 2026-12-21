@@ -190,9 +190,15 @@ func (e *workflowEngineImpl) ExecuteWorkflowWithContext(ctx context.Context, wor
 	startingNodes := e.findStartingNodes(workflow)
 
 	// Set input data for starting nodes
+	isStartingNode := make(map[string]bool, len(startingNodes))
 	for _, nodeName := range startingNodes {
 		nodeResults[nodeName] = inputData
+		isStartingNode[nodeName] = true
 	}
+
+	// lastRan is the last node that ran (or passed its input through
+	// because it is disabled); its output is the workflow result.
+	lastRan := ""
 
 	// Execute each node in order
 	for _, nodeName := range executionOrder {
@@ -206,6 +212,32 @@ func (e *workflowEngineImpl) ExecuteWorkflowWithContext(ctx context.Context, wor
 		node := nodeMap[nodeName]
 		if node == nil {
 			return nil, fmt.Errorf("node %s not found in workflow", nodeName)
+		}
+
+		// As in n8n, a node whose incoming connections carried no items
+		// does not run, so neither does anything downstream of it. This
+		// is how IF and Switch stop the branches they did not take.
+		if !isStartingNode[nodeName] && len(nodeResults[nodeName]) == 0 {
+			continue
+		}
+
+		// As in n8n, a disabled node does not run: its input is passed
+		// through unchanged to its first output.
+		if node.Disabled != nil && *node.Disabled {
+			passThrough := nodeResults[nodeName]
+			if passThrough == nil {
+				passThrough = []model.DataItem{{JSON: make(map[string]interface{})}}
+			}
+			nodeResults[nodeName] = passThrough
+			lastRan = nodeName
+			routed, err := connections.RouteOutputs(nodeName, workflow, [][]model.DataItem{passThrough})
+			if err != nil {
+				return nil, fmt.Errorf("error routing data from node %s: %w", node.Name, err)
+			}
+			for targetNode, data := range routed {
+				nodeResults[targetNode] = append(nodeResults[targetNode], data...)
+			}
+			continue
 		}
 
 		// Get the executor for this node type
@@ -222,7 +254,7 @@ func (e *workflowEngineImpl) ExecuteWorkflowWithContext(ctx context.Context, wor
 		// Get input data for this node
 		inputDataForNode := nodeResults[nodeName]
 		if inputDataForNode == nil {
-			// No specific input data, use empty input
+			// A starting node with no input data gets one empty item
 			inputDataForNode = []model.DataItem{{JSON: make(map[string]interface{})}}
 		}
 
@@ -256,6 +288,7 @@ func (e *workflowEngineImpl) ExecuteWorkflowWithContext(ctx context.Context, wor
 				outputData = append(outputData, out...)
 			}
 			nodeResults[nodeName] = outputData
+			lastRan = nodeName
 			routedData, err = connections.RouteOutputs(nodeName, workflow, outputs)
 			if err != nil {
 				return nil, fmt.Errorf("error routing data from node %s: %w", node.Name, err)
@@ -271,6 +304,7 @@ func (e *workflowEngineImpl) ExecuteWorkflowWithContext(ctx context.Context, wor
 
 			// Store output data for this node
 			nodeResults[nodeName] = outputData
+			lastRan = nodeName
 
 			// Route data to connected nodes
 			routedData, err = e.connectionRouter.RouteData(nodeName, workflow, outputData)
@@ -290,11 +324,10 @@ func (e *workflowEngineImpl) ExecuteWorkflowWithContext(ctx context.Context, wor
 		}
 	}
 
-	// Return the result from the last node in execution order
+	// Return the result from the last node that ran
 	var finalResult []model.DataItem
-	if len(executionOrder) > 0 {
-		lastNodeName := executionOrder[len(executionOrder)-1]
-		finalResult = nodeResults[lastNodeName]
+	if lastRan != "" {
+		finalResult = nodeResults[lastRan]
 	}
 
 	return &ExecutionResult{

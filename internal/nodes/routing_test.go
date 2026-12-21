@@ -170,3 +170,65 @@ func TestRouteOutputs(t *testing.T) {
 	_, err = connections.RouteOutputs("src", nil, outputs)
 	assert.Error(t, err)
 }
+
+func (r *recorder) ran(label string) bool {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	_, ok := r.got[label]
+	return ok
+}
+
+func TestRouting_BranchWithNoItemsDoesNotRun(t *testing.T) {
+	eng, rec := newRoutingEngine(t)
+	wf := &model.Workflow{
+		Name: "if-stops-branch",
+		Nodes: []model.Node{
+			recNode("Input"),
+			{Name: "IF", Type: "n8n-nodes-base.if", Parameters: map[string]interface{}{
+				"conditions": []interface{}{map[string]interface{}{"leftValue": "$json.n", "operator": "greaterThan", "rightValue": 10}},
+			}},
+			recNode("Big"),
+			recNode("Small"),
+			recNode("After Small"),
+		},
+		Connections: map[string]model.Connections{
+			"Input": {Main: [][]model.Connection{link("IF")}},
+			"IF":    {Main: [][]model.Connection{link("Big"), link("Small")}},
+			"Small": {Main: [][]model.Connection{link("After Small")}},
+		},
+	}
+
+	result, err := eng.ExecuteWorkflow(wf, items(20, 30))
+	require.NoError(t, err)
+	require.NoError(t, result.Error)
+	assert.Equal(t, []interface{}{20.0, 30.0}, rec.values("Big", "n"))
+	assert.False(t, rec.ran("Small"), "the false branch received no items and must not run")
+	assert.False(t, rec.ran("After Small"), "nodes after a branch that did not run must not run")
+	assert.Equal(t, items(20, 30), result.Data, "the result comes from the last node that ran")
+}
+
+func TestRouting_DisabledNodePassesInputThrough(t *testing.T) {
+	eng, rec := newRoutingEngine(t)
+	disabled := true
+	wf := &model.Workflow{
+		Name: "disabled-node",
+		Nodes: []model.Node{
+			recNode("Input"),
+			{Name: "Turned off", Type: "test.recorder", Disabled: &disabled, Parameters: map[string]interface{}{"label": "Turned off"}},
+			// A disabled node of a type m9m does not know is not looked up.
+			{Name: "Unknown and off", Type: "n8n-nodes-base.notInM9m", Disabled: &disabled},
+			recNode("After"),
+		},
+		Connections: map[string]model.Connections{
+			"Input":           {Main: [][]model.Connection{link("Turned off")}},
+			"Turned off":      {Main: [][]model.Connection{link("Unknown and off")}},
+			"Unknown and off": {Main: [][]model.Connection{link("After")}},
+		},
+	}
+
+	result, err := eng.ExecuteWorkflow(wf, items(1, 2))
+	require.NoError(t, err)
+	require.NoError(t, result.Error)
+	assert.False(t, rec.ran("Turned off"), "a disabled node must not run")
+	assert.Equal(t, []interface{}{1.0, 2.0}, rec.values("After", "n"))
+}
