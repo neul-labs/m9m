@@ -5,6 +5,11 @@ All notable changes to m9m will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Changed
+- Webhooks reject every request when authentication is enabled but no credential is configured, and workflow Webhook nodes now use their `httpBasicAuth` / `httpHeaderAuth` credential (n8n's `basicAuth` / `headerAuth`) ([#55](https://github.com/neul-labs/m9m/pull/55)).
+
 ## [0.1.0-beta.1] - 2024-01-22
 
 ### Added
