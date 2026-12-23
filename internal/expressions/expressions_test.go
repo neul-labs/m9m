@@ -525,6 +525,41 @@ func TestEvaluationUsesCurrentItem(t *testing.T) {
 	}
 }
 
+// TestStringAndArrayFunctions checks the functions that accept a string or an
+// array. Extensions are registered in random order, so each expression is
+// evaluated in several runtimes.
+func TestStringAndArrayFunctions(t *testing.T) {
+	tests := []struct {
+		expression string
+		expected   interface{}
+	}{
+		{"{{ includes('hello', 'ell') }}", true},
+		{"{{ includes('hello', 'x') }}", false},
+		{"{{ includes(['a', 'b'], 'b') }}", true},
+		{"{{ includes(['ab'], 'a') }}", false},
+		{"{{ indexOf('hello', 'l') }}", 2},
+		{"{{ indexOf('hello', 'l', 3) }}", 3},
+		{"{{ indexOf(['a', 'b'], 'b') }}", 1},
+		{"{{ slice('hello', 1, 3) }}", "el"},
+		{"{{ slice([1, 2, 3], 1) }}", []interface{}{2, 3}},
+	}
+
+	for _, test := range tests {
+		t.Run(test.expression, func(t *testing.T) {
+			for i := 0; i < 20; i++ {
+				evaluator := NewGojaExpressionEvaluator(DefaultEvaluatorConfig())
+				result, err := evaluator.EvaluateExpression(test.expression, createTestContext(nil))
+				if err != nil {
+					t.Fatalf("Expression failed: %v", err)
+				}
+				if !deepEqual(result, test.expected) {
+					t.Fatalf("Expected %v, got %v in runtime %d", test.expected, result, i)
+				}
+			}
+		})
+	}
+}
+
 // TestCaching tests compiled program caching
 func TestCaching(t *testing.T) {
 	config := DefaultEvaluatorConfig()
