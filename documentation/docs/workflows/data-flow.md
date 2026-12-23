@@ -135,7 +135,7 @@ Input:  [{json: {items: [1, 2, 3]}}]
                     ↓
              Item Lists (split)
                     ↓
-Output: [{json: {value: 1}}, {json: {value: 2}}, {json: {value: 3}}]
+Output: [{json: {items: 1}}, {json: {items: 2}}, {json: {items: 3}}]
 ```
 
 ## Accessing Data
