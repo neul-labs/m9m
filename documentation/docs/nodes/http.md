@@ -25,9 +25,9 @@ Make HTTP requests to external APIs and services. Supports all HTTP methods, cus
 | Parameter | Type | Required | Default | Description |
 |-----------|------|----------|---------|-------------|
 | `url` | string | Yes | - | Target URL (supports expressions) |
-| `method` | string | No | `GET` | HTTP method |
+| `method` | string | No | `GET` | HTTP method, in any case |
 | `headers` | object | No | `{}` | Request headers |
-| `body` | string/object | No | - | Request body |
+| `body` | string/object | No | - | Request body, sent with `POST`, `PUT`, `PATCH` and `DELETE` |
 | `authentication` | string | No | `none` | Auth type |
 
 ### HTTP Methods
