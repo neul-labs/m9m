@@ -39,21 +39,13 @@ func DefaultEvaluatorConfig() *EvaluatorConfig {
 	}
 }
 
-// ExpressionCache manages caching of compiled expressions and results
+// ExpressionCache manages caching of compiled expressions. Results are not cached:
+// they depend on the current item, the clock, variables and other nodes' output.
 type ExpressionCache struct {
 	compiledPrograms map[string]*goja.Program
-	executionResults map[string]*CachedResult
 	mutex           sync.RWMutex
 	maxSize         int
 	stats           *CacheStats
-}
-
-// CachedResult represents a cached expression evaluation result
-type CachedResult struct {
-	Value     interface{}
-	Timestamp time.Time
-	HitCount  int64
-	ContextKey string
 }
 
 // CacheStats provides statistics about cache performance
@@ -85,7 +77,6 @@ func NewGojaExpressionEvaluator(config *EvaluatorConfig) *GojaExpressionEvaluato
 func NewExpressionCache(maxSize int) *ExpressionCache {
 	return &ExpressionCache{
 		compiledPrograms: make(map[string]*goja.Program),
-		executionResults: make(map[string]*CachedResult),
 		maxSize:         maxSize,
 		stats:           &CacheStats{},
 	}
@@ -111,21 +102,11 @@ func (e *GojaExpressionEvaluator) EvaluateExpression(
 		}
 	}
 
-	// 2. Check result cache if enabled
-	if e.config.EnableCaching {
-		cacheKey := e.getCacheKey(parsed.JavaScriptCode, context)
-		if cached := e.cache.Get(cacheKey); cached != nil {
-			e.cache.stats.Hits++
-			return cached.Value, nil
-		}
-		e.cache.stats.Misses++
-	}
-
-	// 3. Get runtime from pool
+	// 2. Get runtime from pool
 	runtime := e.runtimePool.Get()
 	defer e.runtimePool.Put(runtime)
 
-	// 4. Create data proxy and set context
+	// 3. Create data proxy and set context
 	proxy := NewWorkflowDataProxy(context, runtime.vm)
 	err = proxy.Setup(runtime.vm)
 	if err != nil {
@@ -140,7 +121,7 @@ func (e *GojaExpressionEvaluator) EvaluateExpression(
 	}
 	runtime.SetContextVariable("this", proxy.CreateJavaScriptProxy())
 
-	// 5. Execute the expression with timeout
+	// 4. Execute the expression with timeout
 	result, err := e.executeWithRuntime(runtime, parsed.JavaScriptCode)
 	if err != nil {
 		return nil, &ExpressionError{
@@ -153,16 +134,10 @@ func (e *GojaExpressionEvaluator) EvaluateExpression(
 		}
 	}
 
-	// 6. Normalize result types for n8n compatibility (disabled for testing)
+	// 5. Normalize result types for n8n compatibility (disabled for testing)
 	// result = e.normalizeResult(result)
 
-	// 7. Cache the result if enabled
-	if e.config.EnableCaching {
-		cacheKey := e.getCacheKey(parsed.JavaScriptCode, context)
-		e.cache.Set(cacheKey, result, proxy.GetCacheKey())
-	}
-
-	// 8. Update statistics
+	// 6. Update statistics
 	e.cache.stats.ExecutionTime += time.Since(startTime)
 
 	return result, nil
@@ -223,24 +198,6 @@ func (e *GojaExpressionEvaluator) executeWithRuntime(runtime *SecureGojaRuntime,
 
 	// Execute with timeout
 	return runtime.ExecuteWithTimeout(jsCode, e.config.ExecutionTimeout)
-}
-
-// getCacheKey generates a cache key for expression results
-func (e *GojaExpressionEvaluator) getCacheKey(jsCode string, context *ExpressionContext) string {
-	// Include a pointer to the input data item to avoid returning cached results
-	// when the same expression is evaluated against different data items
-	var dataPtr string
-	if len(context.ConnectionInputData) > 0 {
-		dataPtr = fmt.Sprintf("%p", &context.ConnectionInputData[0])
-	}
-	return fmt.Sprintf("%s:%s:%d:%d:%s:%s",
-		jsCode,
-		context.ActiveNodeName,
-		context.RunIndex,
-		context.ItemIndex,
-		string(context.Mode),
-		dataPtr,
-	)
 }
 
 // ResolveParameterValue resolves a parameter value, evaluating expressions if needed
@@ -325,47 +282,18 @@ func (e *GojaExpressionEvaluator) ValidateExpression(expression string) error {
 
 // Cache methods
 
-// Get retrieves a cached result
-func (c *ExpressionCache) Get(key string) *CachedResult {
-	c.mutex.RLock()
-	defer c.mutex.RUnlock()
-
-	if result, exists := c.executionResults[key]; exists {
-		// Check if result is not too old (1 hour)
-		if time.Since(result.Timestamp) < time.Hour {
-			result.HitCount++
-			return result
-		}
-		// Remove expired entry
-		delete(c.executionResults, key)
-	}
-
-	return nil
-}
-
-// Set stores a result in the cache
-func (c *ExpressionCache) Set(key string, value interface{}, contextKey string) {
+// GetCompiledProgram retrieves a compiled program from cache
+func (c *ExpressionCache) GetCompiledProgram(jsCode string) *goja.Program {
 	c.mutex.Lock()
 	defer c.mutex.Unlock()
 
-	// Check cache size and evict if necessary
-	if len(c.executionResults) >= c.maxSize {
-		c.evictOldest()
+	program, exists := c.compiledPrograms[jsCode]
+	if exists {
+		c.stats.Hits++
+	} else {
+		c.stats.Misses++
 	}
-
-	c.executionResults[key] = &CachedResult{
-		Value:      value,
-		Timestamp:  time.Now(),
-		HitCount:   0,
-		ContextKey: contextKey,
-	}
-}
-
-// GetCompiledProgram retrieves a compiled program from cache
-func (c *ExpressionCache) GetCompiledProgram(jsCode string) *goja.Program {
-	c.mutex.RLock()
-	defer c.mutex.RUnlock()
-	return c.compiledPrograms[jsCode]
+	return program
 }
 
 // SetCompiledProgram stores a compiled program in cache
@@ -380,29 +308,12 @@ func (c *ExpressionCache) SetCompiledProgram(jsCode string, program *goja.Progra
 	c.compiledPrograms[jsCode] = program
 }
 
-// evictOldest removes the oldest cache entry
-func (c *ExpressionCache) evictOldest() {
-	var oldestKey string
-	var oldestTime time.Time
-
-	for key, entry := range c.executionResults {
-		if oldestKey == "" || entry.Timestamp.Before(oldestTime) {
-			oldestKey = key
-			oldestTime = entry.Timestamp
-		}
-	}
-
-	if oldestKey != "" {
-		delete(c.executionResults, oldestKey)
-		c.stats.Evictions++
-	}
-}
-
 // evictOldestProgram removes the oldest compiled program
 func (c *ExpressionCache) evictOldestProgram() {
 	// Simple strategy: remove first found (could be improved with LRU)
 	for key := range c.compiledPrograms {
 		delete(c.compiledPrograms, key)
+		c.stats.Evictions++
 		break
 	}
 }
@@ -419,7 +330,6 @@ func (c *ExpressionCache) GetStats() map[string]interface{} {
 	}
 
 	return map[string]interface{}{
-		"resultCacheSize":     len(c.executionResults),
 		"programCacheSize":    len(c.compiledPrograms),
 		"maxSize":            c.maxSize,
 		"hits":               c.stats.Hits,
@@ -437,7 +347,6 @@ func (c *ExpressionCache) Clear() {
 	defer c.mutex.Unlock()
 
 	c.compiledPrograms = make(map[string]*goja.Program)
-	c.executionResults = make(map[string]*CachedResult)
 	c.stats = &CacheStats{}
 }
 

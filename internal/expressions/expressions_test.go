@@ -499,13 +499,33 @@ func TestPerformance(t *testing.T) {
 	avgTime := duration / time.Duration(iterations)
 	t.Logf("Average expression evaluation time: %v", avgTime)
 
-	// Performance should be under 1ms per expression for simple cases
-	if avgTime > time.Millisecond {
+	// Every evaluation runs in a fresh runtime, and CI uses the race detector, which
+	// slows this down several times. The limit only catches large regressions.
+	if avgTime > 10*time.Millisecond {
 		t.Errorf("Expression evaluation too slow: %v per expression", avgTime)
 	}
 }
 
-// TestCaching tests expression result caching
+// TestEvaluationUsesCurrentItem reuses one slice for different items, which is what
+// happens when the garbage collector hands a freed slice's address to a later item.
+func TestEvaluationUsesCurrentItem(t *testing.T) {
+	evaluator := NewGojaExpressionEvaluator(DefaultEvaluatorConfig())
+	context := createTestContext(nil)
+
+	for _, name := range []string{"first", "second"} {
+		context.ConnectionInputData[0] = model.DataItem{JSON: map[string]interface{}{"name": name}}
+
+		result, err := evaluator.EvaluateExpression("{{ $json.name }}", context)
+		if err != nil {
+			t.Fatalf("Evaluation failed: %v", err)
+		}
+		if result != name {
+			t.Errorf("Expected %q, got %v", name, result)
+		}
+	}
+}
+
+// TestCaching tests compiled program caching
 func TestCaching(t *testing.T) {
 	config := DefaultEvaluatorConfig()
 	config.EnableCaching = true

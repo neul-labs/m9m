@@ -545,12 +545,6 @@ func (p *WorkflowDataProxy) getPairedItemData(nodeName string, itemIndex int) go
 	return goja.Undefined()
 }
 
-// GetCacheKey returns a cache key for this proxy context
-func (p *WorkflowDataProxy) GetCacheKey() string {
-	return fmt.Sprintf("%s:%d:%d:%s",
-		p.activeNodeName, p.runIndex, p.itemIndex, string(p.mode))
-}
-
 // Setup configures all n8n context variables in the JavaScript runtime
 func (p *WorkflowDataProxy) Setup(vm *goja.Runtime) error {
 	// Set up $json variable
