@@ -1,0 +1,59 @@
+name: Bug report
+description: Something in m9m does not work as documented, or an n8n workflow behaves differently
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting. Remove credentials, tokens and personal data from any workflow JSON you paste.
+        Security issues go through private vulnerability reporting, not here (see SECURITY.md).
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you ran, what you expected, and what you got instead.
+    validations:
+      required: true
+  - type: textarea
+    id: repro
+    attributes:
+      label: Minimal reproduction
+      description: The command you ran and the smallest workflow JSON that shows the problem. If it works in n8n, say which n8n version.
+      render: json
+    validations:
+      required: true
+  - type: textarea
+    id: output
+    attributes:
+      label: Error output or logs
+      render: text
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options:
+        - n8n workflow import / compatibility
+        - Expressions ({{ }} / $json / $node)
+        - A specific node
+        - Engine / execution / routing
+        - CLI
+        - REST API / server / webhooks
+        - Scheduler / queue / workers
+        - MCP server
+        - Web UI
+        - Docs / examples
+        - Install / release / Docker
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: Output of `m9m version`, or the commit hash.
+    validations:
+      required: true
+  - type: input
+    id: env
+    attributes:
+      label: Environment
+      description: OS and architecture, Go version if built from source, storage backend (sqlite/postgres).

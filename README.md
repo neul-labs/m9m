@@ -273,7 +273,9 @@ cd m9m
 make deps && make test && make build
 ```
 
-See the [Contributing Guide](docs/CONTRIBUTING.md). Issues and discussions live on [GitHub](https://github.com/neul-labs/m9m/issues).
+New here? Pick a [good first issue](https://github.com/neul-labs/m9m/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22): each names the files to change and says what "Done when" means. Most are about n8n compatibility (missing nodes, parameters and expression behaviour), so n8n experience is the main thing you need. Comment "I'd like to take this" to claim one.
+
+See [CONTRIBUTING.md](CONTRIBUTING.md) for how claiming and reviews work, and the [developer guide](docs/CONTRIBUTING.md) for setup and node development. Questions go in [Discussions](https://github.com/neul-labs/m9m/discussions).
 
 ## Community
 

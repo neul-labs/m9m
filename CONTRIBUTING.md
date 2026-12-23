@@ -2,6 +2,18 @@
 
 Thanks for your interest in contributing. This project is part of an active development portfolio; APIs and behavior may change between releases. Issues and PRs are welcome.
 
+## Find and claim work
+
+- **Start here:** [good first issues](https://github.com/neul-labs/m9m/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22). Each one says why it matters, which files to change and what "Done when" means, including the test to add. Larger work is under [help wanted](https://github.com/neul-labs/m9m/issues?q=is%3Aissue+is%3Aopen+label%3A%22help+wanted%22).
+- Most m9m work is n8n compatibility: a missing n8n node, a node parameter m9m ignores, an expression that evaluates differently, or an exported n8n workflow that does not import. These issues carry `track: workflow-automation`. If you use n8n, you already know what "correct" looks like.
+- `agent-ready` means the issue alone is enough context for a coding agent (or for a person who likes a precise brief).
+- **To claim an issue, comment "I'd like to take this".** It is yours once you comment and nobody else has claimed it. If there is no pull request or update within 7 days, the issue is released and someone else may pick it up; just comment again if you need more time.
+- One issue per pull request, linked with `Fixes #N`. Small pull requests are reviewed and merged fastest.
+- Run what CI runs before you push: `gofmt -l .` (must print nothing), `go vet ./...`, `go test ./...` (CI adds `-race`), and `npm --prefix web run build` if you touched `web/`.
+- New behaviour needs a test. Bug fixes need a test that failed before the fix. For n8n compatibility, add the smallest exported n8n workflow JSON that shows the behaviour as a test fixture.
+- Your merged pull requests count towards a profile on [Neul Labs talent](https://github.com/neul-labs/talent), the directory of people with merged work in neul-labs, where clients and employers look for contributors.
+- The organization-wide guide is [neul-labs/.github CONTRIBUTING.md](https://github.com/neul-labs/.github/blob/main/CONTRIBUTING.md); this file takes precedence where they differ.
+
 ## Reporting issues
 
 When opening an issue, please include:
