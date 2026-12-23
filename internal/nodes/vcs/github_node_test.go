@@ -725,6 +725,133 @@ func TestGitHubNode_Execute_MultipleInputItems(t *testing.T) {
 	assert.Equal(t, 3, callCount)
 }
 
+func TestGitHubNode_Execute_ResponseShapes(t *testing.T) {
+	tests := []struct {
+		name      string
+		resource  string
+		operation string
+		wantPath  string
+		status    int
+		body      string
+		want      []map[string]interface{}
+		wantErr   string
+	}{
+		{
+			name: "issue list gives one item per issue", resource: "issue", operation: "list",
+			wantPath: "/repos/testowner/test-repo/issues", status: http.StatusOK,
+			body: `[{"number": 1, "title": "First"}, {"number": 2, "title": "Second"}]`,
+			want: []map[string]interface{}{
+				{"number": float64(1), "title": "First"},
+				{"number": float64(2), "title": "Second"},
+			},
+		},
+		{
+			name: "pull request list", resource: "pullRequest", operation: "list",
+			wantPath: "/repos/testowner/test-repo/pulls", status: http.StatusOK,
+			body: `[{"number": 3}]`,
+			want: []map[string]interface{}{{"number": float64(3)}},
+		},
+		{
+			name: "repository list", resource: "repository", operation: "list",
+			wantPath: "/users/testowner/repos", status: http.StatusOK,
+			body: `[{"name": "a"}, {"name": "b"}]`,
+			want: []map[string]interface{}{{"name": "a"}, {"name": "b"}},
+		},
+		{
+			name: "empty list gives no items", resource: "issue", operation: "list",
+			wantPath: "/repos/testowner/test-repo/issues", status: http.StatusOK,
+			body: `[]`,
+			want: []map[string]interface{}{},
+		},
+		{
+			name: "repository get gives one item", resource: "repository", operation: "get",
+			wantPath: "/repos/testowner/test-repo", status: http.StatusOK,
+			body: `{"name": "test-repo"}`,
+			want: []map[string]interface{}{{"name": "test-repo"}},
+		},
+		{
+			name: "no content", resource: "repository", operation: "get",
+			wantPath: "/repos/testowner/test-repo", status: http.StatusNoContent,
+			want: []map[string]interface{}{{"success": true}},
+		},
+		{
+			name: "body that is not JSON", resource: "repository", operation: "get",
+			wantPath: "/repos/testowner/test-repo", status: http.StatusOK,
+			body:    "<html>sign in</html>",
+			wantErr: "not JSON",
+		},
+		{
+			name: "list element that is not an object", resource: "issue", operation: "list",
+			wantPath: "/repos/testowner/test-repo/issues", status: http.StatusOK,
+			body:    `["text"]`,
+			wantErr: "expected an object",
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				assert.Equal(t, tt.wantPath, r.URL.Path)
+				w.WriteHeader(tt.status)
+				_, _ = w.Write([]byte(tt.body))
+			}))
+			defer server.Close()
+
+			results, err := NewGitHubNode().Execute(
+				[]model.DataItem{{JSON: map[string]interface{}{}}},
+				map[string]interface{}{
+					"baseUrl":     server.URL + "/",
+					"resource":    tt.resource,
+					"operation":   tt.operation,
+					"owner":       "testowner",
+					"repository":  "test-repo",
+					"credentials": map[string]interface{}{"accessToken": "test-token"},
+				},
+			)
+			if tt.wantErr != "" {
+				require.Error(t, err)
+				assert.Contains(t, err.Error(), tt.wantErr)
+				return
+			}
+			require.NoError(t, err)
+			require.Len(t, results, len(tt.want))
+			for i, want := range tt.want {
+				assert.Equal(t, want, results[i].JSON)
+			}
+		})
+	}
+}
+
+func TestGitHubNode_getBaseURL(t *testing.T) {
+	tests := []struct {
+		name   string
+		params map[string]interface{}
+		want   string
+	}{
+		{name: "default", params: map[string]interface{}{}, want: "https://api.github.com"},
+		{name: "empty", params: map[string]interface{}{"baseUrl": " "}, want: "https://api.github.com"},
+		{name: "baseUrl", params: map[string]interface{}{"baseUrl": "https://git.example.com/api/v3/"}, want: "https://git.example.com/api/v3"},
+		{name: "injected credential server", params: map[string]interface{}{"server": "https://git.example.com/api/v3"}, want: "https://git.example.com/api/v3"},
+		{
+			name:   "credential server",
+			params: map[string]interface{}{"credentials": map[string]interface{}{"server": "https://git.example.com/api/v3"}},
+			want:   "https://git.example.com/api/v3",
+		},
+		{
+			name:   "baseUrl wins over server",
+			params: map[string]interface{}{"baseUrl": "https://one.example.com", "server": "https://two.example.com"},
+			want:   "https://one.example.com",
+		},
+	}
+
+	node := NewGitHubNode()
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			assert.Equal(t, tt.want, node.getBaseURL(tt.params))
+		})
+	}
+}
+
 func TestGitHubNode_getToken(t *testing.T) {
 	node := NewGitHubNode()
 

@@ -27,6 +27,7 @@ n8n-nodes-base.github
 | `operation` | string | Yes | Operation to perform |
 | `owner` | string | Depends | Repository owner |
 | `repository` | string | Depends | Repository name |
+| `baseUrl` | string | No | API base URL (default `https://api.github.com`). For GitHub Enterprise use `https://<host>/api/v3`, or set `server` in the credential |
 
 ### Resources & Operations
 
@@ -119,6 +120,10 @@ n8n-nodes-base.github
   }
 }
 ```
+
+### Output
+
+`get` operations output one item. `list` operations output one item per element, and none for an empty list. A response without a body outputs `{"success": true}`.
 
 ### Output Example
 
