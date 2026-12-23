@@ -58,6 +58,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Records created in the same clock tick no longer share an ID ([#36](https://github.com/neul-labs/m9m/pull/36)).
 - `m9m status` reports the real service state ([#18](https://github.com/neul-labs/m9m/pull/18)).
 - The MCP server reads a final request that has no trailing newline ([#23](https://github.com/neul-labs/m9m/pull/23)).
+- The Postgres, MySQL and SQLite nodes return an error for operations they do not support (`insert`, `update`, `delete` and others) instead of passing the input through as if it had been written, and run `executeQuery` when no operation is given ([#116](https://github.com/neul-labs/m9m/issues/116)).
 - Expressions no longer return another item's value, and `uuid()`, `now()` and other changing values are evaluated every time ([#82](https://github.com/neul-labs/m9m/issues/82)).
 
 ### Changed

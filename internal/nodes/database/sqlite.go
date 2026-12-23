@@ -48,29 +48,15 @@ func (s *SQLiteNode) ValidateParameters(params map[string]interface{}) error {
 		return s.CreateError("filename is required", nil)
 	}
 	
-	// Check if operation is provided
+	// Check that the operation is one the node can run
 	operation := s.GetStringParameter(params, "operation", "")
-	if operation == "" {
-		return s.CreateError("operation is required", nil)
+	if err := checkSQLOperation("SQLite", operation); err != nil {
+		return s.CreateError(err.Error(), nil)
 	}
-	
-	validOperations := map[string]bool{
-		"executeQuery": true,
-		"insert":       true,
-		"update":       true,
-		"delete":       true,
-	}
-	
-	if !validOperations[operation] {
-		return s.CreateError(fmt.Sprintf("invalid operation: %s", operation), nil)
-	}
-	
-	// For executeQuery operation, query is required
-	if operation == "executeQuery" {
-		query := s.GetStringParameter(params, "query", "")
-		if query == "" {
-			return s.CreateError("query is required for executeQuery operation", nil)
-		}
+
+	query := s.GetStringParameter(params, "query", "")
+	if query == "" {
+		return s.CreateError("query is required for executeQuery operation", nil)
 	}
 	
 	return nil
@@ -81,7 +67,13 @@ func (s *SQLiteNode) Execute(inputData []model.DataItem, nodeParams map[string]i
 	if len(inputData) == 0 {
 		return []model.DataItem{}, nil
 	}
-	
+
+	// Refuse an operation the node cannot run before connecting to the database
+	operation := s.GetStringParameter(nodeParams, "operation", "")
+	if err := checkSQLOperation("SQLite", operation); err != nil {
+		return nil, s.CreateError(err.Error(), nil)
+	}
+
 	// Get filename parameter
 	filename := s.GetStringParameter(nodeParams, "filename", "")
 	
@@ -97,29 +89,15 @@ func (s *SQLiteNode) Execute(inputData []model.DataItem, nodeParams map[string]i
 		return nil, s.CreateError(fmt.Sprintf("failed to ping database: %v", err), nil)
 	}
 	
-	// Get operation
-	operation := s.GetStringParameter(nodeParams, "operation", "")
-	
 	// Process each input data item
 	result := make([]model.DataItem, len(inputData))
 	
 	for i, item := range inputData {
-		var newItem model.DataItem
-		
-		switch operation {
-		case "executeQuery":
-			queryResult, err := s.executeQuery(db, nodeParams, item)
-			if err != nil {
-				return nil, s.CreateError(fmt.Sprintf("failed to execute query: %v", err), nil)
-			}
-			newItem = queryResult
-			
-		default:
-			// For other operations, just pass through the data
-			newItem = item
+		queryResult, err := s.executeQuery(db, nodeParams, item)
+		if err != nil {
+			return nil, s.CreateError(fmt.Sprintf("failed to execute query: %v", err), nil)
 		}
-		
-		result[i] = newItem
+		result[i] = queryResult
 	}
 	
 	return result, nil
