@@ -124,18 +124,20 @@ Access environment variables:
 
 ### $now
 
-Current timestamp (ISO 8601):
+Current date and time, in the workflow's time zone or else the server's:
 
 ```javascript
-{{ $now }}  // "2024-01-15T10:30:00.000Z"
+{{ $now }}             // "2024-01-15T10:30:00.000Z"
+{{ $now.toMillis() }}  // 1705314600000
 ```
 
 ### $today
 
-Current date (YYYY-MM-DD):
+Midnight at the start of the current day, in the same time zone as `$now`:
 
 ```javascript
-{{ $today }}  // "2024-01-15"
+{{ $today }}                         // "2024-01-15T00:00:00.000Z"
+{{ $today.toFormat("yyyy-MM-dd") }}  // "2024-01-15"
 ```
 
 ## Workflow Variables

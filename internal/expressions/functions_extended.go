@@ -845,6 +845,8 @@ func (d *DateExtensions) formatDate(vm *goja.Runtime) func(call goja.FunctionCal
 
 		var t time.Time
 		switch v := dateVal.Export().(type) {
+		case time.Time:
+			t = v
 		case float64:
 			// JavaScript timestamp (milliseconds)
 			t = time.Unix(int64(v)/1000, 0)
@@ -876,6 +878,8 @@ func (d *DateExtensions) toDate(vm *goja.Runtime) func(call goja.FunctionCall) g
 		val := call.Arguments[0].Export()
 
 		switch v := val.(type) {
+		case time.Time:
+			return vm.ToValue(v.UnixMilli())
 		case string:
 			t, err := time.Parse(time.RFC3339, v)
 			if err != nil {
