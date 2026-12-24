@@ -3,6 +3,7 @@ package versions
 import (
 	"fmt"
 	"log"
+	"reflect"
 	"time"
 
 	"github.com/neul-labs/m9m/internal/ids"
@@ -253,12 +254,12 @@ func (m *VersionManager) calculateChanges(oldWorkflow, newWorkflow *model.Workfl
 	}
 
 	// Check connections
-	if len(oldWorkflow.Connections) != len(newWorkflow.Connections) {
+	if !sameConnections(oldWorkflow.Connections, newWorkflow.Connections) {
 		changes = append(changes, "Connections modified")
 	}
 
 	// Check settings
-	if oldWorkflow.Settings != newWorkflow.Settings {
+	if !sameSettings(oldWorkflow.Settings, newWorkflow.Settings) {
 		changes = append(changes, "Settings updated")
 	}
 
@@ -311,10 +312,10 @@ func (m *VersionManager) compareWorkflows(oldWorkflow, newWorkflow *model.Workfl
 	}
 
 	// Check connections
-	changes.ConnectionsChanged = len(oldWorkflow.Connections) != len(newWorkflow.Connections)
+	changes.ConnectionsChanged = !sameConnections(oldWorkflow.Connections, newWorkflow.Connections)
 
 	// Check settings
-	changes.SettingsChanged = oldWorkflow.Settings != newWorkflow.Settings
+	changes.SettingsChanged = !sameSettings(oldWorkflow.Settings, newWorkflow.Settings)
 
 	// Generate summary
 	summary := fmt.Sprintf("%d nodes added, %d removed, %d modified",
@@ -328,6 +329,27 @@ func (m *VersionManager) compareWorkflows(oldWorkflow, newWorkflow *model.Workfl
 	changes.Summary = summary
 
 	return changes
+}
+
+// sameConnections reports whether two workflows wire their nodes in the same way.
+// Missing and empty connections are the same.
+func sameConnections(old, new map[string]model.Connections) bool {
+	if len(old) == 0 && len(new) == 0 {
+		return true
+	}
+	return reflect.DeepEqual(old, new)
+}
+
+// sameSettings compares settings by value. Missing and empty settings are the same.
+func sameSettings(old, new *model.WorkflowSettings) bool {
+	var empty model.WorkflowSettings
+	if old == nil {
+		old = &empty
+	}
+	if new == nil {
+		new = &empty
+	}
+	return reflect.DeepEqual(old, new)
 }
 
 // compareParameters compares node parameters (simplified)
