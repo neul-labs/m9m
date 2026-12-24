@@ -42,6 +42,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   only delete their own API keys; API key hashes are no longer returned by the API.
 
 ### Fixed
+- Renaming a tag to a name that is already in use no longer changes the stored tag
+  ([#157](https://github.com/neul-labs/m9m/issues/157)).
 - Auth routes are served under `/api/v1/auth/` (`login`, `register`, `logout`, `me`,
   `change-password`, `invites/accept`), matching the web UI. Sign-up no longer returns
   `404` ([#1](https://github.com/neul-labs/m9m/issues/1)).
