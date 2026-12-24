@@ -370,6 +370,16 @@ func (p *WorkflowDataProxy) createWorkflowProxy() goja.Value {
 	return workflowProxy
 }
 
+// location returns the workflow's time zone, or the server's if the workflow has none
+func (p *WorkflowDataProxy) location() *time.Location {
+	if p.workflow != nil && p.workflow.Settings != nil && p.workflow.Settings.Timezone != "" {
+		if location, err := time.LoadLocation(p.workflow.Settings.Timezone); err == nil {
+			return location
+		}
+	}
+	return time.Local
+}
+
 // createExecutionProxy creates the $execution context variable
 func (p *WorkflowDataProxy) createExecutionProxy() goja.Value {
 	executionProxy := p.vm.NewObject()
@@ -595,6 +605,17 @@ func (p *WorkflowDataProxy) Setup(vm *goja.Runtime) error {
 	err = vm.Set("$vars", p.createVarsProxy())
 	if err != nil {
 		return fmt.Errorf("failed to set $vars: %w", err)
+	}
+
+	// Set up $now and $today variables
+	now := time.Now().In(p.location())
+	err = vm.Set("$now", newDateTime(vm, now))
+	if err != nil {
+		return fmt.Errorf("failed to set $now: %w", err)
+	}
+	err = vm.Set("$today", newDateTime(vm, startOfDay(now)))
+	if err != nil {
+		return fmt.Errorf("failed to set $today: %w", err)
 	}
 
 	// Set up $evaluateExpression function
