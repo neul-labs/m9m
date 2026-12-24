@@ -42,6 +42,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   only delete their own API keys; API key hashes are no longer returned by the API.
 
 ### Fixed
+- The MySQL and Postgres nodes return text and exact numbers as strings, not as base64
+  ([#114](https://github.com/neul-labs/m9m/issues/114)).
 - Auth routes are served under `/api/v1/auth/` (`login`, `register`, `logout`, `me`,
   `change-password`, `invites/accept`), matching the web UI. Sign-up no longer returns
   `404` ([#1](https://github.com/neul-labs/m9m/issues/1)).

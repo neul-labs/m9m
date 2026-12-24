@@ -246,12 +246,7 @@ func (p *PostgresNode) executeQuery(db *sql.DB, nodeParams map[string]interface{
 		// Create a map for this row
 		rowMap := make(map[string]interface{})
 		for i, col := range columns {
-			// Handle nil values
-			if values[i] == nil {
-				rowMap[col] = nil
-			} else {
-				rowMap[col] = values[i]
-			}
+			rowMap[col] = normalizeSQLValue(values[i])
 		}
 		
 		results = append(results, rowMap)
