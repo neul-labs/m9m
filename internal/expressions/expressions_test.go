@@ -443,13 +443,23 @@ func TestDataProxy(t *testing.T) {
 		},
 		{
 			name:       "input_first",
-			expression: "{{ $input.first().name }}",
+			expression: "{{ $input.first().json.name }}",
 			expected:   "John",
 		},
 		{
 			name:       "input_last",
-			expression: "{{ $input.last().name }}",
+			expression: "{{ $input.last().json.name }}",
 			expected:   "Jane",
+		},
+		{
+			name:       "input_item",
+			expression: "{{ $input.item.json.name }}",
+			expected:   "John",
+		},
+		{
+			name:       "input_all",
+			expression: "{{ $input.all().map(item => item.json.name).join() }}",
+			expected:   "John,Jane",
 		},
 		{
 			name:       "node_access",

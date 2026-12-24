@@ -155,7 +155,7 @@ Output: [{json: {items: 1}}, {json: {items: 2}}, {json: {items: 3}}]
 ### All Input Items
 
 ```javascript
-{{ $input.all }}
+{{ $input.all() }}
 ```
 
 ### Previous Node Output
