@@ -85,22 +85,7 @@ func runHealth(cmd *cobra.Command, args []string) {
 		port = "8080"
 	}
 	serviceURL := fmt.Sprintf("http://localhost:%s/health", port)
-	client := &http.Client{Timeout: 2 * time.Second}
-	resp, err := client.Get(serviceURL)
-	if err != nil {
-		checks = append(checks, healthCheck{
-			Name:   "Service",
-			Status: "WARN",
-			Detail: fmt.Sprintf("not reachable at %s", serviceURL),
-		})
-	} else {
-		resp.Body.Close()
-		checks = append(checks, healthCheck{
-			Name:   "Service",
-			Status: "OK",
-			Detail: fmt.Sprintf("running on port %s (HTTP %d)", port, resp.StatusCode),
-		})
-	}
+	checks = append(checks, checkService(serviceURL))
 
 	// 5. Go runtime
 	var memStats runtime.MemStats
@@ -114,19 +99,15 @@ func runHealth(cmd *cobra.Command, args []string) {
 
 	// Output
 	if healthJSON {
-		overall := "healthy"
-		for _, c := range checks {
-			if c.Status == "FAIL" {
-				overall = "unhealthy"
-				break
-			}
-		}
 		out := map[string]interface{}{
-			"status": overall,
+			"status": overallStatus(checks),
 			"checks": checks,
 		}
 		data, _ := json.MarshalIndent(out, "", "  ")
 		fmt.Println(string(data))
+		if overallStatus(checks) == "unhealthy" {
+			os.Exit(1)
+		}
 		return
 	}
 
@@ -141,4 +122,41 @@ func runHealth(cmd *cobra.Command, args []string) {
 		}
 		fmt.Printf("  %s %-16s %s\n", marker, c.Name, c.Detail)
 	}
+	if overallStatus(checks) == "unhealthy" {
+		os.Exit(1)
+	}
+}
+
+func checkService(serviceURL string) healthCheck {
+	client := &http.Client{Timeout: 2 * time.Second}
+	resp, err := client.Get(serviceURL)
+	if err != nil {
+		return healthCheck{
+			Name:   "Service",
+			Status: "WARN",
+			Detail: fmt.Sprintf("not reachable at %s", serviceURL),
+		}
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode >= 200 && resp.StatusCode < 300 {
+		return healthCheck{
+			Name:   "Service",
+			Status: "OK",
+			Detail: fmt.Sprintf("running at %s (HTTP %d)", serviceURL, resp.StatusCode),
+		}
+	}
+	return healthCheck{
+		Name:   "Service",
+		Status: "FAIL",
+		Detail: fmt.Sprintf("returned HTTP %d", resp.StatusCode),
+	}
+}
+
+func overallStatus(checks []healthCheck) string {
+	for _, c := range checks {
+		if c.Status == "FAIL" {
+			return "unhealthy"
+		}
+	}
+	return "healthy"
 }
