@@ -138,7 +138,7 @@ const getMinimapNodeColor = (node: Node) => {
       class="bg-slate-50 dark:bg-slate-900"
     >
       <Background
-        :pattern-color="'var(--color-canvas-grid)'"
+        :pattern-color="'rgb(var(--color-canvas-grid))'"
         :gap="20"
       />
       <Controls

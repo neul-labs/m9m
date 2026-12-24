@@ -135,11 +135,11 @@ func evaluateCondition(item model.DataItem, condition map[string]interface{}) bo
 	case "notContains":
 		return !condContains(leftResolved, rightResolved)
 	case "startsWith":
-		return strings.HasPrefix(fmt.Sprintf("%v", leftResolved), fmt.Sprintf("%v", rightResolved))
+		return strings.HasPrefix(conditionText(leftResolved), conditionText(rightResolved))
 	case "endsWith":
-		return strings.HasSuffix(fmt.Sprintf("%v", leftResolved), fmt.Sprintf("%v", rightResolved))
+		return strings.HasSuffix(conditionText(leftResolved), conditionText(rightResolved))
 	case "regex":
-		match, err := regexp.MatchString(fmt.Sprintf("%v", rightResolved), fmt.Sprintf("%v", leftResolved))
+		match, err := regexp.MatchString(conditionText(rightResolved), conditionText(leftResolved))
 		return err == nil && match
 	case "greaterThan":
 		return condCompare(leftResolved, rightResolved, func(l, r float64) bool { return l > r })
@@ -204,12 +204,36 @@ func condIsEmpty(value interface{}) bool {
 	}
 }
 
+// conditionText returns the text that the string operators compare. JSON numbers
+// are float64, which %v prints as 1e+06 from one million, so they are written
+// without an exponent, also inside arrays and objects.
+func conditionText(value interface{}) string {
+	switch v := value.(type) {
+	case float64:
+		return strconv.FormatFloat(v, 'f', -1, 64)
+	case []interface{}:
+		texts := make([]string, len(v))
+		for i, element := range v {
+			texts[i] = conditionText(element)
+		}
+		return fmt.Sprint(texts)
+	case map[string]interface{}:
+		texts := make(map[string]string, len(v))
+		for key, element := range v {
+			texts[key] = conditionText(element)
+		}
+		return fmt.Sprint(texts)
+	default:
+		return fmt.Sprintf("%v", v)
+	}
+}
+
 func condEquals(left, right interface{}) bool {
-	return fmt.Sprintf("%v", left) == fmt.Sprintf("%v", right)
+	return conditionText(left) == conditionText(right)
 }
 
 func condContains(left, right interface{}) bool {
-	return strings.Contains(fmt.Sprintf("%v", left), fmt.Sprintf("%v", right))
+	return strings.Contains(conditionText(left), conditionText(right))
 }
 
 func condCompare(left, right interface{}, cmp func(float64, float64) bool) bool {

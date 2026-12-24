@@ -236,8 +236,9 @@ func (h *HTTPRequestNode) Execute(inputData []model.DataItem, nodeParams map[str
 			log.Printf("SECURITY WARNING: SSRF protection disabled for request to %s", requestURL)
 		}
 
-		method := h.GetStringParameter(evaluatedParams, "method", "GET")
-		
+		// Methods are accepted in any case, so normalise once and use this value below
+		method := strings.ToUpper(h.GetStringParameter(evaluatedParams, "method", "GET"))
+
 		// Validate method after evaluation
 		validMethods := map[string]bool{
 			"GET":     true,
@@ -249,12 +250,12 @@ func (h *HTTPRequestNode) Execute(inputData []model.DataItem, nodeParams map[str
 			"OPTIONS": true,
 		}
 		
-		if !validMethods[strings.ToUpper(method)] {
+		if !validMethods[method] {
 			return nil, h.CreateError(fmt.Sprintf("invalid HTTP method: %s", method), nil)
 		}
 		
 		// Create HTTP request
-		req, err := http.NewRequest(strings.ToUpper(method), requestURL, nil)
+		req, err := http.NewRequest(method, requestURL, nil)
 		if err != nil {
 			return nil, h.CreateError(fmt.Sprintf("failed to create request: %v", err), nil)
 		}
@@ -268,8 +269,8 @@ func (h *HTTPRequestNode) Execute(inputData []model.DataItem, nodeParams map[str
 			}
 		}
 		
-		// Add body for POST, PUT, PATCH requests
-		if method == "POST" || method == "PUT" || method == "PATCH" {
+		// Add body for POST, PUT, PATCH and DELETE requests
+		if method == "POST" || method == "PUT" || method == "PATCH" || method == "DELETE" {
 			if body, ok := evaluatedParams["body"].(string); ok && body != "" {
 				req.Body = io.NopCloser(strings.NewReader(body))
 				if req.Header.Get("Content-Type") == "" {
