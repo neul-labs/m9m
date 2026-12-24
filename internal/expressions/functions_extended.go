@@ -361,6 +361,7 @@ func (a *ArrayExtensions) GetFunctionNames() []string {
 }
 
 func (a *ArrayExtensions) RegisterFunctions(vm *goja.Runtime) error {
+	str := &StringExtensions{}
 	functions := map[string]func(call goja.FunctionCall) goja.Value{
 		"first":      a.first(vm),
 		"last":       a.last(vm),
@@ -371,9 +372,9 @@ func (a *ArrayExtensions) RegisterFunctions(vm *goja.Runtime) error {
 		"pluck":      a.pluck(vm),
 		"randomItem": a.randomItem(vm),
 		"length":     a.length(vm),
-		"indexOf":    a.indexOf(vm),
-		"includes":   a.includes(vm),
-		"slice":      a.slice(vm),
+		"indexOf":    stringOrArray(str.indexOf(vm), a.indexOf(vm)),
+		"includes":   stringOrArray(str.includes(vm), a.includes(vm)),
+		"slice":      stringOrArray(str.slice(vm), a.slice(vm)),
 		"sort":       a.sort(vm),
 		"reverse":    a.reverse(vm),
 	}
@@ -383,6 +384,18 @@ func (a *ArrayExtensions) RegisterFunctions(vm *goja.Runtime) error {
 	}
 
 	return nil
+}
+
+// stringOrArray returns a function that calls onString when its first argument
+// is a string and onArray otherwise. The string and array versions of a
+// function share one global name, so only one of them can be registered.
+func stringOrArray(onString, onArray func(goja.FunctionCall) goja.Value) func(goja.FunctionCall) goja.Value {
+	return func(call goja.FunctionCall) goja.Value {
+		if _, ok := call.Argument(0).Export().(string); ok {
+			return onString(call)
+		}
+		return onArray(call)
+	}
 }
 
 func (a *ArrayExtensions) first(vm *goja.Runtime) func(call goja.FunctionCall) goja.Value {
