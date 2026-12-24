@@ -23,6 +23,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - `--metrics-port` now listens on `--host` instead of all interfaces.
 
 ### Added
+- `m9m delete <workflow>` deletes a workflow by ID or name, after a confirmation or with
+  `--force` ([#161](https://github.com/neul-labs/m9m/issues/161)).
 - Secrets and other settings can be read from files with the `_FILE` convention ([#35](https://github.com/neul-labs/m9m/pull/35)).
 - `m9m validate` detects circular connections ([#15](https://github.com/neul-labs/m9m/pull/15)) and reports read and parse errors as JSON with `-o json` ([#16](https://github.com/neul-labs/m9m/pull/16)).
 - The MCP server registers the workflow and execution resource handlers and matches URI templates ([#24](https://github.com/neul-labs/m9m/pull/24)); the MCP node tools' catalog is built from the engine ([#41](https://github.com/neul-labs/m9m/pull/41)).
@@ -42,6 +44,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   only delete their own API keys; API key hashes are no longer returned by the API.
 
 ### Fixed
+- `m9m get` finds a workflow by its name, as documented ([#161](https://github.com/neul-labs/m9m/issues/161)).
 - Auth routes are served under `/api/v1/auth/` (`login`, `register`, `logout`, `me`,
   `change-password`, `invites/accept`), matching the web UI. Sign-up no longer returns
   `404` ([#1](https://github.com/neul-labs/m9m/issues/1)).
