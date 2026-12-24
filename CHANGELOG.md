@@ -42,6 +42,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   only delete their own API keys; API key hashes are no longer returned by the API.
 
 ### Fixed
+- The credential store reads `M9M_ENCRYPTION_KEY` (and `M9M_ENCRYPTION_KEY_FILE`), as the docs say.
+  `N8N_ENCRYPTION_KEY` still works; setting both to different values is an error
+  ([#133](https://github.com/neul-labs/m9m/issues/133)).
 - Auth routes are served under `/api/v1/auth/` (`login`, `register`, `logout`, `me`,
   `change-password`, `invites/accept`), matching the web UI. Sign-up no longer returns
   `404` ([#1](https://github.com/neul-labs/m9m/issues/1)).
