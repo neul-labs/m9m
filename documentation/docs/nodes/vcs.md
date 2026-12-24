@@ -28,6 +28,7 @@ n8n-nodes-base.github
 | `owner` | string | Depends | Repository owner |
 | `repository` | string | Depends | Repository name |
 | `baseUrl` | string | No | API base URL (default `https://api.github.com`). For GitHub Enterprise use `https://<host>/api/v3`, or set `server` in the credential |
+| `allowInternalRequests` | boolean | No | Let `baseUrl` or `server` point to a private or loopback address, such as a GitHub Enterprise server in your own network (default `false`) |
 
 ### Resources & Operations
 

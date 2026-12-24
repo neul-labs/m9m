@@ -5,12 +5,14 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"log"
 	"net/http"
 	"strings"
 	"time"
 
 	"github.com/neul-labs/m9m/internal/model"
 	"github.com/neul-labs/m9m/internal/nodes/base"
+	httpnode "github.com/neul-labs/m9m/internal/nodes/http"
 )
 
 // defaultGitHubBaseURL is the API used unless baseUrl or the credential's server
@@ -56,6 +58,16 @@ func (n *GitHubNode) Execute(inputData []model.DataItem, nodeParams map[string]i
 	}
 
 	baseURL := n.getBaseURL(nodeParams)
+
+	// SECURITY: a workflow can choose the host, so it follows the same rules as the
+	// HTTP Request node
+	if baseURL != defaultGitHubBaseURL {
+		if n.GetBoolParameter(nodeParams, "allowInternalRequests", false) {
+			log.Printf("SECURITY WARNING: SSRF protection disabled for GitHub API at %s", baseURL)
+		} else if err := httpnode.ValidateURLForSSRF(baseURL); err != nil {
+			return nil, n.CreateError(fmt.Sprintf("SSRF protection: %v", err), nil)
+		}
+	}
 
 	var results []model.DataItem
 

@@ -800,12 +800,13 @@ func TestGitHubNode_Execute_ResponseShapes(t *testing.T) {
 			results, err := NewGitHubNode().Execute(
 				[]model.DataItem{{JSON: map[string]interface{}{}}},
 				map[string]interface{}{
-					"baseUrl":     server.URL + "/",
-					"resource":    tt.resource,
-					"operation":   tt.operation,
-					"owner":       "testowner",
-					"repository":  "test-repo",
-					"credentials": map[string]interface{}{"accessToken": "test-token"},
+					"baseUrl":               server.URL + "/",
+					"allowInternalRequests": true,
+					"resource":              tt.resource,
+					"operation":             tt.operation,
+					"owner":                 "testowner",
+					"repository":            "test-repo",
+					"credentials":           map[string]interface{}{"accessToken": "test-token"},
 				},
 			)
 			if tt.wantErr != "" {
@@ -921,4 +922,65 @@ func (t *rewriteTransport) RoundTrip(req *http.Request) (*http.Response, error) 
 		return t.rt.RoundTrip(newReq)
 	}
 	return t.rt.RoundTrip(req)
+}
+
+func TestGitHubNode_Execute_ChecksTheHost(t *testing.T) {
+	requests := 0
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		requests++
+		_, _ = w.Write([]byte(`{"name": "test-repo"}`))
+	}))
+	defer server.Close()
+
+	tests := []struct {
+		name    string
+		params  map[string]interface{}
+		server  string
+		wantErr string
+	}{
+		{name: "loopback baseUrl", params: map[string]interface{}{"baseUrl": server.URL}, wantErr: "Loopback"},
+		{name: "loopback credential server", server: server.URL, wantErr: "Loopback"},
+		{
+			name:    "explicitly not allowed",
+			params:  map[string]interface{}{"baseUrl": server.URL, "allowInternalRequests": false},
+			wantErr: "Loopback",
+		},
+		{name: "private address", params: map[string]interface{}{"baseUrl": "https://10.0.0.5/api/v3"}, wantErr: "Private"},
+		{name: "metadata address", params: map[string]interface{}{"baseUrl": "http://169.254.169.254"}, wantErr: "blocked"},
+		{name: "other scheme", params: map[string]interface{}{"baseUrl": "file:///etc"}, wantErr: "only http and https"},
+		{name: "allowed baseUrl", params: map[string]interface{}{"baseUrl": server.URL, "allowInternalRequests": true}},
+		{name: "allowed credential server", server: server.URL, params: map[string]interface{}{"allowInternalRequests": true}},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			requests = 0
+			credentials := map[string]interface{}{"accessToken": "test-token"}
+			if tt.server != "" {
+				credentials["server"] = tt.server
+			}
+			params := map[string]interface{}{
+				"resource":    "repository",
+				"operation":   "get",
+				"owner":       "testowner",
+				"repository":  "test-repo",
+				"credentials": credentials,
+			}
+			for key, value := range tt.params {
+				params[key] = value
+			}
+
+			results, err := NewGitHubNode().Execute([]model.DataItem{{JSON: map[string]interface{}{}}}, params)
+			if tt.wantErr != "" {
+				require.Error(t, err)
+				assert.Contains(t, err.Error(), "SSRF protection")
+				assert.Contains(t, err.Error(), tt.wantErr)
+				assert.Zero(t, requests, "the token must not be sent")
+				return
+			}
+			require.NoError(t, err)
+			require.Len(t, results, 1)
+			assert.Equal(t, 1, requests)
+		})
+	}
 }
