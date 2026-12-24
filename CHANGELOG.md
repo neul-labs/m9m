@@ -23,6 +23,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - `--metrics-port` now listens on `--host` instead of all interfaces.
 
 ### Added
+- n8n's TOTP node, `n8n-nodes-base.totp`, generates the codes that logins with two-factor
+  authentication ask for ([#98](https://github.com/neul-labs/m9m/issues/98)).
 - Secrets and other settings can be read from files with the `_FILE` convention ([#35](https://github.com/neul-labs/m9m/pull/35)).
 - `m9m validate` detects circular connections ([#15](https://github.com/neul-labs/m9m/pull/15)) and reports read and parse errors as JSON with `-o json` ([#16](https://github.com/neul-labs/m9m/pull/16)).
 - The MCP server registers the workflow and execution resource handlers and matches URI templates ([#24](https://github.com/neul-labs/m9m/pull/24)); the MCP node tools' catalog is built from the engine ([#41](https://github.com/neul-labs/m9m/pull/41)).
