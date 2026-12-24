@@ -390,6 +390,30 @@ n8n-nodes-base.itemLists
 [{"json": {"items": [{"a": 1}, {"b": 2}]}}]
 ```
 
+### Example - Split Items
+
+```json
+{
+  "type": "n8n-nodes-base.itemLists",
+  "parameters": {
+    "mode": "split"
+  }
+}
+```
+
+Each element of the `items` array becomes an item. An element that is not an
+object is kept under the `items` field.
+
+**Input:**
+```json
+[{"json": {"items": [{"a": 1}, "x"]}}]
+```
+
+**Output:**
+```json
+[{"json": {"a": 1}}, {"json": {"items": "x"}}]
+```
+
 ---
 
 ## Quick Reference
