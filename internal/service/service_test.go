@@ -4,6 +4,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/neul-labs/m9m/internal/model"
+	"github.com/neul-labs/m9m/internal/storage"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -54,4 +56,21 @@ func TestGetSocketPath(t *testing.T) {
 func TestDefaultConstants(t *testing.T) {
 	assert.Equal(t, 5*time.Second, DefaultConnectTimeout)
 	assert.Equal(t, 60*time.Second, DefaultRequestTimeout)
+}
+
+func TestDaemon_ExecutionDelete(t *testing.T) {
+	store := storage.NewMemoryStorage()
+	require.NoError(t, store.SaveExecution(&model.WorkflowExecution{ID: "exec-1", WorkflowID: "wf-1", Status: "success"}))
+	d := &Daemon{workspaces: map[string]*workspaceContext{
+		"test": {storage: store},
+	}}
+
+	resp := d.handleRequest(&Request{Method: "execution.delete", Workspace: "test", Params: map[string]interface{}{"id": "exec-1"}})
+	require.True(t, resp.Success, resp.Error)
+
+	resp = d.handleRequest(&Request{Method: "execution.get", Workspace: "test", Params: map[string]interface{}{"id": "exec-1"}})
+	assert.False(t, resp.Success)
+
+	resp = d.handleRequest(&Request{Method: "execution.delete", Workspace: "test", Params: map[string]interface{}{}})
+	assert.False(t, resp.Success)
 }

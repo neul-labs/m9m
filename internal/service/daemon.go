@@ -37,10 +37,10 @@ type Request struct {
 
 // Response represents a JSON-RPC style response
 type Response struct {
-	Success bool                   `json:"success"`
-	Data    interface{}            `json:"data,omitempty"`
-	Error   string                 `json:"error,omitempty"`
-	ID      string                 `json:"id,omitempty"`
+	Success bool        `json:"success"`
+	Data    interface{} `json:"data,omitempty"`
+	Error   string      `json:"error,omitempty"`
+	ID      string      `json:"id,omitempty"`
 }
 
 // workspaceContext holds engine and storage for a workspace
@@ -272,6 +272,9 @@ func (d *Daemon) handleRequest(req *Request) Response {
 
 	case "execution.get":
 		return d.handleExecutionGet(req)
+
+	case "execution.delete":
+		return d.handleExecutionDelete(req)
 
 	default:
 		return Response{
@@ -620,6 +623,24 @@ func (d *Daemon) handleExecutionGet(req *Request) Response {
 	}
 
 	return Response{Success: true, Data: execution}
+}
+
+func (d *Daemon) handleExecutionDelete(req *Request) Response {
+	ctx, err := d.getWorkspaceContext(req.Workspace)
+	if err != nil {
+		return Response{Success: false, Error: err.Error()}
+	}
+
+	id, ok := req.Params["id"].(string)
+	if !ok || id == "" {
+		return Response{Success: false, Error: "id required"}
+	}
+
+	if err := ctx.storage.DeleteExecution(id); err != nil {
+		return Response{Success: false, Error: err.Error()}
+	}
+
+	return Response{Success: true, Data: map[string]interface{}{"deleted": id}}
 }
 
 // GetSocketPath returns the socket path for the daemon

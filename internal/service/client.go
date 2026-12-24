@@ -325,3 +325,14 @@ func (c *Client) GetExecution(workspace, id string) (*Response, error) {
 		},
 	})
 }
+
+// DeleteExecution deletes an execution
+func (c *Client) DeleteExecution(workspace, id string) (*Response, error) {
+	return c.CallWithRetry(&Request{
+		Method:    "execution.delete",
+		Workspace: workspace,
+		Params: map[string]interface{}{
+			"id": id,
+		},
+	})
+}

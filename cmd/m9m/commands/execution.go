@@ -1,18 +1,22 @@
 package commands
 
 import (
+	"bufio"
 	"encoding/json"
 	"fmt"
+	"io"
 	"os"
+	"strings"
 	"text/tabwriter"
 
-	"github.com/spf13/cobra"
 	"github.com/neul-labs/m9m/internal/service"
+	"github.com/spf13/cobra"
 )
 
 var (
-	execWorkflowID string
-	execLimit      int
+	execWorkflowID  string
+	execLimit       int
+	execDeleteForce bool
 )
 
 var executionCmd = &cobra.Command{
@@ -64,6 +68,19 @@ Examples:
 	Run: runExecutionWatch,
 }
 
+var executionDeleteCmd = &cobra.Command{
+	Use:   "delete <execution-id> [execution-id...]",
+	Short: "Delete execution records",
+	Long: `Delete one or more execution records.
+
+Examples:
+  m9m execution delete exec_123456
+  m9m execution delete exec_123456 --force
+  m9m execution delete exec_123456 exec_789012 --force --output json`,
+	Args: cobra.MinimumNArgs(1),
+	Run:  runExecutionDelete,
+}
+
 func init() {
 	executionListCmd.Flags().StringVar(&execWorkflowID, "workflow", "", "Filter by workflow name or ID")
 	executionListCmd.Flags().IntVar(&execLimit, "limit", 20, "Maximum number of executions to show")
@@ -72,7 +89,10 @@ func init() {
 
 	executionCmd.AddCommand(executionListCmd)
 	executionCmd.AddCommand(executionGetCmd)
+	executionDeleteCmd.Flags().BoolVar(&execDeleteForce, "force", false, "Skip confirmation")
+
 	executionCmd.AddCommand(executionWatchCmd)
+	executionCmd.AddCommand(executionDeleteCmd)
 }
 
 func runExecutionList(cmd *cobra.Command, args []string) {
@@ -282,4 +302,62 @@ func runExecutionWatch(cmd *cobra.Command, args []string) {
 	}
 
 	fmt.Println("\nNote: Real-time watching requires the server WebSocket. Use 'm9m serve' for live updates.")
+}
+
+// confirmExecutionDelete asks for confirmation unless forced. It fails
+// instead of blocking when stdin is not a terminal.
+func confirmExecutionDelete(in io.Reader, isTerminal bool, ids []string) (bool, error) {
+	if !isTerminal {
+		return false, fmt.Errorf("stdin is not a terminal; pass --force to delete without confirmation")
+	}
+	fmt.Printf("Delete %d execution(s) (%s)? [y/N] ", len(ids), strings.Join(ids, ", "))
+	answer, err := bufio.NewReader(in).ReadString('\n')
+	if err != nil && answer == "" {
+		return false, err
+	}
+	answer = strings.ToLower(strings.TrimSpace(answer))
+	return answer == "y" || answer == "yes", nil
+}
+
+func stdinIsTerminal() bool {
+	info, err := os.Stdin.Stat()
+	return err == nil && info.Mode()&os.ModeCharDevice != 0
+}
+
+func runExecutionDelete(cmd *cobra.Command, args []string) {
+	if !execDeleteForce {
+		confirmed, err := confirmExecutionDelete(os.Stdin, stdinIsTerminal(), args)
+		if err != nil {
+			fmt.Printf("Error: %v\n", err)
+			os.Exit(1)
+		}
+		if !confirmed {
+			fmt.Println("Aborted.")
+			return
+		}
+	}
+
+	client := service.NewClient(nil)
+	deleted := make([]string, 0, len(args))
+	for _, id := range args {
+		resp, err := client.DeleteExecution(workspaceFlag, id)
+		if err != nil {
+			fmt.Printf("Error: %v\n", err)
+			os.Exit(1)
+		}
+		if !resp.Success {
+			fmt.Printf("Error: %s\n", resp.Error)
+			os.Exit(1)
+		}
+		deleted = append(deleted, id)
+	}
+
+	if outputFlag == "json" {
+		output, _ := json.MarshalIndent(map[string]interface{}{"deleted": deleted}, "", "  ")
+		fmt.Println(string(output))
+		return
+	}
+	for _, id := range deleted {
+		fmt.Printf("Deleted execution %s.\n", id)
+	}
 }
