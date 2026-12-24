@@ -427,5 +427,5 @@ Base64 decode:
 ### Group Count
 
 ```javascript
-{{ $input.all.filter(i => i.json.status === "active").length }}
+{{ $input.all().filter(i => i.json.status === "active").length }}
 ```
