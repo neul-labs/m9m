@@ -61,29 +61,15 @@ func (p *PostgresNode) ValidateParameters(params map[string]interface{}) error {
 		}
 	}
 	
-	// Check if operation is provided
+	// Check that the operation is one the node can run
 	operation := p.GetStringParameter(params, "operation", "")
-	if operation == "" {
-		return p.CreateError("operation is required", nil)
+	if err := checkSQLOperation("Postgres", operation); err != nil {
+		return p.CreateError(err.Error(), nil)
 	}
-	
-	validOperations := map[string]bool{
-		"executeQuery": true,
-		"insert":       true,
-		"update":       true,
-		"delete":       true,
-	}
-	
-	if !validOperations[operation] {
-		return p.CreateError(fmt.Sprintf("invalid operation: %s", operation), nil)
-	}
-	
-	// For executeQuery operation, query is required
-	if operation == "executeQuery" {
-		query := p.GetStringParameter(params, "query", "")
-		if query == "" {
-			return p.CreateError("query is required for executeQuery operation", nil)
-		}
+
+	query := p.GetStringParameter(params, "query", "")
+	if query == "" {
+		return p.CreateError("query is required for executeQuery operation", nil)
 	}
 	
 	return nil
@@ -94,7 +80,13 @@ func (p *PostgresNode) Execute(inputData []model.DataItem, nodeParams map[string
 	if len(inputData) == 0 {
 		return []model.DataItem{}, nil
 	}
-	
+
+	// Refuse an operation the node cannot run before connecting to the database
+	operation := p.GetStringParameter(nodeParams, "operation", "")
+	if err := checkSQLOperation("Postgres", operation); err != nil {
+		return nil, p.CreateError(err.Error(), nil)
+	}
+
 	// Get connection parameters
 	connectionURL := p.GetStringParameter(nodeParams, "connectionUrl", "")
 
@@ -153,29 +145,15 @@ func (p *PostgresNode) Execute(inputData []model.DataItem, nodeParams map[string
 		return nil, p.CreateError(fmt.Sprintf("failed to ping database: %v", err), nil)
 	}
 	
-	// Get operation
-	operation := p.GetStringParameter(nodeParams, "operation", "")
-	
 	// Process each input data item
 	result := make([]model.DataItem, len(inputData))
 	
 	for i, item := range inputData {
-		var newItem model.DataItem
-		
-		switch operation {
-		case "executeQuery":
-			queryResult, err := p.executeQuery(db, nodeParams, item)
-			if err != nil {
-				return nil, p.CreateError(fmt.Sprintf("failed to execute query: %v", err), nil)
-			}
-			newItem = queryResult
-			
-		default:
-			// For other operations, just pass through the data
-			newItem = item
+		queryResult, err := p.executeQuery(db, nodeParams, item)
+		if err != nil {
+			return nil, p.CreateError(fmt.Sprintf("failed to execute query: %v", err), nil)
 		}
-		
-		result[i] = newItem
+		result[i] = queryResult
 	}
 	
 	return result, nil

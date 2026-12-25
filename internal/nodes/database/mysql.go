@@ -61,29 +61,15 @@ func (m *MySQLNode) ValidateParameters(params map[string]interface{}) error {
 		}
 	}
 	
-	// Check if operation is provided
+	// Check that the operation is one the node can run
 	operation := m.GetStringParameter(params, "operation", "")
-	if operation == "" {
-		return m.CreateError("operation is required", nil)
+	if err := checkSQLOperation("MySQL", operation); err != nil {
+		return m.CreateError(err.Error(), nil)
 	}
-	
-	validOperations := map[string]bool{
-		"executeQuery": true,
-		"insert":       true,
-		"update":       true,
-		"delete":       true,
-	}
-	
-	if !validOperations[operation] {
-		return m.CreateError(fmt.Sprintf("invalid operation: %s", operation), nil)
-	}
-	
-	// For executeQuery operation, query is required
-	if operation == "executeQuery" {
-		query := m.GetStringParameter(params, "query", "")
-		if query == "" {
-			return m.CreateError("query is required for executeQuery operation", nil)
-		}
+
+	query := m.GetStringParameter(params, "query", "")
+	if query == "" {
+		return m.CreateError("query is required for executeQuery operation", nil)
 	}
 	
 	return nil
@@ -94,7 +80,13 @@ func (m *MySQLNode) Execute(inputData []model.DataItem, nodeParams map[string]in
 	if len(inputData) == 0 {
 		return []model.DataItem{}, nil
 	}
-	
+
+	// Refuse an operation the node cannot run before connecting to the database
+	operation := m.GetStringParameter(nodeParams, "operation", "")
+	if err := checkSQLOperation("MySQL", operation); err != nil {
+		return nil, m.CreateError(err.Error(), nil)
+	}
+
 	// Get connection parameters
 	connectionURL := m.GetStringParameter(nodeParams, "connectionUrl", "")
 
@@ -147,29 +139,15 @@ func (m *MySQLNode) Execute(inputData []model.DataItem, nodeParams map[string]in
 		return nil, m.CreateError(fmt.Sprintf("failed to ping database: %v", err), nil)
 	}
 	
-	// Get operation
-	operation := m.GetStringParameter(nodeParams, "operation", "")
-	
 	// Process each input data item
 	result := make([]model.DataItem, len(inputData))
 	
 	for i, item := range inputData {
-		var newItem model.DataItem
-		
-		switch operation {
-		case "executeQuery":
-			queryResult, err := m.executeQuery(db, nodeParams, item)
-			if err != nil {
-				return nil, m.CreateError(fmt.Sprintf("failed to execute query: %v", err), nil)
-			}
-			newItem = queryResult
-			
-		default:
-			// For other operations, just pass through the data
-			newItem = item
+		queryResult, err := m.executeQuery(db, nodeParams, item)
+		if err != nil {
+			return nil, m.CreateError(fmt.Sprintf("failed to execute query: %v", err), nil)
 		}
-		
-		result[i] = newItem
+		result[i] = queryResult
 	}
 	
 	return result, nil

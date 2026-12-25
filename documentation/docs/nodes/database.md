@@ -28,7 +28,7 @@ n8n-nodes-base.postgres
 | `database` | string | No* | Database name |
 | `user` | string | No* | Username |
 | `password` | string | No* | Password |
-| `operation` | string | Yes | `executeQuery`, `insert`, `update`, `delete` |
+| `operation` | string | No | `executeQuery` (default). Any other operation returns an error, because it is not supported yet |
 | `query` | string | Depends | SQL query (for executeQuery) |
 
 *Either `connectionUrl` OR individual connection parameters required.
@@ -88,49 +88,17 @@ Output:
 ]
 ```
 
-#### Insert
+#### Insert, Update and Delete
+
+The `insert`, `update` and `delete` operations are not supported yet and return an error. Write the statement as a query instead:
 
 ```json
 {
   "type": "n8n-nodes-base.postgres",
   "parameters": {
     "connectionUrl": "postgres://...",
-    "operation": "insert",
-    "table": "users",
-    "columns": ["name", "email"],
-    "values": ["={{ $json.name }}", "={{ $json.email }}"]
-  }
-}
-```
-
-#### Update
-
-```json
-{
-  "type": "n8n-nodes-base.postgres",
-  "parameters": {
-    "connectionUrl": "postgres://...",
-    "operation": "update",
-    "table": "users",
-    "updateKey": "id",
-    "updateValue": "={{ $json.id }}",
-    "columns": ["status"],
-    "values": ["inactive"]
-  }
-}
-```
-
-#### Delete
-
-```json
-{
-  "type": "n8n-nodes-base.postgres",
-  "parameters": {
-    "connectionUrl": "postgres://...",
-    "operation": "delete",
-    "table": "users",
-    "deleteKey": "id",
-    "deleteValue": "={{ $json.id }}"
+    "operation": "executeQuery",
+    "query": "UPDATE users SET status = 'inactive' WHERE last_login < '2024-01-01'"
   }
 }
 ```
@@ -157,7 +125,7 @@ n8n-nodes-base.mysql
 | `database` | string | No* | Database name |
 | `user` | string | No* | Username |
 | `password` | string | No* | Password |
-| `operation` | string | Yes | `executeQuery`, `insert`, `update`, `delete` |
+| `operation` | string | No | `executeQuery` (default). Any other operation returns an error, because it is not supported yet |
 | `query` | string | Depends | SQL query |
 
 ### Examples
@@ -209,7 +177,7 @@ n8n-nodes-base.sqlite
 | Parameter | Type | Required | Description |
 |-----------|------|----------|-------------|
 | `filename` | string | Yes | Path to SQLite database file |
-| `operation` | string | Yes | `executeQuery`, `insert`, `update`, `delete` |
+| `operation` | string | No | `executeQuery` (default). Any other operation returns an error, because it is not supported yet |
 | `query` | string | Depends | SQL query |
 
 ### Examples
