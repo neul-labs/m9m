@@ -101,8 +101,8 @@ func (s *StringExtensions) GetFunctionNames() []string {
 	return []string{
 		"split", "join", "substring", "substr", "replace", "replaceAll",
 		"trim", "trimStart", "trimEnd", "toLowerCase", "toUpperCase",
-		"charAt", "charCodeAt", "indexOf", "lastIndexOf", "includes",
-		"startsWith", "endsWith", "padStart", "padEnd", "repeat", "slice",
+		"charAt", "charCodeAt", "lastIndexOf",
+		"startsWith", "endsWith", "padStart", "padEnd", "repeat",
 		"base64Encode", "base64Decode", "urlEncode", "urlDecode",
 		"htmlEncode", "htmlDecode", "md5", "sha1", "sha256", "sha512",
 		"isEmail", "isUrl", "isDomain", "stripTags", "extractDomain",
@@ -131,15 +131,12 @@ func (s *StringExtensions) RegisterFunctions(vm *goja.Runtime) error {
 		"upper":           s.toUpperCase(vm),
 		"charAt":          s.charAt(vm),
 		"charCodeAt":      s.charCodeAt(vm),
-		"indexOf":         s.indexOf(vm),
 		"lastIndexOf":     s.lastIndexOf(vm),
-		"includes":        s.includes(vm),
 		"startsWith":      s.startsWith(vm),
 		"endsWith":        s.endsWith(vm),
 		"padStart":        s.padStart(vm),
 		"padEnd":          s.padEnd(vm),
 		"repeat":          s.repeat(vm),
-		"slice":           s.slice(vm),
 
 		// Encoding functions
 		"base64Encode":    s.base64Encode(vm),
