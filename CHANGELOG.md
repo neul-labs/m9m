@@ -64,6 +64,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   run `m9m serve`.
 - The CLI, the daemon and the MCP server register the same nodes ([#37](https://github.com/neul-labs/m9m/pull/37)).
 - Records created in the same clock tick no longer share an ID ([#36](https://github.com/neul-labs/m9m/pull/36)).
+- `GET /api/v1/workflows/{id}/versions/compare` compares two versions instead of answering
+  "Version not found" ([#158](https://github.com/neul-labs/m9m/issues/158)).
 - `m9m status` reports the real service state ([#18](https://github.com/neul-labs/m9m/pull/18)).
 - The MCP server reads a final request that has no trailing newline ([#23](https://github.com/neul-labs/m9m/pull/23)).
 - The HTTP Request node sends the body when the method is written in lower case, and with `DELETE` ([#110](https://github.com/neul-labs/m9m/issues/110)).
