@@ -332,7 +332,6 @@ export function buildFlowEdges(workflow: Workflow | null): Edge[] {
           sourceHandle: `output-${outputIndex}`,
           targetHandle: `input-${connection.index}`,
           animated: false,
-          style: { stroke: 'var(--color-connection)' },
         })
       })
     })

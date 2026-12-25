@@ -167,11 +167,11 @@
         "assignments": [
           {
             "name": "summary",
-            "value": "{{ {totalRequests: length($input.all()), successCount: length($input.all().filter(item => item.status === 'success')), errorCount: length($input.all().filter(item => item.status === 'error')), retryableErrors: length($input.all().filter(item => item.retryable === true))} }}"
+            "value": "{{ {totalRequests: length($input.all()), successCount: length($input.all().filter(item => item.json.status === 'success')), errorCount: length($input.all().filter(item => item.json.status === 'error')), retryableErrors: length($input.all().filter(item => item.json.retryable === true))} }}"
           },
           {
             "name": "successRate",
-            "value": "{{ round((length($input.all().filter(item => item.status === 'success')) / length($input.all())) * 100, 2) }}"
+            "value": "{{ round((length($input.all().filter(item => item.json.status === 'success')) / length($input.all())) * 100, 2) }}"
           },
           {
             "name": "reportGenerated",
