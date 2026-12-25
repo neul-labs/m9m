@@ -338,7 +338,7 @@ Delete a workflow.
 ### Synopsis
 
 ```bash
-m9m delete <workflow-id> [flags]
+m9m delete <workflow-id-or-name> [flags]
 ```
 
 ### Flags
@@ -356,6 +356,9 @@ m9m delete 550e8400-e29b-41d4-a716-446655440000
 # Force delete
 m9m delete "Old Workflow" --force
 ```
+
+Without a terminal, for example in a script, `--force` is required. With `--output json` the
+command prints `{"deleted":"<workflow-id>"}`.
 
 ---
 

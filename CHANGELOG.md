@@ -23,6 +23,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - `--metrics-port` now listens on `--host` instead of all interfaces.
 
 ### Added
+- `m9m delete <workflow>` deletes a workflow by ID or name, after a confirmation or with
+  `--force` ([#161](https://github.com/neul-labs/m9m/issues/161)).
 - The HTTP Request node uses n8n's `options.timeout`, in milliseconds. Without it, a request
   still ends after 30 seconds ([#112](https://github.com/neul-labs/m9m/issues/112)).
 - Secrets and other settings can be read from files with the `_FILE` convention ([#35](https://github.com/neul-labs/m9m/pull/35)).
@@ -44,6 +46,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   only delete their own API keys; API key hashes are no longer returned by the API.
 
 ### Fixed
+- `m9m get` finds a workflow by its name, as documented ([#161](https://github.com/neul-labs/m9m/issues/161)).
 - The credential store reads `M9M_ENCRYPTION_KEY` (and `M9M_ENCRYPTION_KEY_FILE`), as the docs say.
   `N8N_ENCRYPTION_KEY` still works; setting both to different values is an error
   ([#133](https://github.com/neul-labs/m9m/issues/133)).
