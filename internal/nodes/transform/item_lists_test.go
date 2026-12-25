@@ -1,6 +1,7 @@
 package transform
 
 import (
+	"reflect"
 	"testing"
 	
 	"github.com/neul-labs/m9m/internal/model"
@@ -211,6 +212,50 @@ func TestItemListsNodeExecuteSplitMode(t *testing.T) {
 	
 	if name, ok := result[1].JSON["name"].(string); !ok || name != "Item 2" {
 		t.Errorf("Expected second item name to be 'Item 2', got %v", result[1].JSON["name"])
+	}
+}
+
+func TestItemListsNodeExecuteSplitModeKeepsEveryElement(t *testing.T) {
+	object := map[string]interface{}{"id": float64(1)}
+	tests := []struct {
+		name     string
+		items    []interface{}
+		expected []map[string]interface{}
+	}{
+		{
+			name:     "objects",
+			items:    []interface{}{object, object},
+			expected: []map[string]interface{}{object, object},
+		},
+		{
+			name:     "other values",
+			items:    []interface{}{"x", float64(2), nil, []interface{}{"y"}},
+			expected: []map[string]interface{}{{"items": "x"}, {"items": float64(2)}, {"items": nil}, {"items": []interface{}{"y"}}},
+		},
+		{
+			name:     "mixed",
+			items:    []interface{}{object, "x", object},
+			expected: []map[string]interface{}{object, {"items": "x"}, object},
+		},
+	}
+
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			inputData := []model.DataItem{{JSON: map[string]interface{}{"items": test.items}}}
+
+			result, err := NewItemListsNode().Execute(inputData, map[string]interface{}{"mode": "split"})
+			if err != nil {
+				t.Fatalf("Unexpected error: %v", err)
+			}
+
+			var got []map[string]interface{}
+			for _, item := range result {
+				got = append(got, item.JSON)
+			}
+			if !reflect.DeepEqual(got, test.expected) {
+				t.Errorf("Expected %v, got %v", test.expected, got)
+			}
+		})
 	}
 }
 

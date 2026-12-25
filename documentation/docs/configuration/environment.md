@@ -58,7 +58,7 @@ database.type   → M9M_DATABASE_TYPE
 | `M9M_ADMIN_EMAIL` | - | With `M9M_ADMIN_PASSWORD`, creates the first admin at startup if no user exists |
 | `M9M_ADMIN_PASSWORD` / `M9M_ADMIN_PASSWORD_FILE` | - | Password for `M9M_ADMIN_EMAIL` |
 | `M9M_API_KEY` / `M9M_API_KEY_FILE` | - | API key the MCP server sends in cloud mode |
-| `M9M_ENCRYPTION_KEY` | - | Credential encryption key |
+| `M9M_ENCRYPTION_KEY` / `M9M_ENCRYPTION_KEY_FILE` | - | Credential encryption key (min. 32 chars). Required unless `M9M_DEV_MODE=true`. If `N8N_ENCRYPTION_KEY` is also set, both must have the same value |
 
 ### Logging
 
