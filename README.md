@@ -2,7 +2,7 @@
 
 > **The n8n alternative without the bugs — faster, more reliable workflow automation.**
 
-m9m is an open-source workflow automation platform written in Go. It runs n8n workflow JSON unchanged, executes workflows 1.3–2.4× faster in our [performance report](docs/performance-report.md), starts in under 50 ms, and ships as a single ~55 MB binary with zero runtime dependencies. No Node.js, no npm tree, no event-loop stalls.
+m9m is an open-source workflow automation platform written in Go. It runs n8n workflow JSON unchanged, executes workflows 1.3–2.4× faster and starts in under 50 ms according to its own [performance report](docs/performance-report.md) (whose n8n figures are reference values, not a same-machine run), and ships as a single ~55 MB binary with zero runtime dependencies. No Node.js, no npm tree, no event-loop stalls.
 
 [![Build Status](https://img.shields.io/github/actions/workflow/status/neul-labs/m9m/ci.yml?branch=main&style=flat-square&logo=github)](https://github.com/neul-labs/m9m/actions)
 [![Go Report Card](https://goreportcard.com/badge/github.com/neul-labs/m9m?style=flat-square)](https://goreportcard.com/report/github.com/neul-labs/m9m)
@@ -53,20 +53,19 @@ m9m is open source under the MIT license, ships for macOS, Linux, and Windows on
 | **Binary size** | ~55 MB, single file | ~200 MB+ |
 | **Workflow execution** | 1.3–2.4× faster | Baseline |
 | **Runtime** | Single static Go binary | Node.js + ~1,000 npm packages |
-| **Deterministic execution** | Yes | No (event-loop ordering) |
 | **n8n workflow JSON** | Runs unchanged | Native |
 | **MCP server for Claude Code** | Built in (37 tools) | Not available |
 | **License** | MIT | Sustainable Use License |
+
+Performance figures come from [docs/performance-report.md](docs/performance-report.md); binary size is from the v0.2.1 release assets. The n8n figures are reference values rather than a same-machine run. `m9m benchmark` measures m9m on your hardware and compares it with those reference values; a side-by-side benchmark against a pinned n8n version is tracked in [#5](https://github.com/neul-labs/m9m/issues/5).
 
 ### Why we say *"without the bugs"*
 
 Not a marketing line — three specific reliability properties that fall out of the runtime choice:
 
 1. **No JavaScript-runtime memory leaks.** Go's garbage collector and value semantics eliminate the long-tail heap growth that requires regular n8n process restarts in production.
-2. **Deterministic execution.** Same input, same output, every time — no event-loop ordering surprises or async timing edge cases. Workflows behave the same in test, staging, and prod.
+2. **Deterministic execution, within limits.** m9m runs one node at a time, and a node always runs after the nodes it depends on; node code is not interleaved by an event loop. That is all "deterministic" covers here. It does not cover the order of independent branches, which can differ between runs today, or the output of nodes that call external services, read the clock, or use random values.
 3. **Smaller attack surface.** Single static binary with no transitive npm dependencies in the runtime path. CVEs in n8n's ~1,000-package dependency tree don't apply.
-
-Performance figures come from [docs/performance-report.md](docs/performance-report.md); binary size is from the v0.2.1 release assets. The n8n figures are reference values rather than a same-machine run. `m9m benchmark` measures m9m on your hardware and compares it with those reference values; a side-by-side benchmark against a pinned n8n version is tracked in [#5](https://github.com/neul-labs/m9m/issues/5).
 
 ---
 
@@ -226,7 +225,7 @@ For workflow execution: yes. m9m runs n8n workflow JSON, expression syntax, and 
 In our [performance report](docs/performance-report.md): 1.3–2.4× faster workflow execution (2.4× for a single HTTP request, 1.3× at 10 concurrent requests), startup under 50 ms vs ~1 s, and ~30 MB baseline memory vs ~125 MB. The n8n figures are reference values rather than a same-machine run; `m9m benchmark` measures m9m on your hardware against those values. A side-by-side benchmark against a pinned n8n version is tracked in [#5](https://github.com/neul-labs/m9m/issues/5).
 
 ### Why is m9m more reliable than n8n?
-m9m is a single statically-linked Go binary. Three concrete consequences: no long-running Node.js heap growth (no scheduled restarts), deterministic execution (no event-loop ordering surprises), and no npm transitive-dependency CVEs in the runtime path. The trade-off is that custom logic is sandboxed JavaScript (via Goja) or Python rather than arbitrary npm imports.
+m9m is a single statically-linked Go binary. Three concrete consequences: no long-running Node.js heap growth (no scheduled restarts), one node at a time in dependency order (deterministic only within the limits above), and no npm transitive-dependency CVEs in the runtime path. The trade-off is that custom logic is sandboxed JavaScript (via Goja) or Python rather than arbitrary npm imports.
 
 ### Can I import existing n8n workflows?
 Yes. Export the workflow JSON from n8n and run `m9m exec workflow.json`. No conversion step. Credentials use the same format.
