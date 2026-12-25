@@ -300,7 +300,8 @@ export M9M_WORKSPACE=other-project
 | `+"`n8n-nodes-base.anthropic`"+` | Anthropic Claude API |
 | `+"`n8n-nodes-base.postgres`"+` | PostgreSQL queries |
 | `+"`n8n-nodes-base.webhook`"+` | Receive HTTP webhooks |
-| `+"`n8n-nodes-base.cron`"+` | Schedule workflows |
+| `+"`n8n-nodes-base.scheduleTrigger`"+` | Schedule workflows |
+| `+"`n8n-nodes-base.cron`"+` | Schedule workflows (older n8n) |
 
 Run `+"`m9m node list`"+` for all 30+ available nodes.
 
