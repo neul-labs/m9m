@@ -345,6 +345,10 @@ Docker secrets, Kubernetes secret volumes and Vault Agent deliver secrets as fil
 
 A newline at the end of the file is ignored. Setting both forms of a variable is an error, and so is a file that is empty or can't be read.
 
+### Sign-in attempt limit
+
+Sign-in, first-user registration and invite acceptance are limited per client address: 10 attempts at once, then one every 6 seconds. Further attempts get `429 Too Many Requests` with a `Retry-After` header. The limit keys on the address of the direct connection, not on `X-Forwarded-For`, so behind a reverse proxy every client shares the proxy's budget; rate-limit sign-in at the proxy as well if many people sign in through it.
+
 ### Method 3: Kubernetes Deployment (Experimental)
 
 #### Namespace and ConfigMap

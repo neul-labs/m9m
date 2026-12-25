@@ -13,13 +13,30 @@ import (
 // AuthHandler handles authentication HTTP requests
 type AuthHandler struct {
 	authManager *AuthManager
+	// attempts limits sign-in, first-user registration and invite
+	// acceptance per client. Nil means no limit.
+	attempts *attemptLimiter
 }
 
-// NewAuthHandler creates a new authentication handler
+// NewAuthHandler creates a new authentication handler. Credential attempts
+// are limited per client to DefaultAttemptBurst, refilling one every
+// DefaultAttemptInterval; see SetAttemptLimit.
 func NewAuthHandler(authManager *AuthManager) *AuthHandler {
 	return &AuthHandler{
 		authManager: authManager,
+		attempts:    newAttemptLimiter(DefaultAttemptBurst, DefaultAttemptInterval),
 	}
+}
+
+// SetAttemptLimit changes the per-client limit on credential attempts: burst
+// attempts at once, then one per interval. A burst of 0 or less turns the
+// limit off. Call it before RegisterRoutes.
+func (h *AuthHandler) SetAttemptLimit(burst int, interval time.Duration) {
+	if burst <= 0 {
+		h.attempts = nil
+		return
+	}
+	h.attempts = newAttemptLimiter(burst, interval)
 }
 
 // Public auth paths. The API middleware lets these through without a token;
@@ -38,9 +55,10 @@ var PublicPaths = []string{PathStatus, PathLogin, PathRegister, PathAcceptInvite
 func (h *AuthHandler) RegisterRoutes(router *mux.Router) {
 	// Public endpoints (no auth required)
 	router.HandleFunc(PathStatus, h.Status).Methods("GET", "OPTIONS")
-	router.HandleFunc(PathLogin, h.Login).Methods("POST", "OPTIONS")
-	router.HandleFunc(PathRegister, h.Register).Methods("POST", "OPTIONS")
-	router.HandleFunc(PathAcceptInvite, h.AcceptInvite).Methods("POST", "OPTIONS")
+	// Credential endpoints are limited per client.
+	router.HandleFunc(PathLogin, h.attempts.limit(h.Login)).Methods("POST", "OPTIONS")
+	router.HandleFunc(PathRegister, h.attempts.limit(h.Register)).Methods("POST", "OPTIONS")
+	router.HandleFunc(PathAcceptInvite, h.attempts.limit(h.AcceptInvite)).Methods("POST", "OPTIONS")
 
 	authAPI := router.PathPrefix("/api/v1/auth").Subrouter()
 
