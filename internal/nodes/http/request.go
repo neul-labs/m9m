@@ -10,9 +10,11 @@ import (
 	"fmt"
 	"io"
 	"log"
+	"math"
 	"net"
 	"net/http"
 	"net/url"
+	"strconv"
 	"strings"
 	"time"
 
@@ -124,6 +126,9 @@ func validateURLForSSRF(urlStr string) error {
 	return nil
 }
 
+// defaultRequestTimeout applies when the node has no options.timeout.
+const defaultRequestTimeout = 30 * time.Second
+
 // HTTPRequestNode implements the HTTP Request node functionality
 type HTTPRequestNode struct {
 	*base.BaseNode
@@ -140,9 +145,8 @@ func NewHTTPRequestNode() *HTTPRequestNode {
 	
 	return &HTTPRequestNode{
 		BaseNode: base.NewBaseNode(description),
-		client: &http.Client{
-			Timeout: 30 * time.Second,
-		},
+		// No client timeout: the context of each request limits it.
+		client: &http.Client{},
 	}
 }
 
@@ -235,8 +239,9 @@ func (h *HTTPRequestNode) Execute(inputData []model.DataItem, nodeParams map[str
 			log.Printf("SECURITY WARNING: SSRF protection disabled for request to %s", requestURL)
 		}
 
-		method := h.GetStringParameter(evaluatedParams, "method", "GET")
-		
+		// Methods are accepted in any case, so normalise once and use this value below
+		method := strings.ToUpper(h.GetStringParameter(evaluatedParams, "method", "GET"))
+
 		// Validate method after evaluation
 		validMethods := map[string]bool{
 			"GET":     true,
@@ -248,12 +253,12 @@ func (h *HTTPRequestNode) Execute(inputData []model.DataItem, nodeParams map[str
 			"OPTIONS": true,
 		}
 		
-		if !validMethods[strings.ToUpper(method)] {
+		if !validMethods[method] {
 			return nil, h.CreateError(fmt.Sprintf("invalid HTTP method: %s", method), nil)
 		}
 		
 		// Create HTTP request
-		req, err := http.NewRequest(strings.ToUpper(method), requestURL, nil)
+		req, err := http.NewRequest(method, requestURL, nil)
 		if err != nil {
 			return nil, h.CreateError(fmt.Sprintf("failed to create request: %v", err), nil)
 		}
@@ -267,8 +272,8 @@ func (h *HTTPRequestNode) Execute(inputData []model.DataItem, nodeParams map[str
 			}
 		}
 		
-		// Add body for POST, PUT, PATCH requests
-		if method == "POST" || method == "PUT" || method == "PATCH" {
+		// Add body for POST, PUT, PATCH and DELETE requests
+		if method == "POST" || method == "PUT" || method == "PATCH" || method == "DELETE" {
 			if body, ok := evaluatedParams["body"].(string); ok && body != "" {
 				req.Body = io.NopCloser(strings.NewReader(body))
 				if req.Header.Get("Content-Type") == "" {
@@ -293,7 +298,11 @@ func (h *HTTPRequestNode) Execute(inputData []model.DataItem, nodeParams map[str
 		}
 		
 		// Execute request
-		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+		timeout, err := requestTimeout(evaluatedParams)
+		if err != nil {
+			return nil, h.CreateError(err.Error(), nil)
+		}
+		ctx, cancel := context.WithTimeout(context.Background(), timeout)
 		defer cancel()
 		
 		req = req.WithContext(ctx)
@@ -352,6 +361,38 @@ func (h *HTTPRequestNode) Execute(inputData []model.DataItem, nodeParams map[str
 	}
 	
 	return result, nil
+}
+
+// requestTimeout reads options.timeout, which n8n stores in milliseconds.
+func requestTimeout(params map[string]interface{}) (time.Duration, error) {
+	options, _ := params["options"].(map[string]interface{})
+	var milliseconds float64
+	switch value := options["timeout"].(type) {
+	case nil:
+		return defaultRequestTimeout, nil
+	case float64:
+		milliseconds = value
+	case int:
+		milliseconds = float64(value)
+	case int64:
+		milliseconds = float64(value)
+	case string:
+		// An expression can produce text.
+		parsed, err := strconv.ParseFloat(strings.TrimSpace(value), 64)
+		if err != nil {
+			return 0, fmt.Errorf("options.timeout must be a number of milliseconds, got %q", value)
+		}
+		milliseconds = parsed
+	default:
+		return 0, fmt.Errorf("options.timeout must be a number of milliseconds, got %v", value)
+	}
+	if !(milliseconds > 0) {
+		return defaultRequestTimeout, nil
+	}
+	if milliseconds > float64(math.MaxInt64/time.Millisecond) {
+		return math.MaxInt64, nil
+	}
+	return time.Duration(milliseconds * float64(time.Millisecond)), nil
 }
 
 // evaluateParameters evaluates node parameters with expression context

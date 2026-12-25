@@ -1,6 +1,7 @@
 package transform
 
 import (
+	"fmt"
 	"testing"
 	
 	"github.com/neul-labs/m9m/internal/model"
@@ -439,6 +440,46 @@ func TestFilterNodeExecuteContainsCondition(t *testing.T) {
 	// Check that the item has the expected JSON data
 	if email, ok := item.JSON["email"].(string); !ok || email != "john.doe@example.com" {
 		t.Errorf("Expected email 'john.doe@example.com', got %v", item.JSON["email"])
+	}
+}
+
+func TestStringOperatorsWithNumbers(t *testing.T) {
+	tests := []struct {
+		operator string
+		left     interface{}
+		right    interface{}
+	}{
+		{"equals", float64(999999), "999999"},
+		{"equals", float64(1000000), "1000000"},
+		{"equals", float64(1000000), 1000000},
+		{"equals", 1234567.5, "1234567.5"},
+		{"contains", float64(12345678), "456"},
+		{"contains", []interface{}{float64(1000000), "x"}, float64(1000000)},
+		{"contains", map[string]interface{}{"id": float64(1000000)}, "1000000"},
+		{"startsWith", float64(12345678), "1234"},
+		{"endsWith", float64(12345678), "5678"},
+		{"regex", float64(12345678), "^[0-9]+$"},
+	}
+
+	for _, test := range tests {
+		t.Run(fmt.Sprintf("%s %v", test.operator, test.left), func(t *testing.T) {
+			inputData := []model.DataItem{{JSON: map[string]interface{}{"n": test.left}}}
+			conditions := []interface{}{
+				map[string]interface{}{"leftValue": "$json.n", "operator": test.operator, "rightValue": test.right},
+			}
+
+			result, err := NewFilterNode().Execute(inputData, map[string]interface{}{"conditions": conditions})
+			if err != nil {
+				t.Fatalf("Unexpected error: %v", err)
+			}
+			if len(result) != 1 {
+				t.Error("Filter dropped the item")
+			}
+
+			if !EvaluateConditions(inputData[0], conditions, "and") {
+				t.Error("EvaluateConditions rejected the item")
+			}
+		})
 	}
 }
 

@@ -313,40 +313,40 @@ func (f *FilterNode) isEmpty(value interface{}) bool {
 // equals checks if two values are equal
 func (f *FilterNode) equals(left, right interface{}) bool {
 	// Convert both values to strings for comparison
-	leftStr := fmt.Sprintf("%v", left)
-	rightStr := fmt.Sprintf("%v", right)
+	leftStr := conditionText(left)
+	rightStr := conditionText(right)
 	
 	return leftStr == rightStr
 }
 
 // contains checks if left value contains right value
 func (f *FilterNode) contains(left, right interface{}) bool {
-	leftStr := fmt.Sprintf("%v", left)
-	rightStr := fmt.Sprintf("%v", right)
+	leftStr := conditionText(left)
+	rightStr := conditionText(right)
 	
 	return strings.Contains(leftStr, rightStr)
 }
 
 // startsWith checks if left value starts with right value
 func (f *FilterNode) startsWith(left, right interface{}) bool {
-	leftStr := fmt.Sprintf("%v", left)
-	rightStr := fmt.Sprintf("%v", right)
+	leftStr := conditionText(left)
+	rightStr := conditionText(right)
 	
 	return strings.HasPrefix(leftStr, rightStr)
 }
 
 // endsWith checks if left value ends with right value
 func (f *FilterNode) endsWith(left, right interface{}) bool {
-	leftStr := fmt.Sprintf("%v", left)
-	rightStr := fmt.Sprintf("%v", right)
+	leftStr := conditionText(left)
+	rightStr := conditionText(right)
 	
 	return strings.HasSuffix(leftStr, rightStr)
 }
 
 // regexMatch checks if left value matches right regex pattern
 func (f *FilterNode) regexMatch(left, right interface{}) bool {
-	leftStr := fmt.Sprintf("%v", left)
-	rightStr := fmt.Sprintf("%v", right)
+	leftStr := conditionText(left)
+	rightStr := conditionText(right)
 	
 	match, err := regexp.MatchString(rightStr, leftStr)
 	if err != nil {

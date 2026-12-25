@@ -23,6 +23,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - `--metrics-port` now listens on `--host` instead of all interfaces.
 
 ### Added
+- `m9m delete <workflow>` deletes a workflow by ID or name, after a confirmation or with
+  `--force` ([#161](https://github.com/neul-labs/m9m/issues/161)).
+- The HTTP Request node uses n8n's `options.timeout`, in milliseconds. Without it, a request
+  still ends after 30 seconds ([#112](https://github.com/neul-labs/m9m/issues/112)).
 - Secrets and other settings can be read from files with the `_FILE` convention ([#35](https://github.com/neul-labs/m9m/pull/35)).
 - `m9m validate` detects circular connections ([#15](https://github.com/neul-labs/m9m/pull/15)) and reports read and parse errors as JSON with `-o json` ([#16](https://github.com/neul-labs/m9m/pull/16)).
 - The MCP server registers the workflow and execution resource handlers and matches URI templates ([#24](https://github.com/neul-labs/m9m/pull/24)); the MCP node tools' catalog is built from the engine ([#41](https://github.com/neul-labs/m9m/pull/41)).
@@ -42,6 +46,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   only delete their own API keys; API key hashes are no longer returned by the API.
 
 ### Fixed
+- `m9m get` finds a workflow by its name, as documented ([#161](https://github.com/neul-labs/m9m/issues/161)).
+- The credential store reads `M9M_ENCRYPTION_KEY` (and `M9M_ENCRYPTION_KEY_FILE`), as the docs say.
+  `N8N_ENCRYPTION_KEY` still works; setting both to different values is an error
+  ([#133](https://github.com/neul-labs/m9m/issues/133)).
 - Auth routes are served under `/api/v1/auth/` (`login`, `register`, `logout`, `me`,
   `change-password`, `invites/accept`), matching the web UI. Sign-up no longer returns
   `404` ([#1](https://github.com/neul-labs/m9m/issues/1)).
@@ -58,6 +66,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Records created in the same clock tick no longer share an ID ([#36](https://github.com/neul-labs/m9m/pull/36)).
 - `m9m status` reports the real service state ([#18](https://github.com/neul-labs/m9m/pull/18)).
 - The MCP server reads a final request that has no trailing newline ([#23](https://github.com/neul-labs/m9m/pull/23)).
+- The HTTP Request node sends the body when the method is written in lower case, and with `DELETE` ([#110](https://github.com/neul-labs/m9m/issues/110)).
 - The Redis node runs its operation once for every input item instead of once per execution,
   sets `pairedItem` to the input item index, and outputs one item per element for `keys` and `lrange` ([#171](https://github.com/neul-labs/m9m/issues/171)).
 - Expressions no longer return another item's value, and `uuid()`, `now()` and other changing values are evaluated every time ([#82](https://github.com/neul-labs/m9m/issues/82)).
