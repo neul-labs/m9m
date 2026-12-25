@@ -73,6 +73,7 @@ func (e *EnhancedWorkflowEngine) ExecuteWorkflowWithExpressions(
 	if err != nil {
 		return nil, fmt.Errorf("failed to determine execution order: %w", err)
 	}
+	executionOrder = withoutAnnotationNodes(workflow, executionOrder)
 
 	// Create execution context
 	runExecutionData := &expressions.RunExecutionData{

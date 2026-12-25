@@ -102,6 +102,7 @@ func RegisterAll(eng engine.WorkflowEngine) {
 
 	// Additional core nodes
 	register(core.NewNoOpNode(), "n8n-nodes-base.noOp")
+	register(core.NewStickyNoteNode(), "n8n-nodes-base.stickyNote")
 	register(core.NewWaitNode(), "n8n-nodes-base.wait")
 	eng.RegisterNodeExecutor("n8n-nodes-base.executeWorkflow", core.NewExecuteWorkflowNode(
 		&core.EngineAdapter{
