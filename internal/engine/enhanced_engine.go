@@ -4,8 +4,10 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/neul-labs/m9m/internal/connections"
 	"github.com/neul-labs/m9m/internal/expressions"
 	"github.com/neul-labs/m9m/internal/model"
+	"github.com/neul-labs/m9m/internal/nodes/base"
 )
 
 // EnhancedWorkflowEngine extends the base engine with expression evaluation
@@ -119,6 +121,8 @@ func (e *EnhancedWorkflowEngine) ExecuteWorkflowWithExpressions(
 
 		// Execute node with expression evaluation for each input item
 		var allOutputData []model.DataItem
+		var allOutputs [][]model.DataItem
+		isMulti := false
 
 		for itemIndex, inputItem := range inputDataForNode {
 			// Create expression context for this item
@@ -159,7 +163,25 @@ func (e *EnhancedWorkflowEngine) ExecuteWorkflowWithExpressions(
 				}, nil
 			}
 
-			// Execute the node with resolved parameters
+			// Execute the node with resolved parameters. Multi-output
+			// nodes (IF, Switch) keep their outputs apart for routing.
+			if multi, ok := executor.(base.MultiOutputNodeExecutor); ok {
+				outputs, err := multi.ExecuteMultiOutput([]model.DataItem{inputItem}, finalParams)
+				if err != nil {
+					return &ExecutionResult{
+						Error: fmt.Errorf("error executing node %s: %w", node.Name, err),
+					}, nil
+				}
+				isMulti = true
+				for i, out := range outputs {
+					for len(allOutputs) <= i {
+						allOutputs = append(allOutputs, nil)
+					}
+					allOutputs[i] = append(allOutputs[i], out...)
+					allOutputData = append(allOutputData, out...)
+				}
+				continue
+			}
 			outputData, err := executor.Execute([]model.DataItem{inputItem}, finalParams)
 			if err != nil {
 				return &ExecutionResult{
@@ -182,7 +204,12 @@ func (e *EnhancedWorkflowEngine) ExecuteWorkflowWithExpressions(
 		runExecutionData.ResultData.NodeData[nodeName] = []expressions.NodeExecutionResult{nodeExecutionResult}
 
 		// Route data to connected nodes
-		routedData, err := e.connectionRouter.RouteData(nodeName, workflow, allOutputData)
+		var routedData map[string][]model.DataItem
+		if isMulti {
+			routedData, err = connections.RouteOutputs(nodeName, workflow, allOutputs)
+		} else {
+			routedData, err = e.connectionRouter.RouteData(nodeName, workflow, allOutputData)
+		}
 		if err != nil {
 			return nil, fmt.Errorf("error routing data from node %s: %w", node.Name, err)
 		}
