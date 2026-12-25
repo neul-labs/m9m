@@ -66,6 +66,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Records created in the same clock tick no longer share an ID ([#36](https://github.com/neul-labs/m9m/pull/36)).
 - `m9m status` reports the real service state ([#18](https://github.com/neul-labs/m9m/pull/18)).
 - The MCP server reads a final request that has no trailing newline ([#23](https://github.com/neul-labs/m9m/pull/23)).
+- `m9m upgrade` finds the binary for your platform and shows how to check its SHA-256 sum
+  ([#159](https://github.com/neul-labs/m9m/issues/159)).
 - The HTTP Request node sends the body when the method is written in lower case, and with `DELETE` ([#110](https://github.com/neul-labs/m9m/issues/110)).
 - Expressions no longer return another item's value, and `uuid()`, `now()` and other changing values are evaluated every time ([#82](https://github.com/neul-labs/m9m/issues/82)).
 
