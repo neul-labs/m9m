@@ -146,6 +146,18 @@ Midnight at the start of the current day, in the same time zone as `$now`:
 {{ $today.toFormat("yyyy-MM-dd") }}  // "2024-01-15"
 ```
 
+### Date formats
+
+`toFormat()` takes [Luxon's format tokens](https://moment.github.io/luxon/#/formatting?id=table-of-tokens), as in n8n. Names of months and days are in English, and text goes in single quotes:
+
+```javascript
+{{ $now.toFormat("dd/MM/yyyy") }}                 // "15/01/2024"
+{{ $now.toFormat("EEEE, MMMM d 'at' h:mm a") }}   // "Monday, January 15 at 10:30 AM"
+{{ $now.toFormat("yyyy-MM-dd'T'HH:mm:ssZZ") }}    // "2024-01-15T10:30:00+00:00"
+```
+
+An expression fails if its format uses a token that depends on a locale or on time zone names, such as `D`, `t`, `T`, `f`, `z` or `ZZZZ`.
+
 ## Workflow Variables
 
 ### $workflow
