@@ -133,12 +133,15 @@ func (importer *N8nWorkflowImporter) ImportWorkflow(n8nJson []byte) (*ImportResu
 	}
 
 	// Convert nodes
-	nodeIdMap := make(map[string]string) // n8n ID -> n8n-go ID mapping
+	// n8n keys connections by node name; m9m's engine resolves them by name
+	// too. Map both names and ids to the converted node's name so that
+	// id-keyed connections are still accepted.
+	nodeRefs := make(map[string]string)
 	for _, n8nNode := range n8nWorkflow.Nodes {
 		convertedNode, issues := importer.convertNode(n8nNode)
 		if convertedNode != nil {
 			workflow.Nodes = append(workflow.Nodes, *convertedNode)
-			nodeIdMap[n8nNode.ID] = convertedNode.ID
+			addNodeRef(nodeRefs, n8nNode.ID, n8nNode.Name, convertedNode.Name)
 			result.Statistics.ConvertedNodes++
 		} else {
 			result.Statistics.SkippedNodes++
@@ -147,7 +150,16 @@ func (importer *N8nWorkflowImporter) ImportWorkflow(n8nJson []byte) (*ImportResu
 	}
 
 	// Convert connections
-	for sourceNodeId, connectionGroup := range n8nWorkflow.Connections {
+	for sourceNodeRef, connectionGroup := range n8nWorkflow.Connections {
+		sourceNodeName, sourceExists := nodeRefs[sourceNodeRef]
+		if !sourceExists {
+			result.ConversionIssues = append(result.ConversionIssues, ConversionIssue{
+				Type:    "error",
+				Message: fmt.Sprintf("Source node '%s' not found in converted nodes", sourceNodeRef),
+			})
+			continue
+		}
+
 		// Convert connection group for this source node
 		convertedGroup := model.Connections{
 			Main: make([][]model.Connection, len(connectionGroup.Main)),
@@ -157,7 +169,7 @@ func (importer *N8nWorkflowImporter) ImportWorkflow(n8nJson []byte) (*ImportResu
 			convertedGroup.Main[outputIndex] = make([]model.Connection, 0)
 			for _, connection := range outputConnections {
 				convertedConnection, issues := importer.convertConnection(
-					sourceNodeId, outputIndex, connection, nodeIdMap,
+					sourceNodeName, outputIndex, connection, nodeRefs,
 				)
 				if convertedConnection != nil {
 					convertedGroup.Main[outputIndex] = append(convertedGroup.Main[outputIndex], *convertedConnection)
@@ -167,7 +179,10 @@ func (importer *N8nWorkflowImporter) ImportWorkflow(n8nJson []byte) (*ImportResu
 			}
 		}
 
-		workflow.Connections[sourceNodeId] = convertedGroup
+		if existing, ok := workflow.Connections[sourceNodeName]; ok {
+			convertedGroup = mergeConnections(existing, convertedGroup)
+		}
+		workflow.Connections[sourceNodeName] = convertedGroup
 	}
 
 	result.Workflow = workflow
@@ -280,36 +295,58 @@ func (importer *N8nWorkflowImporter) convertParameterValue(value interface{}, co
 	}
 }
 
-func (importer *N8nWorkflowImporter) convertConnection(sourceNodeId string, outputIndex int, connection N8nConnection, nodeIdMap map[string]string) (*model.Connection, []ConversionIssue) {
+func (importer *N8nWorkflowImporter) convertConnection(sourceNodeName string, outputIndex int, connection N8nConnection, nodeRefs map[string]string) (*model.Connection, []ConversionIssue) {
 	var issues []ConversionIssue
 
-	// Check if source node exists
-	_, sourceExists := nodeIdMap[sourceNodeId]
-	_, targetExists := nodeIdMap[connection.Node]
-
-	if !sourceExists {
-		issues = append(issues, ConversionIssue{
-			Type:    "error",
-			Message: fmt.Sprintf("Source node '%s' not found in converted nodes", sourceNodeId),
-		})
-		return nil, issues
-	}
-
+	targetNodeName, targetExists := nodeRefs[connection.Node]
 	if !targetExists {
 		issues = append(issues, ConversionIssue{
 			Type:    "error",
-			Message: fmt.Sprintf("Target node '%s' not found in converted nodes", connection.Node),
+			Message: fmt.Sprintf("Target node '%s' (from '%s') not found in converted nodes", connection.Node, sourceNodeName),
 		})
 		return nil, issues
 	}
 
 	conn := &model.Connection{
-		Node:  connection.Node,
+		Node:  targetNodeName,
 		Type:  connection.Type,
 		Index: connection.Index,
 	}
 
 	return conn, issues
+}
+
+// addNodeRef records how a connection may refer to a node. n8n exports key
+// connections by node name; ids are accepted as a fallback. A name always wins
+// over another node's id.
+func addNodeRef(refs map[string]string, id, name, convertedName string) {
+	if name != "" {
+		refs[name] = convertedName
+	}
+	if id != "" {
+		if _, taken := refs[id]; !taken {
+			refs[id] = convertedName
+		}
+	}
+}
+
+// mergeConnections combines two groups for the same source node, which
+// happens when a workflow refers to one node by both its name and its id.
+func mergeConnections(a, b model.Connections) model.Connections {
+	n := len(a.Main)
+	if len(b.Main) > n {
+		n = len(b.Main)
+	}
+	merged := model.Connections{Main: make([][]model.Connection, n)}
+	for i := 0; i < n; i++ {
+		if i < len(a.Main) {
+			merged.Main[i] = append(merged.Main[i], a.Main[i]...)
+		}
+		if i < len(b.Main) {
+			merged.Main[i] = append(merged.Main[i], b.Main[i]...)
+		}
+	}
+	return merged
 }
 
 func (importer *N8nWorkflowImporter) isN8nExpression(value string) bool {
@@ -599,20 +636,21 @@ func (importer *N8nWorkflowImporter) ValidateN8nWorkflow(n8nJson []byte) error {
 		return fmt.Errorf("workflow must contain at least one node")
 	}
 
-	// Validate node references in connections
-	nodeIds := make(map[string]bool)
+	// Validate node references in connections. n8n keys them by node name;
+	// ids are accepted too.
+	nodeRefs := make(map[string]string)
 	for _, node := range workflow.Nodes {
-		nodeIds[node.ID] = true
+		addNodeRef(nodeRefs, node.ID, node.Name, node.Name)
 	}
 
 	for sourceId, connectionGroup := range workflow.Connections {
-		if !nodeIds[sourceId] {
+		if _, ok := nodeRefs[sourceId]; !ok {
 			return fmt.Errorf("connection references non-existent source node: %s", sourceId)
 		}
 
 		for _, outputConnections := range connectionGroup.Main {
 			for _, connection := range outputConnections {
-				if !nodeIds[connection.Node] {
+				if _, ok := nodeRefs[connection.Node]; !ok {
 					return fmt.Errorf("connection references non-existent target node: %s", connection.Node)
 				}
 			}
