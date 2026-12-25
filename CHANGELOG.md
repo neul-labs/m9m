@@ -57,6 +57,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   key-value features, write to.
 - The persistent user store keeps password hashes, finds API keys by prefix, lists a
   user's keys, and no longer takes a read lock twice.
+- Comparing workflow versions notices changed parameter values, credentials, type versions
+  and disabled nodes, and lists the nodes in a stable order ([#155](https://github.com/neul-labs/m9m/issues/155)).
 - The web UI sends its session token on the live-update WebSocket and on the template,
   copilot and performance requests, ends the server session on sign-out, and shows
   sign-up only while the first account is still to be created.
