@@ -232,6 +232,53 @@ func TestHTTPRequestNodeExecutePostRequest(t *testing.T) {
 	}
 }
 
+func TestHTTPRequestNodeSendsBodyForMethod(t *testing.T) {
+	tests := []struct {
+		name       string
+		method     string
+		wantMethod string
+		wantBody   string
+	}{
+		{name: "lowercase post", method: "post", wantMethod: "POST", wantBody: `{"name":"test"}`},
+		{name: "mixed case Patch", method: "Patch", wantMethod: "PATCH", wantBody: `{"name":"test"}`},
+		{name: "lowercase from an expression", method: "={{ $json.method }}", wantMethod: "PUT", wantBody: `{"name":"test"}`},
+		{name: "delete", method: "DELETE", wantMethod: "DELETE", wantBody: `{"name":"test"}`},
+		{name: "get sends no body", method: "get", wantMethod: "GET", wantBody: ""},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			var gotMethod, gotBody string
+			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				body, err := io.ReadAll(r.Body)
+				if err != nil {
+					t.Errorf("Failed to read request body: %v", err)
+				}
+				gotMethod, gotBody = r.Method, string(body)
+			}))
+			defer server.Close()
+
+			inputData := []model.DataItem{{JSON: map[string]interface{}{"method": "put"}}}
+			_, err := NewHTTPRequestNode().Execute(inputData, map[string]interface{}{
+				"url":    server.URL,
+				"method": tt.method,
+				"body":   map[string]interface{}{"name": "test"},
+				// SECURITY: Allow internal requests for testing only
+				"allowInternalRequests": true,
+			})
+			if err != nil {
+				t.Fatalf("Unexpected error: %v", err)
+			}
+			if gotMethod != tt.wantMethod {
+				t.Errorf("Expected method %s, got %s", tt.wantMethod, gotMethod)
+			}
+			if gotBody != tt.wantBody {
+				t.Errorf("Expected body %q, got %q", tt.wantBody, gotBody)
+			}
+		})
+	}
+}
+
 func TestHTTPRequestNodeImplementsNodeExecutor(t *testing.T) {
 	var _ base.NodeExecutor = (*HTTPRequestNode)(nil)
 }

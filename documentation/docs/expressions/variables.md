@@ -49,17 +49,23 @@ Binary data attached to the item:
 Access all input data:
 
 ```javascript
-{{ $input.all }}              // Array of all input items
-{{ $input.first }}            // First input item
-{{ $input.last }}             // Last input item
+{{ $input.all() }}            // Array of all input items
+{{ $input.first() }}          // First input item
+{{ $input.last() }}           // Last input item
 {{ $input.item }}             // Current input item
 ```
 
-### $input.all Example
+Each item holds its data under `json`, and its files under `binary` if it has any:
+
+```javascript
+{{ $input.first().json.name }}
+```
+
+### $input.all() Example
 
 ```javascript
 // Sum all values
-{{ $input.all.reduce((sum, item) => sum + item.json.value, 0) }}
+{{ $input.all().reduce((sum, item) => sum + item.json.value, 0) }}
 ```
 
 ## Node Access Variables
@@ -124,18 +130,20 @@ Access environment variables:
 
 ### $now
 
-Current timestamp (ISO 8601):
+Current date and time, in the workflow's time zone or else the server's:
 
 ```javascript
-{{ $now }}  // "2024-01-15T10:30:00.000Z"
+{{ $now }}             // "2024-01-15T10:30:00.000Z"
+{{ $now.toMillis() }}  // 1705314600000
 ```
 
 ### $today
 
-Current date (YYYY-MM-DD):
+Midnight at the start of the current day, in the same time zone as `$now`:
 
 ```javascript
-{{ $today }}  // "2024-01-15"
+{{ $today }}                         // "2024-01-15T00:00:00.000Z"
+{{ $today.toFormat("yyyy-MM-dd") }}  // "2024-01-15"
 ```
 
 ## Workflow Variables
@@ -206,7 +214,7 @@ Node position in workflow:
 
 ```javascript
 // Filter and map
-{{ $input.all.filter(i => i.json.active).map(i => i.json.name).join(", ") }}
+{{ $input.all().filter(i => i.json.active).map(i => i.json.name).join(", ") }}
 ```
 
 ### String Building
@@ -225,7 +233,7 @@ Node position in workflow:
 
 ```javascript
 // Total from all items
-{{ $input.all.reduce((sum, i) => sum + i.json.amount, 0) }}
+{{ $input.all().reduce((sum, i) => sum + i.json.amount, 0) }}
 ```
 
 ## Best Practices
