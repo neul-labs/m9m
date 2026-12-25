@@ -201,7 +201,7 @@ func (r *SecureGojaRuntime) registerDateTimeObjects() {
 	// DateTime object (Go-based implementation of Luxon DateTime)
 	dateTime := r.vm.NewObject()
 	_ = dateTime.Set("now", r.vm.ToValue(func(call goja.FunctionCall) goja.Value {
-		return r.vm.ToValue(time.Now().Unix() * 1000) // JavaScript timestamp
+		return newDateTime(r.vm, time.Now())
 	}))
 
 	_ = dateTime.Set("fromISO", r.vm.ToValue(func(call goja.FunctionCall) goja.Value {
@@ -210,35 +210,12 @@ func (r *SecureGojaRuntime) registerDateTimeObjects() {
 		}
 
 		isoString := call.Arguments[0].String()
-		t, err := time.Parse(time.RFC3339, isoString)
+		t, err := parseISO(isoString)
 		if err != nil {
 			return goja.Undefined()
 		}
 
-		dt := r.vm.NewObject()
-		_ = dt.Set("toMillis", r.vm.ToValue(func(call goja.FunctionCall) goja.Value {
-			return r.vm.ToValue(t.Unix() * 1000)
-		}))
-		_ = dt.Set("toISO", r.vm.ToValue(func(call goja.FunctionCall) goja.Value {
-			return r.vm.ToValue(t.Format(time.RFC3339))
-		}))
-		_ = dt.Set("toFormat", r.vm.ToValue(func(call goja.FunctionCall) goja.Value {
-			if len(call.Arguments) == 0 {
-				return r.vm.ToValue(t.Format(time.RFC3339))
-			}
-			// Simple format mapping (could be extended)
-			format := call.Arguments[0].String()
-			switch format {
-			case "yyyy-MM-dd":
-				return r.vm.ToValue(t.Format("2006-01-02"))
-			case "yyyy-MM-dd HH:mm:ss":
-				return r.vm.ToValue(t.Format("2006-01-02 15:04:05"))
-			default:
-				return r.vm.ToValue(t.Format(time.RFC3339))
-			}
-		}))
-
-		return dt
+		return newDateTime(r.vm, t)
 	}))
 
 	_ = r.vm.Set("DateTime", dateTime)
@@ -297,7 +274,7 @@ func (r *SecureGojaRuntime) ExecuteWithTimeout(jsCode string, timeout time.Durat
 			return
 		}
 
-		resultChan <- value.Export()
+		resultChan <- exportResult(value)
 	}()
 
 	// Wait for result or timeout

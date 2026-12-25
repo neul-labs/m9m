@@ -193,11 +193,11 @@ func (p *WorkflowDataProxy) createInputProxy() goja.Value {
 		}
 
 		inputData := p.getInputConnectionData(connectionIndex)
-		jsonData := make([]interface{}, len(inputData))
+		items := make([]interface{}, len(inputData))
 		for i, item := range inputData {
-			jsonData[i] = item.JSON
+			items[i] = inputItem(item)
 		}
-		return p.vm.ToValue(jsonData)
+		return p.vm.ToValue(items)
 	}))
 
 	// $input.first() - first item from connection
@@ -209,7 +209,7 @@ func (p *WorkflowDataProxy) createInputProxy() goja.Value {
 
 		inputData := p.getInputConnectionData(connectionIndex)
 		if len(inputData) > 0 {
-			return p.vm.ToValue(inputData[0].JSON)
+			return p.vm.ToValue(inputItem(inputData[0]))
 		}
 		return goja.Undefined()
 	}))
@@ -223,31 +223,27 @@ func (p *WorkflowDataProxy) createInputProxy() goja.Value {
 
 		inputData := p.getInputConnectionData(connectionIndex)
 		if len(inputData) > 0 {
-			return p.vm.ToValue(inputData[len(inputData)-1].JSON)
+			return p.vm.ToValue(inputItem(inputData[len(inputData)-1]))
 		}
 		return goja.Undefined()
 	}))
 
-	// $input.item - specific item by index
-	_ = inputProxy.Set("item", p.vm.ToValue(func(call goja.FunctionCall) goja.Value {
-		var itemIndex int = p.itemIndex
-		var connectionIndex int = 0
-
-		if len(call.Arguments) > 0 {
-			itemIndex = int(call.Arguments[0].ToInteger())
-		}
-		if len(call.Arguments) > 1 {
-			connectionIndex = int(call.Arguments[1].ToInteger())
-		}
-
-		inputData := p.getInputConnectionData(connectionIndex)
-		if itemIndex >= 0 && itemIndex < len(inputData) {
-			return p.vm.ToValue(inputData[itemIndex].JSON)
-		}
-		return goja.Undefined()
-	}))
+	// $input.item - the current item
+	if p.itemIndex < len(p.connectionInputData) {
+		_ = inputProxy.Set("item", inputItem(p.connectionInputData[p.itemIndex]))
+	}
 
 	return inputProxy
+}
+
+// inputItem returns an item in the form n8n expressions expect, with its data
+// under "json" and "binary".
+func inputItem(item model.DataItem) map[string]interface{} {
+	result := map[string]interface{}{"json": item.JSON}
+	if item.Binary != nil {
+		result["binary"] = item.Binary
+	}
+	return result
 }
 
 // createNodeProxy creates the $node context variable and $() function
@@ -372,6 +368,16 @@ func (p *WorkflowDataProxy) createWorkflowProxy() goja.Value {
 	}
 
 	return workflowProxy
+}
+
+// location returns the workflow's time zone, or the server's if the workflow has none
+func (p *WorkflowDataProxy) location() *time.Location {
+	if p.workflow != nil && p.workflow.Settings != nil && p.workflow.Settings.Timezone != "" {
+		if location, err := time.LoadLocation(p.workflow.Settings.Timezone); err == nil {
+			return location
+		}
+	}
+	return time.Local
 }
 
 // createExecutionProxy creates the $execution context variable
@@ -599,6 +605,17 @@ func (p *WorkflowDataProxy) Setup(vm *goja.Runtime) error {
 	err = vm.Set("$vars", p.createVarsProxy())
 	if err != nil {
 		return fmt.Errorf("failed to set $vars: %w", err)
+	}
+
+	// Set up $now and $today variables
+	now := time.Now().In(p.location())
+	err = vm.Set("$now", newDateTime(vm, now))
+	if err != nil {
+		return fmt.Errorf("failed to set $now: %w", err)
+	}
+	err = vm.Set("$today", newDateTime(vm, startOfDay(now)))
+	if err != nil {
+		return fmt.Errorf("failed to set $today: %w", err)
 	}
 
 	// Set up $evaluateExpression function
