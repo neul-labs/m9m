@@ -67,7 +67,7 @@ The CLI Execute node works with any CLI-based AI agent:
 
 ### Example - Claude Code
 
-Run Claude Code to analyze a codebase:
+Run Claude Code to analyze a codebase. `claude -p "<prompt>"` (or `--print`) runs one prompt non-interactively and prints the answer; add `--output-format json` for a JSON result. Claude Code has no `--prompt` flag. See the [Claude Code CLI reference](https://code.claude.com/docs/en/cli-reference).
 
 ```json
 {
@@ -76,8 +76,7 @@ Run Claude Code to analyze a codebase:
   "parameters": {
     "command": "claude",
     "args": [
-      "--print",
-      "--prompt", "Analyze this codebase and identify potential security vulnerabilities"
+      "-p", "Analyze this codebase and identify potential security vulnerabilities"
     ],
     "sandboxEnabled": true,
     "isolationLevel": "strict",
@@ -100,7 +99,7 @@ Run Claude Code to analyze a codebase:
 
 ### Example - OpenAI Codex CLI
 
-Generate code with Codex:
+Generate code with Codex. `codex exec "<task>"` runs non-interactively. It is read-only by default; `--sandbox workspace-write` lets it edit files in the working directory. Codex reuses saved CLI sign-in; set `CODEX_API_KEY` to use an API key for one run. The old `--quiet` and `--approval-mode` flags no longer exist. See [Codex non-interactive mode](https://learn.chatgpt.com/docs/non-interactive-mode).
 
 ```json
 {
@@ -109,8 +108,8 @@ Generate code with Codex:
   "parameters": {
     "command": "codex",
     "args": [
-      "--quiet",
-      "--approval-mode", "full-auto",
+      "exec",
+      "--sandbox", "workspace-write",
       "Add input validation to all API endpoints"
     ],
     "sandboxEnabled": true,
@@ -127,7 +126,7 @@ Generate code with Codex:
     ],
     "workDir": "/project",
     "env": {
-      "OPENAI_API_KEY": "={{ $credentials.openAiApi.apiKey }}"
+      "CODEX_API_KEY": "={{ $credentials.openAiApi.apiKey }}"
     }
   }
 }
@@ -176,7 +175,7 @@ Chain multiple AI agents for complex tasks:
       "type": "n8n-nodes-base.cliExecute",
       "parameters": {
         "command": "claude",
-        "args": ["--print", "--prompt", "List all functions that need tests"],
+        "args": ["-p", "List all functions that need tests", "--output-format", "json"],
         "outputFormat": "json",
         "additionalMounts": [{"source": "/project", "destination": "/workspace", "readWrite": false}]
       }
@@ -186,7 +185,7 @@ Chain multiple AI agents for complex tasks:
       "type": "n8n-nodes-base.cliExecute",
       "parameters": {
         "command": "codex",
-        "args": ["--quiet", "Generate unit tests for: {{ $json.stdout.functions }}"],
+        "args": ["exec", "--sandbox", "workspace-write", "=Generate unit tests for: {{ $json.stdout.result }}"],
         "additionalMounts": [{"source": "/project", "destination": "/workspace", "readWrite": true}]
       }
     }
@@ -237,8 +236,8 @@ Mount host directories into the sandbox:
       "readWrite": true
     },
     {
-      "source": "/home/user/.config/claude",
-      "destination": "/home/sandbox/.config/claude",
+      "source": "/home/user/.claude",
+      "destination": "/home/sandbox/.claude",
       "readWrite": false
     }
   ]
