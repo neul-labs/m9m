@@ -136,26 +136,30 @@ func (i *ItemListsNode) splitMode(inputData []model.DataItem) []model.DataItem {
 			if itemsArr, ok := items.([]interface{}); ok {
 				// Create a new item for each element in the array
 				for _, arrayItem := range itemsArr {
-					if itemMap, ok := arrayItem.(map[string]interface{}); ok {
-						newItem := model.DataItem{
-							JSON: itemMap,
-						}
-						
-						// Copy binary data if present
-						if item.Binary != nil {
-							newItem.Binary = make(map[string]model.BinaryData)
-							for k, v := range item.Binary {
-								newItem.Binary[k] = v
-							}
-						}
-						
-						// Copy paired item data if present
-						if item.PairedItem != nil {
-							newItem.PairedItem = item.PairedItem
-						}
-						
-						result = append(result, newItem)
+					itemMap, ok := arrayItem.(map[string]interface{})
+					if !ok {
+						// An item's JSON must be an object, so keep other values under the field name
+						itemMap = map[string]interface{}{"items": arrayItem}
 					}
+					
+					newItem := model.DataItem{
+						JSON: itemMap,
+					}
+					
+					// Copy binary data if present
+					if item.Binary != nil {
+						newItem.Binary = make(map[string]model.BinaryData)
+						for k, v := range item.Binary {
+							newItem.Binary[k] = v
+						}
+					}
+					
+					// Copy paired item data if present
+					if item.PairedItem != nil {
+						newItem.PairedItem = item.PairedItem
+					}
+					
+					result = append(result, newItem)
 				}
 			} else {
 				// If items is not an array, pass the item through

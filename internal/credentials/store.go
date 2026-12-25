@@ -151,18 +151,47 @@ func getSaltFilePath() string {
 // SECURITY: 32 characters provides good entropy for key derivation
 const MinEncryptionKeyLength = 32
 
+// Environment variables holding the credential encryption key. Both also work with a
+// _FILE suffix. The n8n name is kept so existing n8n deployments keep working.
+const (
+	encryptionKeyVar    = "M9M_ENCRYPTION_KEY"
+	n8nEncryptionKeyVar = "N8N_ENCRYPTION_KEY"
+)
+
+// encryptionKeyFromEnv returns the configured encryption key and the variable it came
+// from. M9M_ENCRYPTION_KEY wins over N8N_ENCRYPTION_KEY; two different keys are an error.
+func encryptionKeyFromEnv() (key, name string, err error) {
+	m9mKey, err := config.SecretFromEnv(encryptionKeyVar)
+	if err != nil {
+		return "", "", err
+	}
+	n8nKey, err := config.SecretFromEnv(n8nEncryptionKeyVar)
+	if err != nil {
+		return "", "", err
+	}
+
+	if m9mKey == "" {
+		return n8nKey, n8nEncryptionKeyVar, nil
+	}
+	if n8nKey != "" && n8nKey != m9mKey {
+		return "", "", fmt.Errorf("%s and %s are both set but have different values, set only one",
+			encryptionKeyVar, n8nEncryptionKeyVar)
+	}
+	return m9mKey, encryptionKeyVar, nil
+}
+
 // generateEncryptionKey generates an encryption key from environment or defaults
-// SECURITY: In production mode, this REQUIRES the N8N_ENCRYPTION_KEY environment variable
+// SECURITY: In production mode, this REQUIRES M9M_ENCRYPTION_KEY (or N8N_ENCRYPTION_KEY)
 func (cs *CredentialStore) generateEncryptionKey() ([]byte, error) {
-	envKey, err := config.SecretFromEnv("N8N_ENCRYPTION_KEY")
+	envKey, keyVar, err := encryptionKeyFromEnv()
 	if err != nil {
 		return nil, err
 	}
 	if envKey != "" {
 		// SECURITY: Enforce minimum key length
 		if len(envKey) < MinEncryptionKeyLength {
-			return nil, fmt.Errorf("N8N_ENCRYPTION_KEY is too short (minimum %d characters, got %d). "+
-				"Please use a longer, randomly generated key for security", MinEncryptionKeyLength, len(envKey))
+			return nil, fmt.Errorf("%s is too short (minimum %d characters, got %d). "+
+				"Please use a longer, randomly generated key for security", keyVar, MinEncryptionKeyLength, len(envKey))
 		}
 
 		// SECURITY: Check for obviously weak keys
@@ -176,8 +205,8 @@ func (cs *CredentialStore) generateEncryptionKey() ([]byte, error) {
 		lowerKey := strings.ToLower(envKey)
 		for _, weak := range weakKeys {
 			if strings.Contains(lowerKey, weak) {
-				return nil, fmt.Errorf("N8N_ENCRYPTION_KEY appears to be a default/weak key. "+
-					"Please use a properly random key (e.g., `openssl rand -hex 32`)")
+				return nil, fmt.Errorf("%s appears to be a default/weak key. "+
+					"Please use a properly random key (e.g., `openssl rand -hex 32`)", keyVar)
 			}
 		}
 
@@ -192,7 +221,7 @@ func (cs *CredentialStore) generateEncryptionKey() ([]byte, error) {
 	// SECURITY: In production mode, REQUIRE explicit encryption key
 	// This prevents credential loss on restart and ensures proper security
 	if !cs.devMode {
-		return nil, fmt.Errorf("SECURITY ERROR: N8N_ENCRYPTION_KEY or N8N_ENCRYPTION_KEY_FILE is required in production mode. " +
+		return nil, fmt.Errorf("SECURITY ERROR: M9M_ENCRYPTION_KEY or M9M_ENCRYPTION_KEY_FILE is required in production mode. " +
 			"Without this key, credentials cannot be encrypted/decrypted consistently across restarts. " +
 			"Generate a secure key using: openssl rand -hex 32")
 	}
@@ -201,7 +230,7 @@ func (cs *CredentialStore) generateEncryptionKey() ([]byte, error) {
 	// WARNING: This key is lost on restart, and all credentials become unrecoverable
 	log.Printf("WARNING: [DEV MODE ONLY] Using auto-generated encryption key.")
 	log.Printf("WARNING: Credentials will be lost on restart. This is acceptable only in development.")
-	log.Printf("WARNING: For production, set N8N_ENCRYPTION_KEY environment variable.")
+	log.Printf("WARNING: For production, set M9M_ENCRYPTION_KEY environment variable.")
 
 	key := make([]byte, 32)
 	if _, err := rand.Read(key); err != nil {

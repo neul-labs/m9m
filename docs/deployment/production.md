@@ -336,7 +336,7 @@ Docker secrets, Kubernetes secret volumes and Vault Agent deliver secrets as fil
 
 | Variable | File form | Used for |
 |----------|-----------|----------|
-| `N8N_ENCRYPTION_KEY` | `N8N_ENCRYPTION_KEY_FILE` | Encrypting stored credentials (at least 32 characters) |
+| `M9M_ENCRYPTION_KEY` (or `N8N_ENCRYPTION_KEY`) | `M9M_ENCRYPTION_KEY_FILE` (or `N8N_ENCRYPTION_KEY_FILE`) | Encrypting stored credentials (at least 32 characters) |
 | `M9M_DB_POSTGRES_URL` | `M9M_DB_POSTGRES_URL_FILE` | PostgreSQL storage, unless `--postgres`, `--db` or `--workspace` is given |
 | `M9M_JWT_SECRET` | `M9M_JWT_SECRET_FILE` | Signing sign-in tokens (at least 32 characters); generated into the data directory if unset |
 | `M9M_ADMIN_PASSWORD` | `M9M_ADMIN_PASSWORD_FILE` | With `M9M_ADMIN_EMAIL`, the first admin, created at startup when no user exists |
