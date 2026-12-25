@@ -24,8 +24,8 @@ database.type   → M9M_DATABASE_TYPE
 
 | Variable | Default | Description |
 |----------|---------|-------------|
-| `M9M_HOST` | `127.0.0.1` | Server bind address (`m9m serve` reads `--host`) |
-| `M9M_PORT` | `8080` | Server port |
+| `M9M_HOST` | `127.0.0.1` | Server bind address; `--host` wins over it |
+| `M9M_PORT` | `8080` | Server port, 1 to 65535; `--port` wins over it |
 | `M9M_DEV_MODE` | `false` | Enable development mode |
 
 ### Database
@@ -75,7 +75,7 @@ database.type   → M9M_DATABASE_TYPE
 
 ## n8n Compatibility Variables
 
-For compatibility with existing n8n configurations:
+For compatibility with existing n8n configurations. Each is used only when the `M9M_` variable is not set:
 
 | Variable | Maps To |
 |----------|---------|

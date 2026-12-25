@@ -51,7 +51,7 @@ func checkServeAuth(host string, noAuth bool) error {
 		shown = "all interfaces"
 	}
 	return fmt.Errorf("refusing to start: --no-auth is only allowed when the server listens on a loopback address "+
-		"(127.0.0.1, ::1 or localhost), but --host is %q. "+
+		"(127.0.0.1, ::1 or localhost), but the host is %q. "+
 		"Remove --no-auth to require sign-in, or use --host 127.0.0.1", shown)
 }
 
