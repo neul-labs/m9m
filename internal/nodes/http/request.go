@@ -86,9 +86,10 @@ func isBlockedIP(ip net.IP) (bool, string) {
 	return false, ""
 }
 
-// validateURLForSSRF checks if a URL is safe to request (not internal/metadata)
+// ValidateURLForSSRF checks if a URL is safe to request (not internal/metadata).
+// Nodes that let a workflow choose the host use it too, such as the GitHub node.
 // SECURITY: Prevents Server-Side Request Forgery attacks
-func validateURLForSSRF(urlStr string) error {
+func ValidateURLForSSRF(urlStr string) error {
 	parsedURL, err := url.Parse(urlStr)
 	if err != nil {
 		return fmt.Errorf("invalid URL: %w", err)
@@ -232,7 +233,7 @@ func (h *HTTPRequestNode) Execute(inputData []model.DataItem, nodeParams map[str
 		// Check if allowInternalRequests is explicitly enabled (disabled by default)
 		allowInternal := h.GetBoolParameter(evaluatedParams, "allowInternalRequests", false)
 		if !allowInternal {
-			if err := validateURLForSSRF(requestURL); err != nil {
+			if err := ValidateURLForSSRF(requestURL); err != nil {
 				return nil, h.CreateError(fmt.Sprintf("SSRF protection: %v", err), nil)
 			}
 		} else {
