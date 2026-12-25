@@ -68,6 +68,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The MCP server reads a final request that has no trailing newline ([#23](https://github.com/neul-labs/m9m/pull/23)).
 - The HTTP Request node sends the body when the method is written in lower case, and with `DELETE` ([#110](https://github.com/neul-labs/m9m/issues/110)).
 - Expressions no longer return another item's value, and `uuid()`, `now()` and other changing values are evaluated every time ([#82](https://github.com/neul-labs/m9m/issues/82)).
+- `toFormat()` formats dates with Luxon's format tokens, such as `dd/MM/yyyy`, instead of ignoring most formats ([#84](https://github.com/neul-labs/m9m/issues/84)).
 
 ### Changed
 - Webhooks reject every request when authentication is enabled but no credential is configured, and workflow Webhook nodes now use their `httpBasicAuth` / `httpHeaderAuth` credential (n8n's `basicAuth` / `headerAuth`) ([#55](https://github.com/neul-labs/m9m/pull/55)).
