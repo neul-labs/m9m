@@ -27,6 +27,7 @@ import (
 	"github.com/neul-labs/m9m/internal/scheduler"
 	"github.com/neul-labs/m9m/internal/storage"
 	"github.com/neul-labs/m9m/internal/web"
+	"github.com/neul-labs/m9m/internal/webhooks"
 	"github.com/neul-labs/m9m/internal/workspace"
 )
 
@@ -243,6 +244,10 @@ func runServe(cmd *cobra.Command, args []string) {
 	apiServer := api.NewAPIServerWithConfig(eng, sched, store, apiConfig)
 	apiServer.SetJobQueue(jobQueue)
 
+	// Serve webhook triggers of active workflows
+	webhookManager := newServeWebhookManager(eng, store, logger)
+	apiServer.SetWebhookManager(webhookManager)
+
 	// Serve embedded web UI
 	// In dev mode, you can pass a path to serve from filesystem for hot-reload
 	var webDevPath string
@@ -257,7 +262,7 @@ func runServe(cmd *cobra.Command, args []string) {
 	logger.Printf("Web UI enabled (embedded: %v)", webDevPath == "")
 
 	// Register auth, API and web UI routes behind the auth middleware
-	handler := buildServeHandler(apiServer, authManager, webHandler)
+	handler := buildServeHandler(apiServer, authManager, webhooks.NewHandler(webhookManager), webHandler)
 
 	// Create HTTP server
 	addr := net.JoinHostPort(serveHost, strconv.Itoa(servePort))
@@ -330,5 +335,29 @@ func startMetricsServer(host string, port int, logger *log.Logger) {
 
 	if err := http.ListenAndServe(addr, router); err != nil {
 		logger.Printf("Metrics server error: %v", err)
+	}
+}
+
+// newServeWebhookManager creates the webhook manager and registers the
+// webhook triggers of every active workflow, so /webhook/<path> is served
+// from start-up.
+func newServeWebhookManager(eng engine.WorkflowEngine, store storage.WorkflowStorage, logger *log.Logger) *webhooks.WebhookManager {
+	manager := webhooks.NewWebhookManager(webhooks.NewMemoryWebhookStorage(store), store, eng)
+	active := true
+	const page = 200
+	for offset := 0; ; offset += page {
+		workflows, _, err := store.ListWorkflows(storage.WorkflowFilters{Active: &active, Limit: page, Offset: offset})
+		if err != nil {
+			logger.Printf("Warning: could not list active workflows for webhooks: %v", err)
+			return manager
+		}
+		for _, wf := range workflows {
+			if err := manager.RegisterWorkflowWebhooks(wf, false); err != nil {
+				logger.Printf("Warning: could not register webhooks for workflow %s: %v", wf.ID, err)
+			}
+		}
+		if len(workflows) < page {
+			return manager
+		}
 	}
 }

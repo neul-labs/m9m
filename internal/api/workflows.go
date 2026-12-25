@@ -62,6 +62,7 @@ func (s *APIServer) CreateWorkflow(w http.ResponseWriter, r *http.Request) {
 		s.sendError(w, http.StatusInternalServerError, "Failed to save workflow", err)
 		return
 	}
+	s.syncWorkflowWebhooks(workflow.ID)
 
 	s.sendJSON(w, http.StatusCreated, workflow)
 }
@@ -114,6 +115,7 @@ func (s *APIServer) UpdateWorkflow(w http.ResponseWriter, r *http.Request) {
 		s.sendError(w, http.StatusInternalServerError, "Failed to update workflow", err)
 		return
 	}
+	s.syncWorkflowWebhooks(id)
 
 	s.sendJSON(w, http.StatusOK, workflow)
 }
@@ -125,6 +127,7 @@ func (s *APIServer) DeleteWorkflow(w http.ResponseWriter, r *http.Request) {
 		s.sendError(w, http.StatusNotFound, "Workflow not found", err)
 		return
 	}
+	s.syncWorkflowWebhooks(id)
 
 	w.WriteHeader(http.StatusNoContent)
 }
@@ -136,6 +139,7 @@ func (s *APIServer) ActivateWorkflow(w http.ResponseWriter, r *http.Request) {
 		s.sendError(w, http.StatusNotFound, "Workflow not found", err)
 		return
 	}
+	s.syncWorkflowWebhooks(id)
 
 	s.sendJSON(w, http.StatusOK, map[string]interface{}{
 		"message": "Workflow activated",
@@ -150,6 +154,7 @@ func (s *APIServer) DeactivateWorkflow(w http.ResponseWriter, r *http.Request) {
 		s.sendError(w, http.StatusNotFound, "Workflow not found", err)
 		return
 	}
+	s.syncWorkflowWebhooks(id)
 
 	s.sendJSON(w, http.StatusOK, map[string]interface{}{
 		"message": "Workflow deactivated",

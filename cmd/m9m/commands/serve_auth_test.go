@@ -205,7 +205,7 @@ func testServer(t *testing.T, am *auth.AuthManager) *httptest.Server {
 	t.Helper()
 	eng := engine.NewWorkflowEngine()
 	apiServer := api.NewAPIServerWithConfig(eng, scheduler.NewWorkflowScheduler(eng), storage.NewMemoryStorage(), &api.APIServerConfig{MaxPaginationLimit: 100})
-	srv := httptest.NewServer(buildServeHandler(apiServer, am, nil))
+	srv := httptest.NewServer(buildServeHandler(apiServer, am, nil, nil))
 	t.Cleanup(srv.Close)
 	return srv
 }
