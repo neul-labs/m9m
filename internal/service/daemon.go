@@ -423,27 +423,56 @@ func (d *Daemon) handleWorkflowGet(req *Request) Response {
 		return Response{Success: false, Error: err.Error()}
 	}
 
-	id, ok := req.Params["id"].(string)
-	if !ok {
-		// Try by name
-		name, ok := req.Params["name"].(string)
-		if !ok {
-			return Response{Success: false, Error: "id or name required"}
-		}
-		// Search by name
-		workflows, _, err := ctx.storage.ListWorkflows(storage.WorkflowFilters{Search: name, Limit: 1})
-		if err != nil || len(workflows) == 0 {
-			return Response{Success: false, Error: fmt.Sprintf("workflow not found: %s", name)}
-		}
-		id = workflows[0].ID
+	id, hasID := req.Params["id"].(string)
+	name, hasName := req.Params["name"].(string)
+	if !hasID && !hasName {
+		return Response{Success: false, Error: "id or name required"}
 	}
 
-	workflow, err := ctx.storage.GetWorkflow(id)
+	if hasID {
+		workflow, err := ctx.storage.GetWorkflow(id)
+		if err == nil {
+			return Response{Success: true, Data: workflow}
+		}
+		if !hasName {
+			return Response{Success: false, Error: err.Error()}
+		}
+	}
+
+	workflow, err := findWorkflowByName(ctx.storage, name)
 	if err != nil {
 		return Response{Success: false, Error: err.Error()}
 	}
-
 	return Response{Success: true, Data: workflow}
+}
+
+// findWorkflowByName finds the only workflow with exactly this name. A search would also
+// find names that contain it, which is not safe for deleting.
+func findWorkflowByName(store storage.WorkflowStorage, name string) (*model.Workflow, error) {
+	const pageSize = 100
+	var found *model.Workflow
+	for offset := 0; ; offset += pageSize {
+		workflows, total, err := store.ListWorkflows(storage.WorkflowFilters{Limit: pageSize, Offset: offset})
+		if err != nil {
+			return nil, err
+		}
+		for _, workflow := range workflows {
+			if workflow.Name != name {
+				continue
+			}
+			if found != nil {
+				return nil, fmt.Errorf("more than one workflow is named %q, use the ID", name)
+			}
+			found = workflow
+		}
+		if offset+pageSize >= total {
+			break
+		}
+	}
+	if found == nil {
+		return nil, fmt.Errorf("workflow not found: %s", name)
+	}
+	return found, nil
 }
 
 func (d *Daemon) handleWorkflowCreate(req *Request) Response {

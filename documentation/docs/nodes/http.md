@@ -25,10 +25,11 @@ Make HTTP requests to external APIs and services. Supports all HTTP methods, cus
 | Parameter | Type | Required | Default | Description |
 |-----------|------|----------|---------|-------------|
 | `url` | string | Yes | - | Target URL (supports expressions) |
-| `method` | string | No | `GET` | HTTP method |
+| `method` | string | No | `GET` | HTTP method, in any case |
 | `headers` | object | No | `{}` | Request headers |
-| `body` | string/object | No | - | Request body |
+| `body` | string/object | No | - | Request body, sent with `POST`, `PUT`, `PATCH` and `DELETE` |
 | `authentication` | string | No | `none` | Auth type |
+| `options.timeout` | number | No | `30000` | Time limit for each request, in milliseconds |
 
 ### HTTP Methods
 
@@ -293,7 +294,7 @@ With input:
 2. **Set appropriate headers** - Include Content-Type for POST/PUT
 3. **Handle errors** - Check status codes with Filter node
 4. **Rate limiting** - Use Split In Batches for bulk requests
-5. **Timeout handling** - Set appropriate timeouts for slow APIs
+5. **Timeout handling** - Set `options.timeout` for slow APIs
 
 ### Related Nodes
 
