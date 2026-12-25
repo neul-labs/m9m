@@ -60,12 +60,14 @@ func (m *TagManager) UpdateTag(id string, request *TagUpdateRequest) (*Tag, erro
 		return nil, err
 	}
 
-	tag, err := m.storage.GetTag(id)
+	stored, err := m.storage.GetTag(id)
 	if err != nil {
 		return nil, err
 	}
 
-	// Update fields
+	// Change a copy: the storage may return the tag it holds, and SaveTag can still
+	// reject the new name.
+	tag := *stored
 	if request.Name != "" {
 		tag.Name = request.Name
 	}
@@ -74,11 +76,11 @@ func (m *TagManager) UpdateTag(id string, request *TagUpdateRequest) (*Tag, erro
 	}
 	tag.UpdatedAt = time.Now()
 
-	if err := m.storage.SaveTag(tag); err != nil {
+	if err := m.storage.SaveTag(&tag); err != nil {
 		return nil, err
 	}
 
-	return tag, nil
+	return &tag, nil
 }
 
 // DeleteTag deletes a tag
