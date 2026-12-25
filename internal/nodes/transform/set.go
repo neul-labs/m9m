@@ -5,7 +5,6 @@ package transform
 
 import (
 	"fmt"
-	"strings"
 	
 	"github.com/neul-labs/m9m/internal/expressions"
 	"github.com/neul-labs/m9m/internal/model"
@@ -91,20 +90,8 @@ func (s *SetNode) Execute(inputData []model.DataItem, nodeParams map[string]inte
 	result := make([]model.DataItem, len(inputData))
 
 	for i, item := range inputData {
-		// Create expression context for current item
-		context := &expressions.ExpressionContext{
-			ActiveNodeName:      "Set",
-			RunIndex:           0,
-			ItemIndex:          0,
-			Mode:               expressions.ModeManual,
-			ConnectionInputData: []model.DataItem{item},
-			Workflow: &model.Workflow{
-				Name: "Set Processing",
-			},
-			AdditionalKeys: &expressions.AdditionalKeys{
-				ExecutionId: "set-processing",
-			},
-		}
+		// Expressions see this item as $json and all input items as $input.
+		context := base.ItemExpressionContext("Set", inputData, i)
 
 		// Copy the original item
 		newItem := model.DataItem{
@@ -130,37 +117,13 @@ func (s *SetNode) Execute(inputData []model.DataItem, nodeParams map[string]inte
 				continue
 			}
 
-			// Check if the value is a string that might contain expressions
-			if valueStr, ok := value.(string); ok {
-				// Handle n8n-style expressions (starting with =)
-				if strings.HasPrefix(valueStr, "=") {
-					// Process n8n-style expression - remove the = and wrap in {{ }}
-					expressionToEvaluate := "{{ " + strings.TrimSpace(valueStr[1:]) + " }}"
-
-					// Evaluate the expression
-					evaluatedValue, err := s.evaluator.EvaluateExpression(expressionToEvaluate, context)
-					if err != nil {
-						return nil, s.CreateError(fmt.Sprintf("failed to evaluate expression '%s': %v", valueStr, err), nil)
-					}
-					newItem.JSON[name] = evaluatedValue
-				} else {
-					// Check if it's already a proper n8n expression {{ }}
-					if strings.HasPrefix(valueStr, "{{") && strings.HasSuffix(valueStr, "}}") {
-						// Evaluate the expression
-						evaluatedValue, err := s.evaluator.EvaluateExpression(valueStr, context)
-						if err != nil {
-							return nil, s.CreateError(fmt.Sprintf("failed to evaluate expression '%s': %v", valueStr, err), nil)
-						}
-						newItem.JSON[name] = evaluatedValue
-					} else {
-						// Use the literal value
-						newItem.JSON[name] = value
-					}
-				}
-			} else {
-				// Use the literal value
-				newItem.JSON[name] = value
+			// n8n values: "={{ $json.x }}", "=Hello {{ $json.x }}", "=text",
+			// "{{ $json.x }}" or a literal.
+			resolved, err := base.ResolveValue(s.evaluator, value, context)
+			if err != nil {
+				return nil, s.CreateError(fmt.Sprintf("failed to evaluate expression for '%s': %v", name, err), nil)
 			}
+			newItem.JSON[name] = resolved
 		}
 		
 		// Copy binary data if present

@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"time"
 
+	"github.com/neul-labs/m9m/internal/expressions"
 	"github.com/neul-labs/m9m/internal/model"
 	"github.com/neul-labs/m9m/internal/nodes/base"
 )
@@ -15,6 +16,7 @@ import (
 type DiscordNode struct {
 	*base.BaseNode
 	httpClient *http.Client
+	evaluator  *expressions.GojaExpressionEvaluator
 }
 
 // NewDiscordNode creates a new Discord node
@@ -28,65 +30,72 @@ func NewDiscordNode() *DiscordNode {
 		httpClient: &http.Client{
 			Timeout: 30 * time.Second,
 		},
+		evaluator: expressions.NewGojaExpressionEvaluator(expressions.DefaultEvaluatorConfig()),
 	}
 }
 
-// Execute sends a message to Discord
+// Execute sends one Discord message per input item. Parameters are
+// evaluated for each item, so "=Order {{ $json.id }}" gives each item its own
+// content.
 func (n *DiscordNode) Execute(inputData []model.DataItem, nodeParams map[string]interface{}) ([]model.DataItem, error) {
-	// Get parameters
+	var results []model.DataItem
+	for i := range inputData {
+		params, err := base.ResolveItemParameters(n.evaluator, "Discord", nodeParams, inputData, i)
+		if err != nil {
+			return nil, fmt.Errorf("failed to evaluate parameters for item %d: %w", i, err)
+		}
+		result, err := n.sendOne(params)
+		if err != nil {
+			return nil, err
+		}
+		results = append(results, result)
+	}
+	return results, nil
+}
+
+// sendOne sends a single message using already-evaluated parameters.
+func (n *DiscordNode) sendOne(nodeParams map[string]interface{}) (model.DataItem, error) {
 	webhookURL := n.GetStringParameter(nodeParams, "webhookUrl", "")
 	content := n.GetStringParameter(nodeParams, "content", "")
 	username := n.GetStringParameter(nodeParams, "username", "m9m Bot")
 	avatarURL := n.GetStringParameter(nodeParams, "avatarUrl", "")
 
 	if webhookURL == "" {
-		return nil, fmt.Errorf("webhookUrl is required")
+		return model.DataItem{}, fmt.Errorf("webhookUrl is required")
 	}
-
 	if content == "" {
-		return nil, fmt.Errorf("content is required")
+		return model.DataItem{}, fmt.Errorf("content is required")
 	}
 
-	var results []model.DataItem
+	payload := map[string]interface{}{
+		"content":  content,
+		"username": username,
+	}
+	if avatarURL != "" {
+		payload["avatar_url"] = avatarURL
+	}
 
-	for range inputData {
-		// Prepare Discord webhook payload
-		payload := map[string]interface{}{
+	jsonData, err := json.Marshal(payload)
+	if err != nil {
+		return model.DataItem{}, fmt.Errorf("failed to marshal payload: %v", err)
+	}
+
+	resp, err := n.httpClient.Post(webhookURL, "application/json", bytes.NewBuffer(jsonData))
+	if err != nil {
+		return model.DataItem{}, fmt.Errorf("failed to send request: %v", err)
+	}
+	defer func() { _ = resp.Body.Close() }()
+
+	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
+		return model.DataItem{}, fmt.Errorf("discord returned status %d", resp.StatusCode)
+	}
+
+	return model.DataItem{
+		JSON: map[string]interface{}{
+			"success":  true,
 			"content":  content,
 			"username": username,
-		}
-
-		if avatarURL != "" {
-			payload["avatar_url"] = avatarURL
-		}
-
-		jsonData, err := json.Marshal(payload)
-		if err != nil {
-			return nil, fmt.Errorf("failed to marshal payload: %v", err)
-		}
-
-		// Send to Discord
-		resp, err := n.httpClient.Post(webhookURL, "application/json", bytes.NewBuffer(jsonData))
-		if err != nil {
-			return nil, fmt.Errorf("failed to send request: %v", err)
-		}
-		defer resp.Body.Close()
-
-		if resp.StatusCode < 200 || resp.StatusCode >= 300 {
-			return nil, fmt.Errorf("discord returned status %d", resp.StatusCode)
-		}
-
-		result := model.DataItem{
-			JSON: map[string]interface{}{
-				"success":  true,
-				"content":  content,
-				"username": username,
-				"status":   resp.StatusCode,
-			},
-		}
-
-		results = append(results, result)
-	}
-
-	return results, nil
+			"status":   resp.StatusCode,
+		},
+	}, nil
 }

@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"time"
 
+	"github.com/neul-labs/m9m/internal/expressions"
 	"github.com/neul-labs/m9m/internal/model"
 	"github.com/neul-labs/m9m/internal/nodes/base"
 )
@@ -15,6 +16,7 @@ import (
 type SlackNode struct {
 	*base.BaseNode
 	httpClient *http.Client
+	evaluator  *expressions.GojaExpressionEvaluator
 }
 
 // NewSlackNode creates a new Slack node
@@ -28,11 +30,30 @@ func NewSlackNode() *SlackNode {
 		httpClient: &http.Client{
 			Timeout: 30 * time.Second,
 		},
+		evaluator: expressions.NewGojaExpressionEvaluator(expressions.DefaultEvaluatorConfig()),
 	}
 }
 
-// Execute sends a message to Slack
+// Execute sends one Slack message per input item. Parameters are evaluated
+// for each item, so "=Order {{ $json.id }}" gives each item its own text.
 func (n *SlackNode) Execute(inputData []model.DataItem, nodeParams map[string]interface{}) ([]model.DataItem, error) {
+	var results []model.DataItem
+	for i := range inputData {
+		params, err := base.ResolveItemParameters(n.evaluator, "Slack", nodeParams, inputData, i)
+		if err != nil {
+			return nil, fmt.Errorf("failed to evaluate parameters for item %d: %w", i, err)
+		}
+		result, err := n.sendOne(params)
+		if err != nil {
+			return nil, err
+		}
+		results = append(results, result)
+	}
+	return results, nil
+}
+
+// sendOne sends a single message using already-evaluated parameters.
+func (n *SlackNode) sendOne(nodeParams map[string]interface{}) (model.DataItem, error) {
 	// Get parameters
 	webhookURL := n.GetStringParameter(nodeParams, "webhookUrl", "")
 	text := n.GetStringParameter(nodeParams, "text", "")
@@ -43,57 +64,41 @@ func (n *SlackNode) Execute(inputData []model.DataItem, nodeParams map[string]in
 	token := n.GetStringParameter(nodeParams, "token", "")
 
 	if webhookURL == "" && token == "" {
-		return nil, fmt.Errorf("either webhookUrl or token is required")
+		return model.DataItem{}, fmt.Errorf("either webhookUrl or token is required")
 	}
 
 	if text == "" {
-		return nil, fmt.Errorf("text is required")
+		return model.DataItem{}, fmt.Errorf("text is required")
 	}
 
-	var results []model.DataItem
-
-	for range inputData {
-		var result model.DataItem
-
-		if webhookURL != "" {
-			// Use webhook URL method
-			err := n.sendViaWebhook(webhookURL, text, username)
-			if err != nil {
-				return nil, fmt.Errorf("failed to send message: %v", err)
-			}
-
-			result = model.DataItem{
-				JSON: map[string]interface{}{
-					"success": true,
-					"text":    text,
-					"method":  "webhook",
-				},
-			}
-		} else {
-			// Use API token method
-			if channel == "" {
-				return nil, fmt.Errorf("channel is required when using token authentication")
-			}
-
-			err := n.sendViaAPI(token, channel, text)
-			if err != nil {
-				return nil, fmt.Errorf("failed to send message: %v", err)
-			}
-
-			result = model.DataItem{
-				JSON: map[string]interface{}{
-					"success": true,
-					"text":    text,
-					"channel": channel,
-					"method":  "api",
-				},
-			}
+	if webhookURL != "" {
+		if err := n.sendViaWebhook(webhookURL, text, username); err != nil {
+			return model.DataItem{}, fmt.Errorf("failed to send message: %v", err)
 		}
-
-		results = append(results, result)
+		return model.DataItem{
+			JSON: map[string]interface{}{
+				"success": true,
+				"text":    text,
+				"method":  "webhook",
+			},
+		}, nil
 	}
 
-	return results, nil
+	// Use API token method
+	if channel == "" {
+		return model.DataItem{}, fmt.Errorf("channel is required when using token authentication")
+	}
+	if err := n.sendViaAPI(token, channel, text); err != nil {
+		return model.DataItem{}, fmt.Errorf("failed to send message: %v", err)
+	}
+	return model.DataItem{
+		JSON: map[string]interface{}{
+			"success": true,
+			"text":    text,
+			"channel": channel,
+			"method":  "api",
+		},
+	}, nil
 }
 
 // sendViaWebhook sends a message using Slack webhook
