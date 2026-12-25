@@ -1,0 +1,117 @@
+{
+  "name": "OpenAI chat (n8n export)",
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "3b2c6a3e-6f0f-4f3c-9d55-0c1f6f1f2a10",
+      "name": "When clicking 'Test workflow'",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [0, 0]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "6a1f0c4e-2d55-4b8e-9d6e-3f1a2b7c8d90",
+              "name": "prompt",
+              "value": "Summarise the release notes in one sentence.",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "a7d1e2f3-1b2c-4d5e-8f90-1a2b3c4d5e6f",
+      "name": "Edit Fields",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [220, 0]
+    },
+    {
+      "parameters": {
+        "modelId": {
+          "__rl": true,
+          "value": "gpt-4o-mini",
+          "mode": "list",
+          "cachedResultName": "GPT-4O-MINI"
+        },
+        "messages": {
+          "values": [
+            {
+              "content": "={{ $json.prompt }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "c9e8d7f6-5a4b-4c3d-9e2f-1a0b9c8d7e6f",
+      "name": "OpenAI",
+      "type": "@n8n/n8n-nodes-langchain.openAi",
+      "typeVersion": 1.8,
+      "position": [440, 0],
+      "credentials": {
+        "openAiApi": {
+          "id": "kQ3n9xY2bR7tW1sE",
+          "name": "OpenAi account"
+        }
+      }
+    },
+    {
+      "parameters": {},
+      "id": "0f1e2d3c-4b5a-4968-8776-655443322110",
+      "name": "No Operation, do nothing",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [660, 0]
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "When clicking 'Test workflow'": {
+      "main": [
+        [
+          {
+            "node": "Edit Fields",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Edit Fields": {
+      "main": [
+        [
+          {
+            "node": "OpenAI",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OpenAI": {
+      "main": [
+        [
+          {
+            "node": "No Operation, do nothing",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "5d4c3b2a-1908-4f7e-8d6c-5b4a39281706",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+  },
+  "id": "Vq8mN2pL5kR9sT3w",
+  "tags": []
+}
