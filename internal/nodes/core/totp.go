@@ -93,7 +93,7 @@ func (n *TOTPNode) Execute(inputData []model.DataItem, nodeParams map[string]int
 		now := n.now().Unix()
 		period := int64(options.period)
 		result[i] = model.DataItem{JSON: map[string]interface{}{
-			"token":            totpCode(secret, uint64(now/period), options),
+			"token":            totpCode(secret, now/period, options),
 			"secondsRemaining": int(period - now%period),
 		}}
 	}
@@ -117,7 +117,7 @@ func decodeTOTPSecret(secret string) ([]byte, error) {
 }
 
 // totpCode is the HOTP value of RFC 4226 for one time step.
-func totpCode(secret []byte, step uint64, options totpOptions) string {
+func totpCode(secret []byte, step int64, options totpOptions) string {
 	mac := hmac.New(options.newHash, secret)
 	_ = binary.Write(mac, binary.BigEndian, step)
 	sum := mac.Sum(nil)
