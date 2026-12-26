@@ -2,7 +2,7 @@ package core
 
 import (
 	"crypto/hmac"
-	"crypto/sha1"
+	"crypto/sha1" // #nosec G505 -- authenticator apps use HMAC-SHA1 by default (RFC 6238)
 	"crypto/sha256"
 	"crypto/sha512"
 	"encoding/base32"
