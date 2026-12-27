@@ -23,6 +23,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - `--metrics-port` now listens on `--host` instead of all interfaces.
 
 ### Added
+- CLI reference now documents health, status, upgrade, service, logs, config, exec, compare, benchmark and demo.
 - `m9m delete <workflow>` deletes a workflow by ID or name, after a confirmation or with
   `--force` ([#161](https://github.com/neul-labs/m9m/issues/161)).
 - The HTTP Request node uses n8n's `options.timeout`, in milliseconds. Without it, a request

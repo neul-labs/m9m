@@ -38,7 +38,16 @@ These flags are available on all commands:
 | [`execution`](executions.md) | Manage executions |
 | [`node`](nodes.md) | Explore node types |
 | [`workspace`](workspace.md) | Manage workspaces |
-| `status` | Check service status |
+| [`health`](maintenance.md#m9m-health) | Check system health |
+| [`status`](maintenance.md#m9m-status) | Check service status |
+| [`upgrade`](maintenance.md#m9m-upgrade) | Check for and install updates |
+| [`service`](maintenance.md#m9m-service) | Manage the background service |
+| [`logs`](maintenance.md#m9m-logs) | View recent execution history |
+| [`config`](maintenance.md#m9m-config) | Validate configuration |
+| [`exec`](agents.md#m9m-exec) | Execute a workflow file directly |
+| [`compare`](agents.md#m9m-compare) | Compare features with n8n |
+| [`benchmark`](agents.md#m9m-benchmark) | Run performance benchmarks |
+| [`demo`](agents.md#m9m-demo) | Run demo workflows |
 | `version` | Show version info |
 
 ## Quick Examples

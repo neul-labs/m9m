@@ -111,6 +111,8 @@ nav:
     - Execution Commands: cli/executions.md
     - Node Commands: cli/nodes.md
     - Workspace Commands: cli/workspace.md
+    - Maintenance Commands: cli/maintenance.md
+    - Agent and Showcase Commands: cli/agents.md
   - API Reference:
     - Overview: api/index.md
     - Authentication: api/authentication.md
