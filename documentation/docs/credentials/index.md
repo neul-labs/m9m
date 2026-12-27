@@ -180,7 +180,7 @@ credentials:
 Or via environment:
 
 ```bash
-export M9M_CREDENTIALS_ENCRYPTION_KEY="your-key"
+export M9M_ENCRYPTION_KEY="your-32-byte-encryption-key-here"
 ```
 
 ### Key Management
