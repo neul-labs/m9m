@@ -183,6 +183,8 @@ Watching executions... (Ctrl+C to stop)
 
 ## execution retry
 
+> **Not available yet.** The current CLI implements `execution list`, `get`, and `watch`; use the API endpoint instead where available.
+
 Retry a failed execution.
 
 ### Synopsis
@@ -213,6 +215,8 @@ Check status with:
 ---
 
 ## execution cancel
+
+> **Not available yet.** The current CLI implements `execution list`, `get`, and `watch`; use the API endpoint instead where available.
 
 Cancel a running execution.
 
@@ -270,6 +274,8 @@ m9m execution delete exec-001 exec-002 exec-003 --force
 ---
 
 ## execution logs
+
+> **Not available yet.** The current CLI implements `execution list`, `get`, and `watch`; use the API endpoint instead where available.
 
 View execution logs.
 

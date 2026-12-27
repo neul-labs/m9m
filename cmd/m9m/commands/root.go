@@ -72,6 +72,7 @@ func init() {
 	rootCmd.AddCommand(runCmd)
 	rootCmd.AddCommand(createCmd)
 	rootCmd.AddCommand(getCmd)
+	rootCmd.AddCommand(deleteCmd)
 	rootCmd.AddCommand(execCmd) // Agent-friendly direct execution
 
 	// Execution commands
