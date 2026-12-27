@@ -53,6 +53,75 @@ func TestEncryptionKeyFromFile(t *testing.T) {
 	require.ErrorContains(t, err, "too short")
 }
 
+func TestEncryptionKeyVariables(t *testing.T) {
+	const (
+		keyA = "0123456789abcdef0123456789abcdef"
+		keyB = "fedcba9876543210fedcba9876543210"
+	)
+
+	tests := []struct {
+		name    string
+		m9mKey  string
+		n8nKey  string
+		wantErr []string
+	}{
+		{name: "only M9M_ENCRYPTION_KEY", m9mKey: keyA},
+		{name: "only N8N_ENCRYPTION_KEY", n8nKey: keyA},
+		{name: "both equal", m9mKey: keyA, n8nKey: keyA},
+		{name: "both different", m9mKey: keyA, n8nKey: keyB, wantErr: []string{"M9M_ENCRYPTION_KEY", "N8N_ENCRYPTION_KEY", "different"}},
+		{name: "short M9M_ENCRYPTION_KEY", m9mKey: "tiny", wantErr: []string{"M9M_ENCRYPTION_KEY is too short"}},
+		{name: "short N8N_ENCRYPTION_KEY", n8nKey: "tiny", wantErr: []string{"N8N_ENCRYPTION_KEY is too short"}},
+		{name: "weak M9M_ENCRYPTION_KEY", m9mKey: "changeme-changeme-changeme-changeme", wantErr: []string{"M9M_ENCRYPTION_KEY appears to be"}},
+		{name: "none in production mode", wantErr: []string{"M9M_ENCRYPTION_KEY"}},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Setenv("M9M_DEV_MODE", "")
+			t.Setenv("M9M_DATA_DIR", t.TempDir())
+			t.Setenv("N8N_ENCRYPTION_SALT", strings.Repeat("ab", 16))
+			t.Setenv("M9M_ENCRYPTION_KEY", tt.m9mKey)
+			t.Setenv("N8N_ENCRYPTION_KEY", tt.n8nKey)
+
+			_, err := NewCredentialStore()
+			if len(tt.wantErr) == 0 {
+				require.NoError(t, err)
+				return
+			}
+			require.Error(t, err)
+			for _, want := range tt.wantErr {
+				assert.Contains(t, err.Error(), want)
+			}
+			for _, secret := range []string{tt.m9mKey, tt.n8nKey} {
+				if secret != "" {
+					assert.NotContains(t, err.Error(), secret)
+				}
+			}
+		})
+	}
+}
+
+func TestEncryptionKeySameUnderBothVariables(t *testing.T) {
+	const key = "0123456789abcdef0123456789abcdef"
+	t.Setenv("M9M_DEV_MODE", "")
+	t.Setenv("M9M_DATA_DIR", t.TempDir())
+
+	t.Setenv("N8N_ENCRYPTION_KEY", key)
+	n8nStore, err := NewCredentialStore()
+	require.NoError(t, err)
+	encrypted, err := n8nStore.encryptString("my-api-key")
+	require.NoError(t, err)
+
+	// Same salt file, only the variable name changes.
+	t.Setenv("N8N_ENCRYPTION_KEY", "")
+	t.Setenv("M9M_ENCRYPTION_KEY", key)
+	m9mStore, err := NewCredentialStore()
+	require.NoError(t, err)
+	decrypted, err := m9mStore.decryptString(encrypted)
+	require.NoError(t, err)
+	assert.Equal(t, "my-api-key", decrypted)
+}
+
 func TestCredentialStorageAndRetrieval(t *testing.T) {
 	setupTestEnv(t)
 	store, err := NewCredentialStore()

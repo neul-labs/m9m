@@ -192,6 +192,8 @@ Workspace "testing" deleted.
 
 ## workspace info
 
+> **Not available yet.** The current CLI implements `workspace list`, `current`, `use`, `create`, and `delete`.
+
 Show detailed workspace information.
 
 ### Synopsis
@@ -232,6 +234,8 @@ Last Activity: 2024-01-26T15:30:00Z
 
 ## workspace export
 
+> **Not available yet.** The current CLI implements `workspace list`, `current`, `use`, `create`, and `delete`.
+
 Export workspace workflows.
 
 ### Synopsis
@@ -267,6 +271,8 @@ m9m workspace export --include-credentials --output full-backup.json
 ---
 
 ## workspace import
+
+> **Not available yet.** The current CLI implements `workspace list`, `current`, `use`, `create`, and `delete`.
 
 Import workflows into workspace.
 
