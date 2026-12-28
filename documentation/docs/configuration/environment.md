@@ -1,6 +1,6 @@
 ---
 title: "Environment Variables"
-description: "All configuration options can be set via environment variables."
+description: "The environment variables that m9m reads, and the flags to use for the rest."
 keywords: "m9m configuration, environment variables, server config, database config"
 ---
 
@@ -10,13 +10,7 @@ This page lists the environment variables that m9m reads, and the flags to use f
 
 ## Naming Convention
 
-Environment variables use the `M9M_` prefix with underscores:
-
-```
-config.yaml path → Environment variable
-server.port     → M9M_SERVER_PORT
-database.type   → M9M_DATABASE_TYPE
-```
+Environment variables use the `M9M_` prefix with underscores. m9m does not turn `config.yaml` paths into variable names, so names such as `M9M_SERVER_PORT` have no effect.
 
 ## Core Variables
 
