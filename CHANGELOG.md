@@ -81,6 +81,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The Redis node runs its operation once for every input item instead of once per execution,
   sets `pairedItem` to the input item index, and outputs one item per element for `keys` and `lrange` ([#171](https://github.com/neul-labs/m9m/issues/171)).
 - Expressions no longer return another item's value, and `uuid()`, `now()` and other changing values are evaluated every time ([#82](https://github.com/neul-labs/m9m/issues/82)).
+- `toFormat()` formats dates with Luxon's format tokens, such as `dd/MM/yyyy`, instead of ignoring most formats ([#84](https://github.com/neul-labs/m9m/issues/84)).
 
 ### Changed
 - Webhooks reject every request when authentication is enabled but no credential is configured, and workflow Webhook nodes now use their `httpBasicAuth` / `httpHeaderAuth` credential (n8n's `basicAuth` / `headerAuth`) ([#55](https://github.com/neul-labs/m9m/pull/55)).
