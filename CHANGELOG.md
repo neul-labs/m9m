@@ -55,6 +55,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `404` ([#1](https://github.com/neul-labs/m9m/issues/1)).
 - SQLite and PostgreSQL storage create the `raw_data` table that the user store, and other
   key-value features, write to.
+- The MySQL and Postgres nodes return text and exact numbers as strings, not as base64
+  ([#114](https://github.com/neul-labs/m9m/issues/114)).
 - The persistent user store keeps password hashes, finds API keys by prefix, lists a
   user's keys, and no longer takes a read lock twice.
 - The web UI sends its session token on the live-update WebSocket and on the template,
