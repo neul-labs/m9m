@@ -27,7 +27,7 @@ The `serve` command starts m9m as a full server, providing:
 ## Security defaults
 
 - The server listens on `127.0.0.1` only. Pass `--host 0.0.0.0` (or a
-  specific address) to accept connections from other machines.
+  specific address), or set `M9M_HOST`, to accept connections from other machines.
 - The API requires sign-in. The first account you create becomes the admin
   and closes sign-up; after that an admin adds users. To create the admin
   without opening sign-up at all, set `M9M_ADMIN_EMAIL` and
@@ -55,6 +55,18 @@ user management.
 | `--workers` | `4` | Number of worker threads |
 | `--metrics-port` | `0` | Metrics port (0 = disabled); listens on `--host` |
 | `--dev` | `false` | Enable development mode |
+
+### Environment variables
+
+Without `--port` and `--host`, the server reads these variables. A flag always
+wins, and an invalid port stops the server with an error.
+
+| Flag | Variable | n8n alias, used when the first is not set |
+|------|----------|-------------------------------------------|
+| `--port` | `M9M_PORT` | `N8N_PORT` |
+| `--host` | `M9M_HOST` | `N8N_HOST` |
+
+See [Environment Variables](../configuration/environment.md) for the rest.
 
 ## Examples
 

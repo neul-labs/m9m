@@ -1,6 +1,7 @@
 package database
 
 import (
+	"strings"
 	"testing"
 	
 	"github.com/neul-labs/m9m/internal/model"
@@ -122,4 +123,42 @@ func TestPostgresNodeExecuteWithEmptyInput(t *testing.T) {
 
 func TestPostgresNodeImplementsNodeExecutor(t *testing.T) {
 	var _ base.NodeExecutor = (*PostgresNode)(nil)
+}
+
+func TestPostgresNodeOperation(t *testing.T) {
+	inputData := []model.DataItem{{JSON: map[string]interface{}{"name": "test"}}}
+
+	// Port 1 refuses connections, so the error tells whether the node got as far
+	// as connecting.
+	tests := []struct {
+		name      string
+		operation interface{}
+		wantError string
+	}{
+		{name: "missing", operation: nil, wantError: "failed to ping database"},
+		{name: "empty", operation: "", wantError: "failed to ping database"},
+		{name: "executeQuery", operation: "executeQuery", wantError: "failed to ping database"},
+		{name: "insert", operation: "insert", wantError: `operation "insert" is not supported yet by the Postgres node`},
+		{name: "upsert", operation: "upsert", wantError: `operation "upsert" is not supported yet by the Postgres node`},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			params := map[string]interface{}{
+				"connectionUrl": "postgres://user:pass@127.0.0.1:1/db?sslmode=disable",
+				"query":         "SELECT 1",
+			}
+			if tt.operation != nil {
+				params["operation"] = tt.operation
+			}
+
+			_, err := NewPostgresNode().Execute(inputData, params)
+			if err == nil {
+				t.Fatal("Expected an error, got nil")
+			}
+			if !strings.Contains(err.Error(), tt.wantError) {
+				t.Errorf("Expected error containing %q, got %q", tt.wantError, err.Error())
+			}
+		})
+	}
 }
