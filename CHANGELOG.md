@@ -72,6 +72,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The CLI, the daemon and the MCP server register the same nodes ([#37](https://github.com/neul-labs/m9m/pull/37)).
 - `m9m serve` reads `M9M_PORT` and `M9M_HOST`, and `N8N_PORT` and `N8N_HOST` when those are not set, as the documentation says. `--port` and `--host` still win ([#132](https://github.com/neul-labs/m9m/issues/132)).
 - Records created in the same clock tick no longer share an ID ([#36](https://github.com/neul-labs/m9m/pull/36)).
+- `GET /api/v1/workflows/{id}/versions/compare` compares two versions instead of answering
+  "Version not found" ([#158](https://github.com/neul-labs/m9m/issues/158)).
 - The Postgres, MySQL and SQLite nodes return an error for operations they do not support (`insert`, `update`, `delete` and others) instead of passing the input through as if it had been written, and run `executeQuery` when no operation is given ([#116](https://github.com/neul-labs/m9m/issues/116)).
 - `m9m status` reports the real service state ([#18](https://github.com/neul-labs/m9m/pull/18)).
 - The MCP server reads a final request that has no trailing newline ([#23](https://github.com/neul-labs/m9m/pull/23)).
