@@ -3,12 +3,12 @@ package monitoring
 import (
 	"context"
 	"fmt"
+	"os"
+	"strings"
 
 	"go.opentelemetry.io/otel"
 	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/codes"
-	"go.opentelemetry.io/otel/exporters/jaeger" //nolint:staticcheck
-	"go.opentelemetry.io/otel/exporters/otlp/otlptrace"
 	"go.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracegrpc"
 	"go.opentelemetry.io/otel/propagation"
 	"go.opentelemetry.io/otel/sdk/resource"
@@ -22,9 +22,9 @@ type TracingConfig struct {
 	ServiceName    string
 	ServiceVersion string
 	Environment    string
-	ExporterType   string // "jaeger", "otlp", "stdout"
+	ExporterType   string // "otlp"
 	Endpoint       string
-	SamplingRate   float64
+	SamplingRate   float64 // Negative uses the standard OTEL sampler configuration.
 }
 
 // TracingManager manages distributed tracing
@@ -40,7 +40,7 @@ func NewTracingManager(config TracingConfig) (*TracingManager, error) {
 	res, err := resource.Merge(
 		resource.Default(),
 		resource.NewWithAttributes(
-			semconv.SchemaURL,
+			"",
 			semconv.ServiceNameKey.String(config.ServiceName),
 			semconv.ServiceVersionKey.String(config.ServiceVersion),
 			attribute.String("environment", config.Environment),
@@ -53,8 +53,6 @@ func NewTracingManager(config TracingConfig) (*TracingManager, error) {
 	// Create exporter based on type
 	var exporter trace.SpanExporter
 	switch config.ExporterType {
-	case "jaeger":
-		exporter, err = createJaegerExporter(config.Endpoint)
 	case "otlp":
 		exporter, err = createOTLPExporter(config.Endpoint)
 	default:
@@ -66,11 +64,14 @@ func NewTracingManager(config TracingConfig) (*TracingManager, error) {
 	}
 
 	// Create tracer provider
-	tp := trace.NewTracerProvider(
+	opts := []trace.TracerProviderOption{
 		trace.WithBatcher(exporter),
 		trace.WithResource(res),
-		trace.WithSampler(trace.TraceIDRatioBased(config.SamplingRate)),
-	)
+	}
+	if config.SamplingRate >= 0 {
+		opts = append(opts, trace.WithSampler(trace.TraceIDRatioBased(config.SamplingRate)))
+	}
+	tp := trace.NewTracerProvider(opts...)
 
 	// Set global tracer provider
 	otel.SetTracerProvider(tp)
@@ -89,24 +90,31 @@ func NewTracingManager(config TracingConfig) (*TracingManager, error) {
 	}, nil
 }
 
-func createJaegerExporter(endpoint string) (trace.SpanExporter, error) {
-	if endpoint == "" {
-		endpoint = "http://localhost:14268/api/traces"
+func createOTLPExporter(endpoint string) (trace.SpanExporter, error) {
+	var opts []otlptracegrpc.Option
+	if strings.Contains(endpoint, "://") {
+		opts = append(opts, otlptracegrpc.WithEndpointURL(endpoint))
+	} else if endpoint != "" {
+		opts = append(opts, otlptracegrpc.WithEndpoint(endpoint), otlptracegrpc.WithInsecure())
 	}
-	return jaeger.New(jaeger.WithCollectorEndpoint(jaeger.WithEndpoint(endpoint)))
+	return otlptracegrpc.New(context.Background(), opts...)
 }
 
-func createOTLPExporter(endpoint string) (trace.SpanExporter, error) {
-	if endpoint == "" {
-		endpoint = "localhost:4317"
+// CurrentTracing uses the no-op global provider until an exporter is configured.
+func CurrentTracing() *TracingManager {
+	return &TracingManager{tracer: otel.Tracer("github.com/neul-labs/m9m")}
+}
+
+// TracingFromEnv leaves sampling and transport settings to the OTEL SDK.
+func TracingFromEnv() (*TracingManager, error) {
+	if os.Getenv("OTEL_EXPORTER_OTLP_ENDPOINT") == "" && os.Getenv("OTEL_EXPORTER_OTLP_TRACES_ENDPOINT") == "" {
+		return nil, nil
 	}
-
-	client := otlptracegrpc.NewClient(
-		otlptracegrpc.WithEndpoint(endpoint),
-		otlptracegrpc.WithInsecure(),
-	)
-
-	return otlptrace.New(context.Background(), client)
+	service := os.Getenv("OTEL_SERVICE_NAME")
+	if service == "" {
+		service = "m9m"
+	}
+	return NewTracingManager(TracingConfig{ServiceName: service, ExporterType: "otlp", SamplingRate: -1})
 }
 
 // Shutdown gracefully shuts down the tracer provider
