@@ -26,6 +26,19 @@ var validIdentifierRegex = regexp.MustCompile(`^[a-zA-Z_][a-zA-Z0-9_]*$`)
 // maxIdentifierLength prevents excessively long identifiers
 const maxIdentifierLength = 128
 
+// sqlOperationExecuteQuery is the only operation the Postgres, MySQL and SQLite
+// nodes run, and the one they use when a workflow names none.
+const sqlOperationExecuteQuery = "executeQuery"
+
+// checkSQLOperation returns an error for an operation the node does not support,
+// so a workflow fails instead of reporting success without touching the database.
+func checkSQLOperation(nodeName, operation string) error {
+	if operation == "" || operation == sqlOperationExecuteQuery {
+		return nil
+	}
+	return fmt.Errorf("operation %q is not supported yet by the %s node", operation, nodeName)
+}
+
 // validateSQLIdentifier validates a SQL identifier (table/column name) to prevent SQL injection
 func validateSQLIdentifier(identifier string) error {
 	if identifier == "" {
