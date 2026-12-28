@@ -302,21 +302,9 @@ func (h *HTTPRequestNode) Execute(inputData []model.DataItem, nodeParams map[str
 		if err != nil {
 			return nil, h.CreateError(err.Error(), nil)
 		}
-		ctx, cancel := context.WithTimeout(context.Background(), timeout)
-		defer cancel()
-		
-		req = req.WithContext(ctx)
-		
-		resp, err := h.client.Do(req)
+		resp, body, err := h.doRequest(req, timeout)
 		if err != nil {
-			return nil, h.CreateError(fmt.Sprintf("request failed: %v", err), nil)
-		}
-		defer resp.Body.Close()
-		
-		// Read response body
-		body, err := io.ReadAll(resp.Body)
-		if err != nil {
-			return nil, h.CreateError(fmt.Sprintf("failed to read response body: %v", err), nil)
+			return nil, err
 		}
 		
 		// Parse response headers
@@ -361,6 +349,25 @@ func (h *HTTPRequestNode) Execute(inputData []model.DataItem, nodeParams map[str
 	}
 	
 	return result, nil
+}
+
+// doRequest sends req and reads the whole response. It closes the body and
+// releases the timeout before it returns, so a batch of items holds neither.
+func (h *HTTPRequestNode) doRequest(req *http.Request, timeout time.Duration) (*http.Response, []byte, error) {
+	ctx, cancel := context.WithTimeout(context.Background(), timeout)
+	defer cancel()
+
+	resp, err := h.client.Do(req.WithContext(ctx))
+	if err != nil {
+		return nil, nil, h.CreateError(fmt.Sprintf("request failed: %v", err), nil)
+	}
+	defer resp.Body.Close()
+
+	body, err := io.ReadAll(resp.Body)
+	if err != nil {
+		return nil, nil, h.CreateError(fmt.Sprintf("failed to read response body: %v", err), nil)
+	}
+	return resp, body, nil
 }
 
 // requestTimeout reads options.timeout, which n8n stores in milliseconds.
