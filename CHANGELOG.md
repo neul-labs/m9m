@@ -64,6 +64,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   sign-up only while the first account is still to be created.
 - The `deploy/` manifests started m9m with a `--mode` flag that does not exist; they now
   run `m9m serve`.
+- Renaming a tag to a name that is already in use no longer changes the stored tag
+  ([#157](https://github.com/neul-labs/m9m/issues/157)).
 - The CLI, the daemon and the MCP server register the same nodes ([#37](https://github.com/neul-labs/m9m/pull/37)).
 - `m9m serve` reads `M9M_PORT` and `M9M_HOST`, and `N8N_PORT` and `N8N_HOST` when those are not set, as the documentation says. `--port` and `--host` still win ([#132](https://github.com/neul-labs/m9m/issues/132)).
 - Records created in the same clock tick no longer share an ID ([#36](https://github.com/neul-labs/m9m/pull/36)).
