@@ -13,6 +13,7 @@ import (
 	"github.com/neul-labs/m9m/internal/connections"
 	"github.com/neul-labs/m9m/internal/credentials"
 	"github.com/neul-labs/m9m/internal/model"
+	"github.com/neul-labs/m9m/internal/monitoring"
 	"github.com/neul-labs/m9m/internal/nodes/base"
 	"github.com/neul-labs/m9m/internal/reliability"
 )
@@ -153,13 +154,15 @@ func (e *ReliableWorkflowEngine) ExecuteWorkflowWithContext(
 	ctx context.Context,
 	workflow *model.Workflow,
 	inputData []model.DataItem,
-) (*ExecutionResult, error) {
+) (result *ExecutionResult, err error) {
 	if workflow == nil {
 		return nil, fmt.Errorf("workflow cannot be nil")
 	}
 	if ctx == nil {
 		ctx = context.Background()
 	}
+	ctx, span := monitoring.CurrentTracing().StartWorkflowSpan(ctx, workflow.ID, workflow.Name)
+	defer func() { finishWorkflow(span, result, err) }()
 
 	e.executionMetrics.mu.Lock()
 	e.executionMetrics.TotalExecutions++
@@ -248,7 +251,9 @@ func (e *ReliableWorkflowEngine) ExecuteWorkflowWithContext(
 		}
 
 		// Execute with reliability features
-		outputData, err := e.executeNodeWithReliability(ctx, node, executor, inputDataForNode, finalNodeParams)
+		outputData, err := traceNode(ctx, node, func(ctx context.Context) ([]model.DataItem, error) {
+			return e.executeNodeWithReliability(ctx, node, executor, inputDataForNode, finalNodeParams)
+		})
 		if err != nil {
 			e.executionMetrics.mu.Lock()
 			e.executionMetrics.FailedNodes++

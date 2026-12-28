@@ -13,6 +13,7 @@ import (
 	"github.com/neul-labs/m9m/internal/connections"
 	"github.com/neul-labs/m9m/internal/credentials"
 	"github.com/neul-labs/m9m/internal/model"
+	"github.com/neul-labs/m9m/internal/monitoring"
 	"github.com/neul-labs/m9m/internal/nodes/base"
 )
 
@@ -133,13 +134,15 @@ func (e *workflowEngineImpl) ExecuteWorkflow(workflow *model.Workflow, inputData
 }
 
 // ExecuteWorkflowWithContext executes a workflow honoring caller cancellation.
-func (e *workflowEngineImpl) ExecuteWorkflowWithContext(ctx context.Context, workflow *model.Workflow, inputData []model.DataItem) (*ExecutionResult, error) {
+func (e *workflowEngineImpl) ExecuteWorkflowWithContext(ctx context.Context, workflow *model.Workflow, inputData []model.DataItem) (result *ExecutionResult, err error) {
 	if workflow == nil {
 		return nil, fmt.Errorf("workflow cannot be nil")
 	}
 	if ctx == nil {
 		ctx = context.Background()
 	}
+	ctx, span := monitoring.CurrentTracing().StartWorkflowSpan(ctx, workflow.ID, workflow.Name)
+	defer func() { finishWorkflow(span, result, err) }()
 
 	// Handle empty workflow
 	if len(workflow.Nodes) == 0 {
@@ -240,7 +243,9 @@ func (e *workflowEngineImpl) ExecuteWorkflowWithContext(ctx context.Context, wor
 		}
 
 		// Execute the node, passing the input data and node parameters
-		outputData, err := e.executeNodeWithContext(ctx, executor, inputDataForNode, finalNodeParams)
+		outputData, err := traceNode(ctx, node, func(ctx context.Context) ([]model.DataItem, error) {
+			return e.executeNodeWithContext(ctx, executor, inputDataForNode, finalNodeParams)
+		})
 		if err != nil {
 			return &ExecutionResult{
 				Data:  nil,
