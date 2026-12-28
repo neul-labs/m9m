@@ -23,6 +23,18 @@ func TestCheckService(t *testing.T) {
 		t.Fatalf("503 check = %q, want FAIL", got.Status)
 	}
 
+	redirected := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/health" {
+			http.Redirect(w, r, "/login", http.StatusFound)
+			return
+		}
+		w.WriteHeader(http.StatusOK)
+	}))
+	defer redirected.Close()
+	if got := checkService(redirected.URL + "/health"); got.Status != "FAIL" {
+		t.Fatalf("302 redirect check = %q (%s), want FAIL for the original 302", got.Status, got.Detail)
+	}
+
 	unreachable := "http://127.0.0.1:1/health"
 	if got := checkService(unreachable); got.Status != "WARN" {
 		t.Fatalf("unreachable check = %q, want WARN", got.Status)

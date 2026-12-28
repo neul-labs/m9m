@@ -128,7 +128,14 @@ func runHealth(cmd *cobra.Command, args []string) {
 }
 
 func checkService(serviceURL string) healthCheck {
-	client := &http.Client{Timeout: 2 * time.Second}
+	// Report the status the service itself returns: a redirect to a login page
+	// or another host must not be followed and disguised as a healthy 200.
+	client := &http.Client{
+		Timeout: 2 * time.Second,
+		CheckRedirect: func(*http.Request, []*http.Request) error {
+			return http.ErrUseLastResponse
+		},
+	}
 	resp, err := client.Get(serviceURL)
 	if err != nil {
 		return healthCheck{
