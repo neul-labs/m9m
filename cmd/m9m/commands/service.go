@@ -6,8 +6,8 @@ import (
 	"os"
 	"time"
 
-	"github.com/spf13/cobra"
 	"github.com/neul-labs/m9m/internal/service"
+	"github.com/spf13/cobra"
 )
 
 var (
@@ -89,7 +89,10 @@ func startDaemonForeground() {
 	}
 
 	ctx := context.Background()
-	if err := daemon.Start(ctx); err != nil {
+	stopTracing := startTracing()
+	err = daemon.Start(ctx)
+	stopTracing()
+	if err != nil {
 		fmt.Printf("Error: Daemon failed: %v\n", err)
 		os.Exit(1)
 	}

@@ -179,6 +179,7 @@ func runServe(cmd *cobra.Command, args []string) {
 	}
 
 	// Initialize engine
+	defer startTracing()()
 	eng := engine.NewWorkflowEngine()
 	nodes.RegisterAll(eng)
 
