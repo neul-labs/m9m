@@ -138,3 +138,39 @@ curl -X POST http://localhost:8080/api/v1/workflows/{id}/execute \
 
 - [Webhook](triggers.md#webhook-node) - HTTP trigger
 - [Cron](triggers.md#cron-node) - Scheduled trigger
+
+## Stop and Error Node
+
+The Stop and Error node ends an execution with an error, usually at the end of a validation branch.
+
+### Type
+
+```
+n8n-nodes-base.stopAndError
+```
+
+### Parameters
+
+| Parameter | Type | Required | Default | Description |
+|-----------|------|----------|---------|-------------|
+| `errorType` | string | No | `errorMessage` | `errorMessage` or `errorObject` |
+| `errorMessage` | string | No | - | Error text (supports expressions) |
+| `errorObject` | string/object | With `errorObject` | - | JSON object. Its `message` or `description` is the error text, otherwise the whole object |
+
+### Example
+
+```json
+{
+  "id": "stop-1",
+  "name": "Stop",
+  "type": "n8n-nodes-base.stopAndError",
+  "position": [650, 300],
+  "parameters": {
+    "errorMessage": "Order {{ $json.id }} has no email"
+  }
+}
+```
+
+### Output
+
+None. The execution fails with the error text. Without input items the node does nothing.

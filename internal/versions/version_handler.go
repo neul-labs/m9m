@@ -28,10 +28,11 @@ func (h *VersionHandler) RegisterRoutes(router *mux.Router) {
 	// Version endpoints
 	api.HandleFunc("/workflows/{id}/versions", h.ListVersions).Methods("GET", "OPTIONS")
 	api.HandleFunc("/workflows/{id}/versions", h.CreateVersion).Methods("POST", "OPTIONS")
+	// mux uses the first route that matches, so this must come before {versionId}.
+	api.HandleFunc("/workflows/{id}/versions/compare", h.CompareVersions).Methods("GET", "OPTIONS")
 	api.HandleFunc("/workflows/{id}/versions/{versionId}", h.GetVersion).Methods("GET", "OPTIONS")
 	api.HandleFunc("/workflows/{id}/versions/{versionId}", h.DeleteVersion).Methods("DELETE", "OPTIONS")
 	api.HandleFunc("/workflows/{id}/versions/{versionId}/restore", h.RestoreVersion).Methods("POST", "OPTIONS")
-	api.HandleFunc("/workflows/{id}/versions/compare", h.CompareVersions).Methods("GET", "OPTIONS")
 }
 
 // ListVersions lists all versions for a workflow
