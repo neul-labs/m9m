@@ -28,8 +28,9 @@ type Server struct {
 	credentials *credentials.CredentialManager
 
 	// MCP components
-	tools     map[string]ToolHandler
-	resources map[string]ResourceHandler
+	tools       map[string]ToolHandler
+	definitions map[string]Tool
+	resources   map[string]ResourceHandler
 	// templates holds the advertised metadata for patterns registered with
 	// RegisterResourceTemplate, keyed by URI template.
 	templates map[string]ResourceTemplate
@@ -76,12 +77,13 @@ func WithVersion(version string) ServerOption {
 // NewServer creates a new MCP server
 func NewServer(opts ...ServerOption) *Server {
 	s := &Server{
-		tools:     make(map[string]ToolHandler),
-		resources: make(map[string]ResourceHandler),
-		templates: make(map[string]ResourceTemplate),
-		name:      "m9m-mcp-server",
-		version:   "1.0.0",
-		logger:    log.Default(),
+		tools:       make(map[string]ToolHandler),
+		definitions: make(map[string]Tool),
+		resources:   make(map[string]ResourceHandler),
+		templates:   make(map[string]ResourceTemplate),
+		name:        "m9m-mcp-server",
+		version:     "1.0.0",
+		logger:      log.Default(),
 	}
 
 	for _, opt := range opts {
@@ -111,9 +113,15 @@ func (s *Server) Initialize(
 
 // RegisterTool registers a tool handler
 func (s *Server) RegisterTool(name string, handler ToolHandler) {
+	s.RegisterDefinition(Tool{Name: name, Description: "m9m tool", InputSchema: map[string]interface{}{"type": "object", "properties": map[string]interface{}{}}}, handler)
+}
+
+// RegisterDefinition binds the public argument schema to the actual handler.
+func (s *Server) RegisterDefinition(tool Tool, handler ToolHandler) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	s.tools[name] = handler
+	s.tools[tool.Name] = handler
+	s.definitions[tool.Name] = tool
 }
 
 // RegisterResource registers a resource handler for a URI pattern. The
@@ -167,7 +175,7 @@ func (s *Server) HandleRequest(ctx context.Context, req *Request) *Response {
 	switch req.Method {
 	case "initialize":
 		return s.handleInitialize(ctx, req)
-	case "initialized":
+	case "initialized", "notifications/initialized":
 		return s.handleInitialized(ctx, req)
 	case "ping":
 		return s.handlePing(ctx, req)
@@ -206,8 +214,13 @@ func (s *Server) handleInitialize(ctx context.Context, req *Request) *Response {
 	s.initialized = true
 	s.mu.Unlock()
 
+	version := ProtocolVersion
+	switch params.ProtocolVersion {
+	case "2025-03-26", "2025-06-18", "2025-11-25":
+		version = params.ProtocolVersion
+	}
 	result := InitializeResult{
-		ProtocolVersion: ProtocolVersion,
+		ProtocolVersion: version,
 		Capabilities: ServerCapabilities{
 			Tools: &ToolsCapability{
 				ListChanged: false,
@@ -249,12 +262,10 @@ func (s *Server) handleListTools(ctx context.Context, req *Request) *Response {
 	defer s.mu.RUnlock()
 
 	tools := make([]Tool, 0, len(s.tools))
-	for name := range s.tools {
-		tool := s.getToolDefinition(name)
-		if tool != nil {
-			tools = append(tools, *tool)
-		}
+	for _, tool := range s.definitions {
+		tools = append(tools, tool)
 	}
+	sort.Slice(tools, func(i, j int) bool { return tools[i].Name < tools[j].Name })
 
 	return &Response{
 		JSONRPC: JSONRPCVersion,
@@ -399,20 +410,6 @@ func (s *Server) sortedTemplates() []ResourceTemplate {
 	return templates
 }
 
-// getToolDefinition returns the tool definition for a given tool name
-// This will be overridden by the tools package
-func (s *Server) getToolDefinition(name string) *Tool {
-	// Default implementation - tools will register their own definitions
-	return &Tool{
-		Name:        name,
-		Description: "m9m tool",
-		InputSchema: map[string]interface{}{
-			"type":       "object",
-			"properties": map[string]interface{}{},
-		},
-	}
-}
-
 // ErrResourceNotFound is returned (possibly wrapped) by a ResourceHandler
 // when the requested resource does not exist; resources/read then answers
 // with a resource-not-found error instead of an internal error.
@@ -513,6 +510,9 @@ func (s *Server) Serve(ctx context.Context, transport Transport) error {
 			continue
 		}
 
+		if req.ID == nil {
+			continue
+		}
 		resp := s.HandleRequest(ctx, req)
 		if resp == nil {
 			// Notification - no response needed

@@ -23,6 +23,10 @@ root in a shell with UTF-8 redirection (PowerShell 7 or Bash).
 ./m9m migrate verify branch.json --cases examples/migration/conditional-cases.json
 ./m9m migrate convert examples/migration/filtered.json > alerts.json
 ./m9m migrate verify alerts.json --cases examples/migration/filtered-cases.json
+./m9m migrate vendors
+./m9m migrate scan examples/migration/vendors.json
+./m9m migrate convert examples/migration/node-red.json > red.json
+./m9m migrate verify red.json --cases examples/migration/node-red-cases.json
 ```
 
 For **read-only discovery** set `M9M_N8N_URL` to the n8n HTTPS origin and
@@ -54,6 +58,12 @@ perform external actions. No request responses are compared.
 | --- | --- |
 | n8n | Manual Trigger, Start, plain POST Webhook, fixed minute Schedule Trigger, NoOp, manual Set / Edit Fields, one IF or Filter directly after the trigger, synchronous pass-through child calls, final JSON HTTP POST, Slack or Discord webhook message, Google Sheets append |
 | Classic Zap | `WebHookAPI` Catch Hook, optional `FilterAPI` filter, final JSON POST, `SlackAPI` channel message or `GoogleSheetsV2API` row with `COL$` columns |
+| Make | Blueprint `flow`: custom webhook, Set multiple variables and terminal raw JSON POST; scalar values or a whole `{{1.name}}` from the preceding module |
+| Microsoft Power Automate / Azure Logic Apps | Extract the JSON definition from the export. One Request and one Compose, plain Response or fixed HTTP POST. Replay the body for `@triggerBody()?['name']`. |
+| AWS Step Functions | Amazon States Language JSON with linear `Pass` parameters, `$.path` references, root paths, `End` or `Succeed` |
+| Node-RED | One enabled HTTP POST flow exported as a JSON array. Change sets `msg.payload` to a flat JSON literal or selects a nested payload object, then HTTP Response. Replay the body. |
+| Activepieces | Catch Webhook followed by one HTTP JSON POST with `{{trigger.name}}` mappings |
+| Other vendors | Manually map captured events to `m9m.portable/v1` as shown below. Native exports require a matching adapter. |
 | Fields | Scalar literals, whole-field references and message interpolation such as `=Hello {{ $json.body.name }}` or `Hello {{1__body__name}}`. Whole-field values retain JSON types. No arbitrary JavaScript. |
 
 For an IF with both paths connected, both paths must return data. Paths cannot
@@ -74,6 +84,47 @@ settings require manual work. The full runtime supports more operations than
 this migration path. A delivery package represents **payload construction**;
 the target binds a replacement destination. Sheets requires operator-configured
 column order and an existing Google OAuth refresh grant.
+
+### Portable mapping
+
+For an unsupported source, document the original trigger and actions, then
+express the equivalent supported mapping explicitly. Keep external accounts
+and endpoints out of the definition. Example:
+
+```json
+{"format":"m9m.portable/v1","vendor":"Example","name":"Lead",
+ "fields":{"contact":{"path":"name"},"source":{"literal":"referral"}},
+ "delivery":"return"}
+```
+
+This verifies the supplied mapping against independent cases. It cannot prove
+that a manual translation accounts for every original action, retry or branch.
+Do not cut over workflows with unaccounted behavior.
+
+## MCP and OpenCode ACP
+
+Start a stdio MCP server using `m9m migrate mcp` or `m9m-migrate mcp`. The
+standalone `mcp-server` also registers the migration tools. For the small
+server the default scope exposes `migration_vendors`, `migration_scan`,
+`migration_convert`, `migration_run` and `migration_verify`. Pass sanitized
+JSON as `export`, never a local file path. `index` is 1-based.
+
+```json
+{"mcpServers":{"m9m":{"command":"/absolute/path/to/m9m-migrate","args":["mcp"]}}}
+```
+
+`M9M_MCP_ACCESS=read` adds configured n8n discovery and Platform inventory
+and status. `stage` adds rehearsal and staging. `operate` additionally allows
+promotion, pause and rollback using `slot`, `release` and the observed
+`revision`. These scopes are cumulative. Standalone servers rely on the
+client's permissions; reserve remote scopes for trusted clients. Never put a
+secret in a prompt, workflow, command argument or shared configuration.
+
+Studio's optional assistant uses OpenCode ACP v1 and a separate authenticated
+loopback MCP endpoint scoped to the session. Each remote m9m operation needs
+one-time approval. The agent can offer an inactive workflow for review with
+`migration_propose`. OpenCode retains its own provider and tool settings.
+The loopback endpoint is private to Studio; it is unsuitable for hosted clients.
 
 ## Stage and cut over
 

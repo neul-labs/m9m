@@ -23,6 +23,9 @@ func New() *Node {
 }
 
 func (n *Node) ValidateParameters(p map[string]any) error {
+	if key, ok := p["select"].(string); ok && len(p) == 1 && pathPattern.MatchString(key) {
+		return nil
+	}
 	fields, ok := p["fields"].(map[string]any)
 	_, keep := p["keep"].(bool)
 	if !ok || !keep || len(fields) == 0 || len(fields) > 128 || len(p) != 2 {
@@ -120,6 +123,17 @@ func (n *Node) Execute(input []model.DataItem, p map[string]any) ([]model.DataIt
 	}
 	items := make([]model.DataItem, len(input))
 	for i, item := range input {
+		if path, ok := p["select"].(string); ok {
+			current := item.JSON
+			for _, key := range strings.Split(path, ".") {
+				current, _ = current[key].(map[string]any)
+				if current == nil {
+					return nil, fmt.Errorf("expected object at %s", path)
+				}
+			}
+			items[i] = model.DataItem{JSON: current}
+			continue
+		}
 		out := map[string]any{}
 		if p["keep"].(bool) {
 			for k, v := range item.JSON {

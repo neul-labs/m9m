@@ -93,6 +93,8 @@ func (req Request) remote() (any, error) {
 
 func (req Request) execute() (any, error) {
 	switch req.Action {
+	case "vendors":
+		return vendors, nil
 	case "discover":
 		return discover()
 	case "scan", "analyze":
@@ -146,7 +148,7 @@ func Command() *cobra.Command {
 	var fromAPI bool
 	cmd := &cobra.Command{
 		Use: "migrate ACTION [file.json]", Short: "Assess, convert, replay and deploy n8n and Classic Zap exports",
-		Long: `Actions: scan, discover, convert, verify, run, targets, apply, status, rehearse, promote, pause, rollback.
+		Long: `Actions: vendors, scan, discover, convert, verify, run, targets, apply, status, rehearse, promote, pause, rollback, mcp.
 Use - for stdin. Scan accepts single or bulk exports. Convert selects a 1-based
 index. Verify and apply require --cases. Apply stages an inactive release.
 Promote, pause and rollback require --release and --slot.`,
@@ -168,6 +170,10 @@ Promote, pause and rollback require --release and --slot.`,
 				}
 			}
 			switch req.Action {
+			case "mcp":
+				return serveMCP(cmd.Context(), cmd.InOrStdin(), cmd.OutOrStdout())
+			case "acp":
+				return serveACP(cmd.Context(), cmd.InOrStdin(), cmd.OutOrStdout())
 			case "bridge":
 				if len(args) != 1 {
 					return errors.New("bridge reads stdin only")

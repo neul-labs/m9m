@@ -94,7 +94,9 @@ func Analyze(raw []byte) ([]Report, error) {
 		return nil, errors.New("invalid export JSON")
 	}
 	if obj, ok := data.(object); ok {
-		if zaps, found := obj["zaps"]; found {
+		if looksLikeVendor(obj) {
+			data = []any{obj}
+		} else if zaps, found := obj["zaps"]; found {
 			data = zaps
 		} else if list, found := obj["data"]; found && obj["nodes"] == nil {
 			data = list
@@ -103,6 +105,9 @@ func Analyze(raw []byte) ([]Report, error) {
 		}
 	}
 	list, ok := data.([]any)
+	if ok && isNodeRed(list) {
+		list = []any{object{"nodeRed": list}}
+	}
 	if !ok || len(list) == 0 || len(list) > 1000 {
 		return nil, errors.New("expected 1–1000 workflows")
 	}
@@ -117,21 +122,25 @@ func Analyze(raw []byte) ([]Report, error) {
 			r.SourceID = fmt.Sprint(id)
 		}
 		r.WasActive = obj["active"] == true || obj["paused"] == false
-		switch nodes := obj["nodes"].(type) {
-		case []any:
-			r.children = children
-			r.Source = "n8n"
-			r.Name, _ = obj["name"].(string)
-			r.n8n(obj, nodes)
-		case object:
-			r.Source = "zapier"
-			r.Name, _ = obj["title"].(string)
-			if r.Name == "" {
+		if looksLikeVendor(obj) {
+			r.vendor(obj)
+		} else {
+			switch nodes := obj["nodes"].(type) {
+			case []any:
+				r.children = children
+				r.Source = "n8n"
 				r.Name, _ = obj["name"].(string)
+				r.n8n(obj, nodes)
+			case object:
+				r.Source = "zapier"
+				r.Name, _ = obj["title"].(string)
+				if r.Name == "" {
+					r.Name, _ = obj["name"].(string)
+				}
+				r.zap(nodes)
+			default:
+				r.issue("Export", "unrecognized workflow; use a supported JSON export or map it to m9m.portable/v1")
 			}
-			r.zap(nodes)
-		default:
-			r.issue("Export", "expected an n8n workflow or Classic Zap with nodes")
 		}
 		r.Package.Source = r.Source
 		r.Package.Workflow.Name = r.Name
@@ -189,7 +198,7 @@ func childWorkflows(items []any) map[string][]model.Node {
 
 // Validate checks the compiled representation again at every trust boundary.
 func (p *Package) Validate() error {
-	if p == nil || p.Version != 1 || (p.Source != "n8n" && p.Source != "zapier") {
+	if p == nil || p.Version != 1 || vendors[p.Source] == "" {
 		return errors.New("invalid migration package")
 	}
 	w := p.Workflow
@@ -221,6 +230,9 @@ func (p *Package) Validate() error {
 	}
 	if p.Delivery != "return" && w.Nodes[len(w.Nodes)-1].Type != projection.Type {
 		return errors.New("expected a final payload mapping")
+	}
+	if p.Delivery != "return" && w.Nodes[len(w.Nodes)-1].Parameters["fields"] == nil {
+		return errors.New("delivery requires explicit field mappings")
 	}
 	seen, ids := map[string]bool{}, map[string]bool{}
 	for i, n := range w.Nodes {
