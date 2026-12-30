@@ -5,6 +5,8 @@ import (
 	"os"
 
 	"github.com/spf13/cobra"
+
+	"github.com/neul-labs/m9m/internal/migration"
 )
 
 var (
@@ -74,6 +76,7 @@ func init() {
 	rootCmd.AddCommand(getCmd)
 	rootCmd.AddCommand(deleteCmd)
 	rootCmd.AddCommand(execCmd) // Agent-friendly direct execution
+	rootCmd.AddCommand(migration.Command())
 
 	// Execution commands
 	rootCmd.AddCommand(executionCmd)
