@@ -26,25 +26,33 @@ const (
 type object = map[string]any
 
 type Report struct {
-	Source  string   `json:"source"`
-	Name    string   `json:"name"`
-	Steps   []string `json:"steps"`
-	Issues  []string `json:"issues"`
-	Status  string   `json:"status"`
-	Package *Package `json:"package,omitempty"`
+	children     map[string][]model.Node
+	SourceID     string   `json:"sourceId,omitempty"`
+	WasActive    bool     `json:"wasActive,omitempty"`
+	Connections  []string `json:"connections,omitempty"`
+	Dependencies []string `json:"dependencies,omitempty"`
+	Source       string   `json:"source"`
+	Name         string   `json:"name"`
+	Steps        []string `json:"steps"`
+	Issues       []string `json:"issues"`
+	Status       string   `json:"status"`
+	Package      *Package `json:"package,omitempty"`
 }
 
 // Delivery is an operator-bound destination, never a URL from the export.
 type Package struct {
-	Version  int            `json:"version"`
-	Source   string         `json:"source"`
-	Delivery string         `json:"delivery"`
-	Workflow model.Workflow `json:"workflow"`
+	Version         int            `json:"version"`
+	Source          string         `json:"source"`
+	Delivery        string         `json:"delivery"`
+	Workflow        model.Workflow `json:"workflow"`
+	Decision        *Decision      `json:"decision,omitempty"`
+	IntervalMinutes int            `json:"intervalMinutes,omitempty"`
 }
 
 type Case struct {
 	Input    object `json:"input"`
 	Expected object `json:"expected"`
+	Skip     bool   `json:"skip,omitempty"`
 }
 
 type Check struct {
@@ -52,6 +60,7 @@ type Check struct {
 	Status string   `json:"status"`
 	Actual []object `json:"actual"`
 	Failed []int    `json:"failed"`
+	Paths  []string `json:"paths,omitempty"`
 }
 
 func (r *Report) issue(step, message string) {
@@ -98,12 +107,19 @@ func Analyze(raw []byte) ([]Report, error) {
 		return nil, errors.New("expected 1–1000 workflows")
 	}
 	reports := make([]Report, 0, len(list))
+	children := childWorkflows(list)
 	for _, item := range list {
 		obj, _ := item.(object)
 		r := Report{Source: "unknown", Name: "Untitled", Issues: []string{}, Steps: []string{}, Status: "blocked",
 			Package: &Package{Version: 1, Delivery: "return", Workflow: model.Workflow{Connections: map[string]model.Connections{}}}}
+		r.SourceID = text(obj["id"])
+		if id, ok := obj["id"].(float64); ok {
+			r.SourceID = fmt.Sprint(id)
+		}
+		r.WasActive = obj["active"] == true || obj["paused"] == false
 		switch nodes := obj["nodes"].(type) {
 		case []any:
+			r.children = children
 			r.Source = "n8n"
 			r.Name, _ = obj["name"].(string)
 			r.n8n(obj, nodes)
@@ -129,9 +145,46 @@ func Analyze(raw []byte) ([]Report, error) {
 		} else {
 			r.Status = "ready_to_test"
 		}
+		r.children = nil
 		reports = append(reports, r)
 	}
 	return reports, nil
+}
+
+// Resolve only one level of synchronous, data-only child workflows. The
+// child's compiled steps become part of the parent's immutable release.
+func childWorkflows(items []any) map[string][]model.Node {
+	result := map[string][]model.Node{}
+	seen := map[string]bool{}
+	for _, raw := range items {
+		w := obj(raw)
+		nodes, ok := w["nodes"].([]any)
+		id := text(w["id"])
+		if !ok || id == "" {
+			continue
+		}
+		if seen[id] {
+			delete(result, id)
+			continue
+		}
+		seen[id] = true
+		hasTrigger := false
+		for _, node := range nodes {
+			if obj(node)["type"] == "n8n-nodes-base.executeWorkflowTrigger" {
+				hasTrigger = true
+			}
+		}
+		if !hasTrigger {
+			continue
+		}
+		child := Report{Source: "n8n", Name: text(w["name"]), Package: &Package{Source: "n8n", Version: 1, Delivery: "return", Workflow: model.Workflow{Name: text(w["name"]), Connections: map[string]model.Connections{}}}}
+		child.n8n(w, nodes)
+		p := child.Package
+		if len(child.Issues) == 0 && p.Decision == nil && p.Delivery == "return" && p.Validate() == nil {
+			result[id] = p.Workflow.Nodes[1:]
+		}
+	}
+	return result
 }
 
 // Validate checks the compiled representation again at every trust boundary.
@@ -140,13 +193,30 @@ func (p *Package) Validate() error {
 		return errors.New("invalid migration package")
 	}
 	w := p.Workflow
+	if p.IntervalMinutes < 0 || p.IntervalMinutes > 1440 {
+		return errors.New("invalid schedule interval")
+	}
+	if d := p.Decision; d != nil {
+		if err := d.validate(); err != nil {
+			return err
+		}
+		if d.Otherwise != nil {
+			if p.Delivery != "return" {
+				return errors.New("external delivery on dual branches requires review")
+			}
+			alt := Package{Version: p.Version, Source: p.Source, Workflow: *d.Otherwise, Delivery: "return"}
+			if err := alt.Validate(); err != nil {
+				return err
+			}
+		}
+	}
 	if w.Active || w.ID != "" || w.WorkspaceID != "" || w.StaticData != nil || w.PinData != nil || w.Settings != nil || len(w.Nodes) < 1 || len(w.Nodes) > 128 || len(w.Connections) != len(w.Nodes)-1 {
 		return errors.New("expected an inactive linear workflow with 1–128 nodes")
 	}
 	if strings.TrimSpace(w.Name) == "" || len(w.Name) > 255 {
 		return errors.New("set a workflow name of up to 255 bytes")
 	}
-	if p.Delivery != "return" && p.Delivery != "post" && p.Delivery != "slack" {
+	if p.Delivery != "return" && p.Delivery != "post" && p.Delivery != "slack" && p.Delivery != "sheets" && p.Delivery != "discord" {
 		return errors.New("unsupported delivery")
 	}
 	if p.Delivery != "return" && w.Nodes[len(w.Nodes)-1].Type != projection.Type {
@@ -190,11 +260,24 @@ func (p *Package) Run(input object) (object, error) {
 	if input == nil {
 		return nil, errors.New("expected an input object")
 	}
+	w := &p.Workflow
+	if p.Decision != nil {
+		pass, err := p.Decision.match(input)
+		if err != nil {
+			return nil, err
+		}
+		if !pass {
+			w = p.Decision.Otherwise
+		}
+		if w == nil {
+			return nil, nil
+		}
+	}
 	e := engine.NewWorkflowEngine()
 	e.RegisterNodeExecutor(start, core.NewStartNode())
 	e.RegisterNodeExecutor(noop, core.NewNoOpNode())
 	e.RegisterNodeExecutor(projection.Type, projection.New())
-	res, err := e.ExecuteWorkflow(&p.Workflow, []model.DataItem{{JSON: input}})
+	res, err := e.ExecuteWorkflow(w, []model.DataItem{{JSON: input}})
 	if err != nil {
 		return nil, err
 	}
@@ -206,6 +289,9 @@ func (p *Package) Run(input object) (object, error) {
 	}
 	if p.Delivery == "slack" && (len(res.Data[0].JSON) != 1 || text(res.Data[0].JSON["text"]) == "") {
 		return nil, errors.New("Slack delivery requires one non-empty text field")
+	}
+	if p.Delivery == "discord" && (len(res.Data[0].JSON) != 1 || text(res.Data[0].JSON["content"]) == "") {
+		return nil, errors.New("Discord requires one non-empty content field")
 	}
 	return res.Data[0].JSON, nil
 }
@@ -223,13 +309,23 @@ func (p *Package) Verify(cases []Case) (*Check, error) {
 	}
 	check := &Check{ID: fmt.Sprintf("%x", sha256.Sum256(b)), Status: "verified", Failed: []int{}}
 	size := 0
+	seen := map[bool]bool{}
 	for i, c := range cases {
-		if c.Expected == nil {
-			return nil, errors.New("each case needs an expected output object")
+		if (c.Expected == nil) != c.Skip {
+			return nil, errors.New("each case needs either expected output or skip: true")
 		}
 		out, err := p.Run(c.Input)
 		if err != nil {
 			return nil, fmt.Errorf("case %d: %w", i+1, err)
+		}
+		if p.Decision != nil {
+			pass, _ := p.Decision.match(c.Input)
+			seen[pass] = true
+			path := fmt.Sprint(pass)
+			if out == nil {
+				path = "filtered"
+			}
+			check.Paths = append(check.Paths, path)
 		}
 		encoded, _ := json.Marshal(out)
 		size += len(encoded)
@@ -241,6 +337,9 @@ func (p *Package) Verify(cases []Case) (*Check, error) {
 			check.Status = "mismatch"
 			check.Failed = append(check.Failed, i+1)
 		}
+	}
+	if p.Decision != nil && len(seen) != 2 && check.Status == "verified" {
+		check.Status = "incomplete"
 	}
 	return check, nil
 }

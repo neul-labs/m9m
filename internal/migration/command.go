@@ -11,35 +11,40 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
-	"strings"
 	"time"
 
 	"github.com/spf13/cobra"
 )
 
 type Request struct {
-	Action  string          `json:"action"`
-	Export  json.RawMessage `json:"export,omitempty"`
-	Package *Package        `json:"package,omitempty"`
-	Cases   []Case          `json:"cases,omitempty"`
-	Input   object          `json:"input,omitempty"`
-	Slot    string          `json:"slot,omitempty"`
-	Release string          `json:"release,omitempty"`
+	Action   string          `json:"action"`
+	Export   json.RawMessage `json:"export,omitempty"`
+	Package  *Package        `json:"package,omitempty"`
+	Cases    []Case          `json:"cases,omitempty"`
+	Input    object          `json:"input,omitempty"`
+	Slot     string          `json:"slot,omitempty"`
+	Release  string          `json:"release,omitempty"`
+	Revision *int            `json:"revision,omitempty"`
 }
 
 // The operator configures one trusted destination. An imported file cannot
 // supply an endpoint, token or redirect.
 func (req Request) remote() (any, error) {
-	base := strings.TrimRight(os.Getenv("M9M_PLATFORM_URL"), "/")
 	token := os.Getenv("M9M_PLATFORM_TOKEN")
-	u, err := url.Parse(base)
-	if err != nil || u.Hostname() == "" || u.User != nil || u.Path != "" || u.RawQuery != "" || u.ForceQuery || u.Fragment != "" || (u.Scheme != "https" && !(u.Scheme == "http" && (u.Hostname() == "127.0.0.1" || u.Hostname() == "::1"))) || token == "" {
+	u, err := configuredOrigin("M9M_PLATFORM_URL")
+	if err != nil || token == "" {
 		return nil, errors.New("configure M9M_PLATFORM_URL (HTTPS or loopback) and M9M_PLATFORM_TOKEN")
 	}
-	if !regexp.MustCompile(`^[a-z][a-z0-9-]{0,47}$`).MatchString(req.Slot) {
+	if req.Action != "targets" && !regexp.MustCompile(`^[a-z][a-z0-9-]{0,47}$`).MatchString(req.Slot) {
 		return nil, errors.New("use a lowercase deployment name, e.g. leads")
 	}
 	body := object{"release": req.Release}
+	if req.Revision != nil {
+		body["revision"] = *req.Revision
+	}
+	if req.Action == "rehearse" {
+		body["input"] = req.Input
+	}
 	if req.Action == "apply" {
 		result, err := req.Package.Verify(req.Cases)
 		if err != nil {
@@ -57,6 +62,9 @@ func (req Request) remote() (any, error) {
 	// The caller selects an allowlisted action and a slug. Only the operator
 	// supplies the origin, independently of either value and the workflow.
 	endpoint := url.URL{Scheme: u.Scheme, Host: u.Host, Path: "/v1/deployments/" + req.Slot + "/" + req.Action}
+	if req.Action == "targets" {
+		endpoint.Path = "/v1/deployments"
+	}
 	request, err := http.NewRequest("POST", endpoint.String(), bytes.NewReader(data))
 	if err != nil {
 		return nil, errors.New("invalid Platform URL")
@@ -66,7 +74,7 @@ func (req Request) remote() (any, error) {
 	}
 	request.Header.Set("Authorization", "Bearer "+token)
 	request.Header.Set("Content-Type", "application/json")
-	client := http.Client{Timeout: 30 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
+	client := http.Client{Timeout: 30 * time.Second, CheckRedirect: noRedirect}
 	resp, err := client.Do(request)
 	if err != nil {
 		return nil, errors.New("cannot reach Platform")
@@ -79,18 +87,27 @@ func (req Request) remote() (any, error) {
 	if resp.StatusCode != 200 {
 		return nil, fmt.Errorf("Platform %d: %s", resp.StatusCode, text(result["error"]))
 	}
+	result["origin"] = u.Scheme + "://" + u.Host
 	return result, nil
 }
 
 func (req Request) execute() (any, error) {
 	switch req.Action {
+	case "discover":
+		return discover()
 	case "scan", "analyze":
 		return Analyze(req.Export)
 	case "verify":
 		return req.Package.Verify(req.Cases)
+	case "admit":
+		check, err := req.Package.Verify(req.Cases)
+		if err != nil {
+			return nil, err
+		}
+		return object{"status": check.Status, "id": check.ID, "package": req.Package}, nil
 	case "run":
 		return req.Package.Run(req.Input)
-	case "apply", "status", "promote", "rollback", "pause":
+	case "apply", "status", "promote", "rollback", "pause", "rehearse", "targets":
 		return req.remote()
 	default:
 		return nil, errors.New("unknown migration action")
@@ -125,15 +142,23 @@ func readFile(path string, stdin io.Reader) ([]byte, error) {
 func Command() *cobra.Command {
 	var cases, input, slot, release string
 	var index int
+	var revision int
+	var fromAPI bool
 	cmd := &cobra.Command{
 		Use: "migrate ACTION [file.json]", Short: "Assess, convert, replay and deploy n8n and Classic Zap exports",
-		Long: `Actions: scan, convert, verify, run, apply, status, promote, pause, rollback.
+		Long: `Actions: scan, discover, convert, verify, run, targets, apply, status, rehearse, promote, pause, rollback.
 Use - for stdin. Scan accepts single or bulk exports. Convert selects a 1-based
 index. Verify and apply require --cases. Apply stages an inactive release.
 Promote, pause and rollback require --release and --slot.`,
 		Args: cobra.RangeArgs(1, 2), SilenceUsage: true,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			req := Request{Action: args[0], Slot: slot, Release: release}
+			if cmd.Flags().Changed("revision") {
+				req.Revision = &revision
+			}
+			if fromAPI && (len(args) != 1 || args[0] != "convert") {
+				return errors.New("use convert --from-n8n without a file")
+			}
 			var raw []byte
 			var err error
 			if len(args) == 2 {
@@ -156,8 +181,21 @@ Promote, pause and rollback require --release and --slot.`,
 				}
 			case "scan", "analyze":
 				req.Export = raw
+			case "rehearse":
+				b, err := readFile(input, cmd.InOrStdin())
+				if err != nil {
+					return err
+				}
+				if err := Decode(b, &req.Input); err != nil {
+					return err
+				}
 			case "convert":
-				reports, err := Analyze(raw)
+				var reports []Report
+				if fromAPI {
+					reports, err = discover()
+				} else {
+					reports, err = Analyze(raw)
+				}
 				if err != nil {
 					return err
 				}
@@ -195,6 +233,8 @@ Promote, pause and rollback require --release and --slot.`,
 		},
 	}
 	cmd.Flags().IntVar(&index, "index", 1, "1-based workflow index")
+	cmd.Flags().BoolVar(&fromAPI, "from-n8n", false, "read from configured n8n API instead of a file")
+	cmd.Flags().IntVar(&revision, "revision", 0, "require this routing revision for a cutover")
 	cmd.Flags().StringVar(&cases, "cases", "", "JSON array of input and expected pairs")
 	cmd.Flags().StringVar(&input, "input", "", "JSON object to replay without delivery")
 	cmd.Flags().StringVar(&slot, "slot", "", "Platform deployment name")

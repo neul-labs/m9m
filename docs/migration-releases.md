@@ -1,7 +1,7 @@
 # Migration and deployment preview
 
-`m9m migrate` reads workflow definitions. It never signs in to a source account,
-copies its credentials, disables the old workflow, or activates a new one on import.
+`m9m migrate` reads workflow definitions. It leaves source workflows running,
+discards connection secrets and keeps imported workflows inactive.
 Use a sanitised n8n JSON export (single workflow, array or `data` page) or
 [Classic Zap JSON](https://help.zapier.com/hc/en-us/articles/8496308481933)
 (`zaps` array or a single Zap). Zapier restricts JSON export to eligible plans.
@@ -19,7 +19,18 @@ root in a shell with UTF-8 redirection (PowerShell 7 or Bash).
 ./m9m migrate verify lead.json --cases examples/migration/cases.json
 ./m9m migrate convert examples/migration/zapier.json > notification.json
 ./m9m migrate verify notification.json --cases examples/migration/cases.json
+./m9m migrate convert examples/migration/conditional.json > branch.json
+./m9m migrate verify branch.json --cases examples/migration/conditional-cases.json
+./m9m migrate convert examples/migration/filtered.json > alerts.json
+./m9m migrate verify alerts.json --cases examples/migration/filtered-cases.json
 ```
+
+For **read-only discovery** set `M9M_N8N_URL` to the n8n HTTPS origin and
+`M9M_N8N_API_KEY` to a key with workflow read access. A local HTTP loopback
+origin is accepted for testing. `m9m migrate discover` reads up to 1,000
+workflows across cursor pages. `m9m migrate convert --from-n8n --index 1`
+reads the inventory again. Confirm the source ID and definition before use
+as the list can change. No source mutations, redirects or credential API calls.
 
 Scan reports each workflow's source, steps, issues and, if supported, inactive
 package. Select one with the 1-based index. Scan output, packages and cases
@@ -41,18 +52,28 @@ perform external actions. No request responses are compared.
 
 | Source | Conversion |
 | --- | --- |
-| n8n | Manual Trigger, Start, plain POST Webhook, NoOp, manual Set / Edit Fields (legacy values or assignments), final JSON HTTP POST with body fields, final plain Slack channel post |
-| Classic Zap | `WebHookAPI` Catch Hook, final JSON POST or `SlackAPI` plain channel message using parent IDs |
-| Fields | Scalar literals and whole-field dotted references such as `={{ $json.body.name }}` or `{{1__body__name}}`. Use simple field names. Values retain JSON types; no implicit coercion. |
+| n8n | Manual Trigger, Start, plain POST Webhook, fixed minute Schedule Trigger, NoOp, manual Set / Edit Fields, one IF or Filter directly after the trigger, synchronous pass-through child calls, final JSON HTTP POST, Slack or Discord webhook message, Google Sheets append |
+| Classic Zap | `WebHookAPI` Catch Hook, optional `FilterAPI` filter, final JSON POST, `SlackAPI` channel message or `GoogleSheetsV2API` row with `COL$` columns |
+| Fields | Scalar literals, whole-field references and message interpolation such as `=Hello {{ $json.body.name }}` or `Hello {{1__body__name}}`. Whole-field values retain JSON types. No arbitrary JavaScript. |
+
+For an IF with both paths connected, both paths must return data. Paths cannot
+merge. For a Filter or IF with one output, provide a case with `"skip":true`
+in place of `expected` for a filtered event. Both outcomes must be covered
+before staging. Comparisons are strict and missing trigger fields fail replay.
+Static child references require the child in the same export with a pass-through
+Execute Workflow Trigger and linear data-only steps. One level is inlined.
+Fixed minute schedules start on promotion; test with a UTC `timestamp` field.
+Other timing and timezone semantics require review.
 
 Limits: 8 MiB requests, 1,000 workflows per export, 128 nodes per workflow,
 128 fields per mapper, one input item. Use exact JSON numbers within JavaScript's
 safe integer range. Check source defaults, field types and versions manually.
 These are conservative mappings tested on synthetic exports. Unrecognised
-operations, code, subworkflows, branching and nontrivial trigger or delivery
+operations, code, nested subworkflows, complex branching and nontrivial trigger or delivery
 settings require manual work. The full runtime supports more operations than
 this migration path. A delivery package represents **payload construction**;
-the target binds a replacement JSON endpoint or Slack incoming webhook.
+the target binds a replacement destination. Sheets requires operator-configured
+column order and an existing Google OAuth refresh grant.
 
 ## Stage and cut over
 
@@ -62,12 +83,17 @@ identifies a stable authenticated route. Confirm its destination with the operat
 
 ```sh
 ./m9m migrate apply lead.json --cases examples/migration/cases.json --slot leads
+./m9m migrate targets
 ./m9m migrate status --slot leads
-./m9m migrate promote --slot leads --release "$STAGED_ID"
+./m9m migrate rehearse --slot leads --release "$STAGED_ID" --input event.json
+./m9m migrate promote --slot leads --release "$STAGED_ID" --revision "$REVISION"
 ./m9m migrate rollback --slot leads --release "$ACTIVE_ID"
 ```
 
-Use `staged` from apply and `active` from status for the corresponding IDs.
+Use `staged` from apply and `active` and `revision` from status. A revision
+guards against stale routing decisions. `rehearse` runs a specific staged
+release without delivery and records a test run. Use the matching Platform
+version with support for filtered events and the admission protocol.
 Apply replays locally, then sends the package and cases to Platform for its own
 check. Reapplying the same package to the same slot reuses its release ID.
 Promotion is a separate explicit action. To cut over:

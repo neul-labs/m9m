@@ -1,0 +1,10 @@
+{
+  "zaps": [{
+    "title":"Sales alerts",
+    "nodes":{
+      "1":{"id":1,"parent_id":null,"selected_api":"WebHookAPI","action":"hook_v2","params":{}},
+      "2":{"id":2,"parent_id":1,"selected_api":"FilterAPI","action":"filter","params":{"filter_criteria":[{"key":"{{1__team}}","match":"iexact","value":"sales","action":"continue","group":1}]}},
+      "3":{"id":3,"parent_id":2,"selected_api":"SlackAPI","action":"channel_message","params":{"channel":"sales","text":"New lead: {{1__name}}"}}
+    }
+  }]
+}

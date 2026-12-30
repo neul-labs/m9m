@@ -16,7 +16,7 @@ curl -fsSL https://raw.githubusercontent.com/neul-labs/m9m/main/install.sh | bas
 m9m demo
 ```
 
-**Moving from n8n or Zapier?** [Assess an export and replay sample inputs locally](docs/migration-releases.md). The migration preview supports a limited set of linear workflows. It lists blockers before deployment.
+**Moving from n8n or Zapier?** [Assess exports, replay sample inputs and test a release](docs/migration-releases.md). The migration preview checks supported actions, conditions and dependencies before deployment.
 
 ---
 

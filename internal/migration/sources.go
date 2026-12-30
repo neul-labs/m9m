@@ -40,15 +40,37 @@ func (r *Report) n8n(w object, nodes []any) {
 		return
 	}
 	byName := map[string]object{}
+	gate, fallback := "", ""
 	for _, v := range nodes {
 		n := obj(v)
 		name, kind := text(n["name"]), text(n["type"])
 		r.Steps = append(r.Steps, name+" · "+kind)
+		for key := range obj(n["credentials"]) {
+			r.Connections = append(r.Connections, key)
+		}
+		if kind == "n8n-nodes-base.executeWorkflow" {
+			id := obj(n["parameters"])["workflowId"]
+			if obj(id) != nil {
+				id = obj(id)["value"]
+			}
+			label := text(id)
+			if label == "" || strings.HasPrefix(label, "=") {
+				label = "dynamic workflow"
+			}
+			r.Dependencies = append(r.Dependencies, label)
+		}
 		if name == "" || byName[name] != nil {
 			r.issue("Graph", "give each node a unique name")
 			return
 		}
 		byName[name] = n
+		if kind == "n8n-nodes-base.if" || kind == "n8n-nodes-base.filter" {
+			if gate != "" {
+				r.issue(name, "only one condition per workflow is supported")
+				return
+			}
+			gate = name
+		}
 	}
 	next := map[string]string{}
 	incoming := map[string]bool{}
@@ -61,6 +83,23 @@ func (r *Report) n8n(w object, nodes []any) {
 	for from, raw := range obj(w["connections"]) {
 		c := obj(raw)
 		outputs, ok := c["main"].([]any)
+		if from == gate && byName[from]["type"] == "n8n-nodes-base.if" && len(outputs) == 2 {
+			edges, valid := outputs[1].([]any)
+			if !valid || len(edges) > 1 {
+				r.issue(from, "connect at most one false branch")
+				return
+			}
+			if len(edges) == 1 {
+				edge := obj(edges[0])
+				fallback = text(edge["node"])
+				if byName[fallback] == nil || incoming[fallback] || edge["type"] != "main" || edge["index"] != float64(0) {
+					r.issue(from, "invalid false branch or merge")
+					return
+				}
+				incoming[fallback] = true
+			}
+			outputs = outputs[:1]
+		}
 		if byName[from] == nil || !only(c, "main") || !ok || len(outputs) > 1 {
 			r.issue(from, "only one main output is supported")
 			continue
@@ -94,6 +133,10 @@ func (r *Report) n8n(w object, nodes []any) {
 			head = name
 		}
 	}
+	if gate != "" {
+		r.split(byName, next, head, gate, fallback)
+		return
+	}
 	for head != "" {
 		n := byName[head]
 		delete(byName, head)
@@ -114,15 +157,59 @@ func (r *Report) n8n(w object, nodes []any) {
 		if n["parameters"] != nil && params == nil {
 			r.issue(head, "expected a parameters object")
 		}
-		if !emptyOptions(n["credentials"]) && n["type"] != "n8n-nodes-base.slack" {
+		if !emptyOptions(n["credentials"]) && n["type"] != "n8n-nodes-base.slack" && n["type"] != "n8n-nodes-base.googleSheets" && n["type"] != "n8n-nodes-base.discord" {
 			r.issue(head, "remove source credentials and bind a destination on Platform")
 		}
 		switch n["type"] {
+		case "n8n-nodes-base.executeWorkflowTrigger":
+			node.Type = start
+			if !only(params, "inputSource") || (params["inputSource"] != nil && params["inputSource"] != "passthrough") {
+				r.issue(head, "use a pass-through child workflow trigger")
+			}
+		case "n8n-nodes-base.executeWorkflow":
+			childID := params["workflowId"]
+			if obj(childID) != nil {
+				childID = obj(childID)["value"]
+			}
+			steps, found := r.children[text(childID)]
+			if !found || strings.HasPrefix(text(childID), "=") || !only(params, "workflowId", "source", "mode", "options") ||
+				(params["source"] != nil && params["source"] != "database") || (params["mode"] != nil && params["mode"] != "once" && params["mode"] != "each") ||
+				!only(obj(params["options"]), "waitForSubWorkflow") || obj(params["options"])["waitForSubWorkflow"] == false {
+				r.issue(head, "include a unique, synchronous pass-through child in the same export; nested calls and explicit input mappings require review")
+				break
+			}
+			if len(steps)+len(r.Package.Workflow.Nodes) >= 128 {
+				r.issue(head, "expanded workflow exceeds 128 nodes")
+				return
+			}
+			node.Type = noop
+			r.add(node)
+			for _, step := range steps {
+				step.ID = ""
+				step.Name = head + " / " + step.Name
+				r.add(step)
+			}
+			head = next[head]
+			continue
 		case start, "n8n-nodes-base.manualTrigger":
 			node.Type = start
 			if len(params) > 0 {
 				r.issue(head, "review trigger parameters")
 			}
+		case "n8n-nodes-base.scheduleTrigger":
+			node.Type = start
+			intervals, _ := obj(params["rule"])["interval"].([]any)
+			if len(intervals) != 1 || !only(params, "rule") || !only(obj(params["rule"]), "interval") {
+				r.issue(head, "use one fixed minute interval")
+				break
+			}
+			interval := obj(intervals[0])
+			minutes, _ := interval["minutesInterval"].(float64)
+			if interval["field"] != "minutes" || !only(interval, "field", "minutesInterval") || minutes < 1 || minutes > 1440 || minutes != float64(int(minutes)) {
+				r.issue(head, "only fixed minute intervals are supported")
+				break
+			}
+			r.Package.IntervalMinutes = int(minutes)
 		case "n8n-nodes-base.webhook":
 			node.Type = start
 			if params["httpMethod"] != "POST" || !only(params, "httpMethod", "path", "options", "authentication") || !emptyOptions(params["options"]) || (params["authentication"] != nil && params["authentication"] != "none") {
@@ -135,6 +222,22 @@ func (r *Report) n8n(w object, nodes []any) {
 			}
 		case "n8n-nodes-base.set":
 			r.set(&node, params)
+		case "n8n-nodes-base.googleSheets":
+			columns := obj(params["columns"])
+			if next[head] != "" || params["operation"] != "append" || (params["resource"] != nil && params["resource"] != "sheet") ||
+				!only(params, "operation", "resource", "authentication", "documentId", "sheetName", "columns", "options") ||
+				!emptyOptions(params["options"]) || columns["mappingMode"] != "defineBelow" || columns["attemptToConvertTypes"] == true || columns["convertFieldsToString"] == true {
+				r.issue(head, "use a final Google Sheets append with manually mapped columns and default options")
+			}
+			r.Package.Delivery = "sheets"
+			r.mapping(&node, obj(columns["value"]), "")
+		case "n8n-nodes-base.discord":
+			if next[head] != "" || !only(params, "authentication", "resource", "operation", "content", "options") ||
+				params["authentication"] != "webhook" || (params["operation"] != nil && params["operation"] != "send") || !emptyOptions(params["options"]) || text(params["content"]) == "" {
+				r.issue(head, "use a final Discord webhook with plain content")
+			}
+			r.Package.Delivery = "discord"
+			r.mapping(&node, object{"content": params["content"]}, "")
 		case "n8n-nodes-base.slack":
 			if next[head] != "" || !only(params, "resource", "operation", "select", "channelId", "channel", "text", "otherOptions", "authentication") ||
 				(params["resource"] != nil && params["resource"] != "message") || (params["operation"] != nil && params["operation"] != "post") ||
@@ -201,6 +304,7 @@ func (r *Report) set(n *model.Node, p object) {
 
 var reference = regexp.MustCompile(`^=\{\{\s*\$json\.([A-Za-z0-9_.-]+)\s*\}\}$`)
 var zapReference = regexp.MustCompile(`^\{\{([0-9]+)__([A-Za-z0-9_-]+)\}\}$`)
+var placeholder = regexp.MustCompile(`\{\{[^{}]+\}\}`)
 var sensitive = regexp.MustCompile(`(?i)password|authorization|secret|token|api[_-]?key|cookie`)
 
 func fixedURL(v any) bool {
@@ -211,14 +315,51 @@ func fixedURL(v any) bool {
 func field(v any, trigger string) (object, bool) {
 	switch s := v.(type) {
 	case string:
-		if trigger == "" {
-			if match := reference.FindStringSubmatch(s); match != nil {
-				return object{"path": match[1]}, true
-			}
-		} else if match := zapReference.FindStringSubmatch(s); match != nil && match[1] == trigger {
-			return object{"path": strings.ReplaceAll(match[2], "__", ".")}, true
+		if sensitive.MatchString(s) {
+			return nil, false
 		}
-		if strings.HasPrefix(s, "=") || strings.Contains(s, "{{") || strings.Contains(s, "}}") || sensitive.MatchString(s) {
+		if strings.Contains(s, "{{") {
+			if trigger == "" && !strings.HasPrefix(s, "=") {
+				return nil, false
+			}
+			if trigger == "" {
+				s = s[1:]
+			}
+			var parts []any
+			for _, token := range placeholder.FindAllString(s, 65) {
+				prefix, rest, _ := strings.Cut(s, token)
+				if strings.Contains(prefix, "{{") || strings.Contains(prefix, "}}") {
+					return nil, false
+				}
+				if prefix != "" {
+					parts = append(parts, object{"literal": prefix})
+				}
+				path := ""
+				if trigger == "" {
+					if match := reference.FindStringSubmatch("=" + token); match != nil {
+						path = match[1]
+					}
+				} else if match := zapReference.FindStringSubmatch(token); match != nil && match[1] == trigger {
+					path = strings.ReplaceAll(match[2], "__", ".")
+				}
+				if path == "" {
+					return nil, false
+				}
+				parts = append(parts, object{"path": path})
+				s = rest
+			}
+			if strings.Contains(s, "{{") || strings.Contains(s, "}}") {
+				return nil, false
+			}
+			if s != "" {
+				parts = append(parts, object{"literal": s})
+			}
+			if len(parts) == 1 {
+				return obj(parts[0]), true
+			}
+			return object{"parts": parts}, true
+		}
+		if strings.HasPrefix(s, "=") || strings.Contains(s, "}}") {
 			return nil, false
 		}
 	case float64, bool, nil:
@@ -246,6 +387,20 @@ func (r *Report) fields(n *model.Node, raw any, keep bool) {
 	n.Parameters = object{"fields": fields, "keep": keep}
 }
 
+func (r *Report) mapping(n *model.Node, data object, trigger string) {
+	fields := object{}
+	for key, v := range data {
+		f, ok := field(v, trigger)
+		if !ok || sensitive.MatchString(key) {
+			r.issue(n.Name, "use simple field names, literal values or message templates with trigger fields")
+			return
+		}
+		fields[key] = f
+	}
+	n.Type = projection.Type
+	n.Parameters = object{"fields": fields, "keep": false}
+}
+
 // Classic Zap exports key steps by ID. Parent IDs define order; JSON member
 // order and lexical ordering of step numbers do not.
 func (r *Report) zap(nodes object) {
@@ -262,6 +417,9 @@ func (r *Report) zap(nodes object) {
 	for _, k := range keys {
 		step := obj(nodes[k])
 		r.Steps = append(r.Steps, k+" · "+text(step["selected_api"])+" / "+text(step["action"]))
+		if step["authentication_id"] != nil {
+			r.Connections = append(r.Connections, text(step["selected_api"]))
+		}
 		parent := ""
 		if v := step["parent_id"]; v != nil {
 			parent = fmt.Sprint(v)
@@ -307,23 +465,47 @@ func (r *Report) zap(nodes object) {
 					r.issue(name, "use a fixed channel and plain message text")
 				}
 				data["text"] = p["text"]
+			case app == "GoogleSheetsV2API" && (action == "add_row" || action == "create_row"):
+				r.Package.Delivery = "sheets"
+				for k, v := range p {
+					if k == "spreadsheet" || k == "worksheet" || k == "drive" {
+						continue
+					}
+					if !strings.HasPrefix(k, "COL$") {
+						r.issue(name, "only fixed Google Sheets columns are supported")
+						break
+					}
+					data[strings.TrimPrefix(k, "COL$")] = v
+				}
+			case app == "FilterAPI" && action == "filter":
+				if r.Package.Decision != nil || children[id] == "" || !only(p, "filter_criteria") {
+					r.issue(name, "use a single filter before delivery")
+				}
+				d := &Decision{}
+				rows, _ := p["filter_criteria"].([]any)
+				for _, raw := range rows {
+					row := obj(raw)
+					f, ok := field(row["key"], trigger)
+					op := map[string]string{"exact": "equals", "icontains": "contains", "iexact": "equals", "contains": "contains", "startswith": "startsWith", "endswith": "endsWith"}[text(row["match"])]
+					if !ok || text(f["path"]) == "" || op == "" || !only(row, "key", "match", "value", "action", "group") ||
+						(row["action"] != nil && row["action"] != "continue") || (row["group"] != nil && row["group"] != float64(1)) ||
+						strings.Contains(text(row["value"]), "{{") || sensitive.MatchString(text(row["value"])) {
+						r.issue(name, "review filter comparison")
+						break
+					}
+					d.Rules = append(d.Rules, Rule{Path: text(f["path"]), Op: op, Value: row["value"], Fold: strings.HasPrefix(text(row["match"]), "i")})
+				}
+				r.Package.Decision = d
+				n.Type = noop
+				r.add(n)
+				continue
 			default:
 				r.issue(name, "unsupported Zap operation "+app+" / "+action)
 			}
 			if children[id] != "" {
 				r.issue(name, "delivery must be the last step")
 			}
-			fields := object{}
-			for key, v := range data {
-				f, ok := field(v, trigger)
-				if !ok || sensitive.MatchString(key) {
-					r.issue(name, "map a scalar or a single trigger field such as {{1__name}}")
-					break
-				}
-				fields[key] = f
-			}
-			n.Type = projection.Type
-			n.Parameters = object{"fields": fields, "keep": false}
+			r.mapping(&n, data, trigger)
 		}
 		r.add(n)
 	}
