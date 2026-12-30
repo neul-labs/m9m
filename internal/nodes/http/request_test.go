@@ -293,13 +293,17 @@ func TestHTTPRequestNodeResponseStatus(t *testing.T) {
 			w.WriteHeader(http.StatusInternalServerError)
 		case "/long":
 			w.WriteHeader(http.StatusBadGateway)
-			io.WriteString(w, strings.Repeat("é", 150)+"END")
+			if _, err := io.WriteString(w, strings.Repeat("é", 150)+"END"); err != nil {
+				t.Errorf("write long body: %v", err)
+			}
 		case "/moved":
 			http.Redirect(w, r, "/ok", http.StatusFound)
 		case "/unchanged":
 			w.WriteHeader(http.StatusNotModified)
 		default:
-			io.WriteString(w, "fine")
+			if _, err := io.WriteString(w, "fine"); err != nil {
+				t.Errorf("write body: %v", err)
+			}
 		}
 	}))
 	defer server.Close()
