@@ -306,6 +306,11 @@ func (h *HTTPRequestNode) Execute(inputData []model.DataItem, nodeParams map[str
 		if err != nil {
 			return nil, err
 		}
+
+		// Like n8n, fail on an error status unless "Never Error" is on
+		if (resp.StatusCode < 200 || resp.StatusCode > 399) && !neverError(evaluatedParams) {
+			return nil, h.CreateError(statusErrorMessage(resp.StatusCode, body), nil)
+		}
 		
 		// Parse response headers
 		headers := make(map[string]interface{})
@@ -368,6 +373,43 @@ func (h *HTTPRequestNode) doRequest(req *http.Request, timeout time.Duration) (*
 		return nil, nil, h.CreateError(fmt.Sprintf("failed to read response body: %v", err), nil)
 	}
 	return resp, body, nil
+}
+
+// neverError reads options.response.response.neverError, n8n's "Never Error" switch.
+func neverError(params map[string]interface{}) bool {
+	options, _ := params["options"].(map[string]interface{})
+	outer, _ := options["response"].(map[string]interface{})
+	response, _ := outer["response"].(map[string]interface{})
+	switch value := response["neverError"].(type) {
+	case bool:
+		return value
+	case string:
+		// An expression can produce text.
+		return strings.EqualFold(strings.TrimSpace(value), "true")
+	default:
+		return false
+	}
+}
+
+// maxErrorBodyBytes limits how much of a response body goes into an error message.
+const maxErrorBodyBytes = 200
+
+// statusErrorMessage describes a response with an error status, with the start of its body.
+func statusErrorMessage(statusCode int, body []byte) string {
+	message := fmt.Sprintf("request failed with status code %d", statusCode)
+	excerpt := body
+	if len(excerpt) > maxErrorBodyBytes {
+		excerpt = excerpt[:maxErrorBodyBytes]
+	}
+	// The cut can fall inside a multi-byte character, so drop what is not valid text
+	text := strings.TrimSpace(strings.ToValidUTF8(string(excerpt), ""))
+	if text == "" {
+		return message
+	}
+	if len(body) > maxErrorBodyBytes {
+		text += "..."
+	}
+	return message + ": " + text
 }
 
 // requestTimeout reads options.timeout, which n8n stores in milliseconds.

@@ -22,6 +22,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
     `M9M_API_KEY_FILE`.
   - `--metrics-port` now listens on `--host` instead of all interfaces.
 
+- **The HTTP Request node fails on 4xx and 5xx responses**, as in n8n
+  ([#113](https://github.com/neul-labs/m9m/issues/113)). Before, they became normal output
+  items. Set `options.response.response.neverError` to `true` to keep getting an item with
+  the `statusCode`.
+
 ### Added
 - `m9m delete <workflow>` deletes a workflow by ID or name, after a confirmation or with
   `--force` ([#161](https://github.com/neul-labs/m9m/issues/161)).

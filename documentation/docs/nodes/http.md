@@ -30,6 +30,7 @@ Make HTTP requests to external APIs and services. Supports all HTTP methods, cus
 | `body` | string/object | No | - | Request body, sent with `POST`, `PUT`, `PATCH` and `DELETE` |
 | `authentication` | string | No | `none` | Auth type |
 | `options.timeout` | number | No | `30000` | Time limit for each request, in milliseconds |
+| `options.response.response.neverError` | boolean | No | `false` | Return the response as an item for every status code, instead of failing on 4xx and 5xx |
 
 ### HTTP Methods
 
@@ -216,7 +217,25 @@ The node outputs a single item with the response:
 
 ### Error Handling
 
-Check status codes with a Filter node:
+The node fails when the response status is 4xx or 5xx. The error message has the
+status code and the start of the response body.
+
+To handle these responses in the workflow, turn on `neverError`:
+
+```json
+{
+  "type": "n8n-nodes-base.httpRequest",
+  "parameters": {
+    "url": "https://api.example.com/users",
+    "method": "GET",
+    "options": {
+      "response": { "response": { "neverError": true } }
+    }
+  }
+}
+```
+
+Then check the status code with a Filter node:
 
 ```json
 {
@@ -292,7 +311,7 @@ With input:
 
 1. **Use expressions for dynamic URLs** - Build URLs from data
 2. **Set appropriate headers** - Include Content-Type for POST/PUT
-3. **Handle errors** - Check status codes with Filter node
+3. **Handle errors** - Set `neverError` and check status codes with a Filter node
 4. **Rate limiting** - Use Split In Batches for bulk requests
 5. **Timeout handling** - Set `options.timeout` for slow APIs
 
