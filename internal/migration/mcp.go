@@ -28,6 +28,7 @@ var specs = []toolSpec{
 	{"discover", "Read inventory from the configured n8n API. Returns workflow metadata and mapped values.", "", 1},
 	{"targets", "List Platform deployments without credentials.", "", 1},
 	{"status", "Inspect release IDs, revision, run and routing history for a deployment.", "slot", 1},
+	{"traces", "Read the latest deployment traces with execution, decision and delivery timings. No event payloads.", "slot", 1},
 	{"rehearse", "Rehearse a staged release on Platform without delivery. Records a test run.", "slot release input", 2},
 	{"apply", "Verify and stage an inactive package and its cases on Platform. Does not promote.", "slot package cases", 2},
 	{"promote", "Activate the specified staged release. May enable live delivery and schedules. Check revision first.", "slot release revision", 3},
@@ -58,9 +59,14 @@ func RegisterMCP(server *mcp.Server, access string, approve authorizeTool) {
 		for _, k := range keys {
 			fields[k] = schemas[k]
 		}
+		allowed := keys
+		if spec.action == "traces" {
+			fields["before"] = object{"type": "integer", "minimum": 0, "description": "Optional next cursor from a previous page"}
+			allowed = append(slices.Clone(keys), "before")
+		}
 		t := mcp.Tool{Name: "migration_" + spec.action, Description: spec.description, InputSchema: object{"type": "object", "properties": fields, "required": keys, "additionalProperties": false}}
 		server.RegisterDefinition(t, func(ctx context.Context, args object) (*mcp.CallToolResult, error) {
-			if !only(args, keys...) {
+			if !only(args, allowed...) {
 				return nil, errors.New("unexpected migration arguments")
 			}
 			for _, k := range keys {
@@ -112,7 +118,7 @@ func RegisterMCP(server *mcp.Server, access string, approve authorizeTool) {
 }
 
 func serveMCP(ctx context.Context, in io.Reader, out io.Writer) error {
-	server := mcp.NewServer(mcp.WithName("m9m-migration"), mcp.WithVersion("0.3.0"))
+	server := mcp.NewServer(mcp.WithName("m9m-migration"), mcp.WithVersion("0.4.0"))
 	RegisterMCP(server, os.Getenv("M9M_MCP_ACCESS"), nil)
 	return server.Serve(ctx, transport.NewStdioTransport(in, out))
 }

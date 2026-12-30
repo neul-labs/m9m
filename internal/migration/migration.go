@@ -10,9 +10,11 @@ import (
 	"fmt"
 	"reflect"
 	"strings"
+	"time"
 
 	"github.com/neul-labs/m9m/internal/engine"
 	"github.com/neul-labs/m9m/internal/model"
+	"github.com/neul-labs/m9m/internal/nodes/base"
 	"github.com/neul-labs/m9m/internal/nodes/core"
 	"github.com/neul-labs/m9m/internal/nodes/projection"
 )
@@ -198,7 +200,7 @@ func childWorkflows(items []any) map[string][]model.Node {
 
 // Validate checks the compiled representation again at every trust boundary.
 func (p *Package) Validate() error {
-	if p == nil || p.Version != 1 || vendors[p.Source] == "" {
+	if p == nil || p.Version != 1 || (vendors[p.Source] == "" && p.Source != "studio") {
 		return errors.New("invalid migration package")
 	}
 	w := p.Workflow
@@ -266,6 +268,10 @@ func (p *Package) Validate() error {
 }
 
 func (p *Package) Run(input object) (object, error) {
+	return p.run(input, nil)
+}
+
+func (p *Package) run(input object, trace *recording) (object, error) {
 	if err := p.Validate(); err != nil {
 		return nil, err
 	}
@@ -274,7 +280,14 @@ func (p *Package) Run(input object) (object, error) {
 	}
 	w := &p.Workflow
 	if p.Decision != nil {
+		at := time.Now()
 		pass, err := p.Decision.match(input)
+		if trace != nil {
+			trace.record("decision", "condition", at, err, nil)
+			if err == nil {
+				trace.Branch = fmt.Sprint(pass)
+			}
+		}
 		if err != nil {
 			return nil, err
 		}
@@ -286,9 +299,15 @@ func (p *Package) Run(input object) (object, error) {
 		}
 	}
 	e := engine.NewWorkflowEngine()
-	e.RegisterNodeExecutor(start, core.NewStartNode())
-	e.RegisterNodeExecutor(noop, core.NewNoOpNode())
-	e.RegisterNodeExecutor(projection.Type, projection.New())
+	register := func(kind string, node base.NodeExecutor) {
+		if trace != nil {
+			node = &recordedExecutor{NodeExecutor: node, trace: trace, workflow: w}
+		}
+		e.RegisterNodeExecutor(kind, node)
+	}
+	register(start, core.NewStartNode())
+	register(noop, core.NewNoOpNode())
+	register(projection.Type, projection.New())
 	res, err := e.ExecuteWorkflow(w, []model.DataItem{{JSON: input}})
 	if err != nil {
 		return nil, err

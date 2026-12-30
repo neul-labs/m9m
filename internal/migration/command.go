@@ -25,6 +25,9 @@ type Request struct {
 	Slot     string          `json:"slot,omitempty"`
 	Release  string          `json:"release,omitempty"`
 	Revision *int            `json:"revision,omitempty"`
+	Before   int64           `json:"before,omitempty"`
+	Key      string          `json:"key,omitempty"`
+	Outcome  string          `json:"outcome,omitempty"`
 }
 
 // The operator configures one trusted destination. An imported file cannot
@@ -39,6 +42,13 @@ func (req Request) remote() (any, error) {
 		return nil, errors.New("use a lowercase deployment name, e.g. leads")
 	}
 	body := object{"release": req.Release}
+	if req.Action == "traces" {
+		body["before"] = req.Before
+	}
+	if req.Action == "reconcile" {
+		body["key"] = req.Key
+		body["outcome"] = req.Outcome
+	}
 	if req.Revision != nil {
 		body["revision"] = *req.Revision
 	}
@@ -109,7 +119,14 @@ func (req Request) execute() (any, error) {
 		return object{"status": check.Status, "id": check.ID, "package": req.Package}, nil
 	case "run":
 		return req.Package.Run(req.Input)
-	case "apply", "status", "promote", "rollback", "pause", "rehearse", "targets":
+	case "validate":
+		if err := req.Package.Validate(); err != nil {
+			return nil, err
+		}
+		return req.Package, nil
+	case "inspect", "execute":
+		return req.Package.inspect(req.Input, req.Action == "inspect")
+	case "apply", "status", "promote", "rollback", "pause", "rehearse", "targets", "traces", "definition", "reconcile":
 		return req.remote()
 	default:
 		return nil, errors.New("unknown migration action")
@@ -142,13 +159,14 @@ func readFile(path string, stdin io.Reader) ([]byte, error) {
 
 // Command is shared by the full CLI and the small desktop sidecar.
 func Command() *cobra.Command {
-	var cases, input, slot, release string
+	var cases, input, slot, release, key, outcome string
+	var before int64
 	var index int
 	var revision int
 	var fromAPI bool
 	cmd := &cobra.Command{
 		Use: "migrate ACTION [file.json]", Short: "Assess, convert, replay and deploy n8n and Classic Zap exports",
-		Long: `Actions: vendors, scan, discover, convert, verify, run, targets, apply, status, rehearse, promote, pause, rollback, mcp.
+		Long: `Actions: vendors, scan, discover, convert, validate, verify, run, inspect, targets, apply, status, traces, definition, rehearse, promote, pause, rollback, reconcile, mcp.
 Use - for stdin. Scan accepts single or bulk exports. Convert selects a 1-based
 index. Verify and apply require --cases. Apply stages an inactive release.
 Promote, pause and rollback require --release and --slot.`,
@@ -170,6 +188,14 @@ Promote, pause and rollback require --release and --slot.`,
 				}
 			}
 			switch req.Action {
+			case "traces":
+				req.Before = before
+			case "reconcile":
+				req.Key, req.Outcome = key, outcome
+			case "validate":
+				if err := Decode(raw, &req.Package); err != nil {
+					return err
+				}
 			case "mcp":
 				return serveMCP(cmd.Context(), cmd.InOrStdin(), cmd.OutOrStdout())
 			case "acp":
@@ -209,12 +235,12 @@ Promote, pause and rollback require --release and --slot.`,
 					return errors.New("no convertible workflow at this index; run scan for details")
 				}
 				return json.NewEncoder(cmd.OutOrStdout()).Encode(reports[index-1].Package)
-			case "verify", "apply", "run":
+			case "verify", "apply", "run", "inspect":
 				if err := Decode(raw, &req.Package); err != nil {
 					return err
 				}
 				file, dst := cases, any(&req.Cases)
-				if req.Action == "run" {
+				if req.Action == "run" || req.Action == "inspect" {
 					file, dst = input, &req.Input
 				}
 				b, err := readFile(file, cmd.InOrStdin())
@@ -235,6 +261,9 @@ Promote, pause and rollback require --release and --slot.`,
 			if c, ok := result.(*Check); ok && c.Status != "verified" && args[0] != "bridge" {
 				return errors.New("replay mismatch")
 			}
+			if r, ok := result.(*recording); ok && r.Error != "" && args[0] == "inspect" {
+				return errors.New("local execution failed; see trace")
+			}
 			return nil
 		},
 	}
@@ -244,6 +273,9 @@ Promote, pause and rollback require --release and --slot.`,
 	cmd.Flags().StringVar(&cases, "cases", "", "JSON array of input and expected pairs")
 	cmd.Flags().StringVar(&input, "input", "", "JSON object to replay without delivery")
 	cmd.Flags().StringVar(&slot, "slot", "", "Platform deployment name")
+	cmd.Flags().Int64Var(&before, "before", 0, "load traces preceding this cursor")
+	cmd.Flags().StringVar(&key, "key", "", "event key to reconcile")
+	cmd.Flags().StringVar(&outcome, "outcome", "", "confirmed outcome: delivered or not-delivered")
 	cmd.Flags().StringVar(&release, "release", "", "release ID to promote or active ID to pause/roll back")
 	return cmd
 }

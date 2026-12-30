@@ -113,8 +113,9 @@ JSON as `export`, never a local file path. `index` is 1-based.
 {"mcpServers":{"m9m":{"command":"/absolute/path/to/m9m-migrate","args":["mcp"]}}}
 ```
 
-`M9M_MCP_ACCESS=read` adds configured n8n discovery and Platform inventory
-and status. `stage` adds rehearsal and staging. `operate` additionally allows
+`M9M_MCP_ACCESS=read` adds configured n8n discovery, Platform inventory,
+status and `migration_traces` (supply `slot` and optionally `before`).
+`stage` adds rehearsal and staging. `operate` additionally allows
 promotion, pause and rollback using `slot`, `release` and the observed
 `revision`. These scopes are cumulative. Standalone servers rely on the
 client's permissions; reserve remote scopes for trusted clients. Never put a
@@ -123,7 +124,9 @@ secret in a prompt, workflow, command argument or shared configuration.
 Studio's optional assistant uses OpenCode ACP v1 and a separate authenticated
 loopback MCP endpoint scoped to the session. Each remote m9m operation needs
 one-time approval. The agent can offer an inactive workflow for review with
-`migration_propose`. OpenCode retains its own provider and tool settings.
+`migration_propose`. Its `export` may be a supported source export or a complete
+inactive package. Applying a proposal edits the canvas; verify it independently.
+OpenCode retains its own provider and tool settings.
 The loopback endpoint is private to Studio; it is unsuitable for hosted clients.
 
 ## Stage and cut over
@@ -137,9 +140,21 @@ identifies a stable authenticated route. Confirm its destination with the operat
 ./m9m migrate targets
 ./m9m migrate status --slot leads
 ./m9m migrate rehearse --slot leads --release "$STAGED_ID" --input event.json
+./m9m migrate traces --slot leads
+./m9m migrate definition --slot leads --release "$STAGED_ID"
 ./m9m migrate promote --slot leads --release "$STAGED_ID" --revision "$REVISION"
 ./m9m migrate rollback --slot leads --release "$ACTIVE_ID"
 ```
+
+`inspect lead.json --input event.json` runs locally without delivery. Its JSON
+contains the final output and up to 1 MiB of intermediate samples. Treat it as
+private. Platform traces contain timing, node names and IDs, branch, event key,
+delivery and outcome metadata. Use opaque event keys. Request older pages with
+`--before` and the preceding page's `next` cursor. A release definition includes
+mapping literals; review it before sharing. For interrupted or uncertain runs,
+check the destination before using `reconcile --slot leads --release "$ID"
+--key "$EVENT" --outcome delivered` (or `not-delivered`). This records the
+confirmed result once and never retries the action.
 
 Use `staged` from apply and `active` and `revision` from status. A revision
 guards against stale routing decisions. `rehearse` runs a specific staged

@@ -87,13 +87,21 @@ func (a *approvals) ask(ctx context.Context, action string, args object) error {
 }
 
 func studioMCP(a *approvals) (object, func(), error) {
-	s := mcp.NewServer(mcp.WithName("m9m-studio"), mcp.WithVersion("0.3.0"))
+	s := mcp.NewServer(mcp.WithName("m9m-studio"), mcp.WithVersion("0.4.0"))
 	RegisterMCP(s, "operate", a.ask)
-	s.RegisterDefinition(mcp.Tool{Name: "migration_propose", Description: "Propose one sanitized export to open in Studio for user review. Does not stage or replace anything.", InputSchema: object{"type": "object", "required": []string{"export"}, "properties": object{"export": object{"type": "object"}}, "additionalProperties": false}}, func(ctx context.Context, args object) (*mcp.CallToolResult, error) {
+	s.RegisterDefinition(mcp.Tool{Name: "migration_propose", Description: `Create or edit a visual workflow for review. Pass a complete inactive version 1 package from the attached canvas (preserve connections), or a sanitized export such as {"format":"m9m.portable/v1","vendor":"Studio","name":"Lead","fields":{"contact":{"path":"name"}}}. No deployment or changes until reviewed.`, InputSchema: object{"type": "object", "required": []string{"export"}, "properties": object{"export": object{"type": "object"}}, "additionalProperties": false}}, func(ctx context.Context, args object) (*mcp.CallToolResult, error) {
 		source := obj(args["export"])
 		raw, err := json.Marshal(source)
 		if err != nil || len(raw) > 256<<10 {
 			return nil, errors.New("propose a single workflow under 256 KiB")
+		}
+		if source["workflow"] != nil {
+			var pkg Package
+			if Decode(raw, &pkg) != nil || pkg.Validate() != nil {
+				return nil, errors.New("expected a valid inactive package")
+			}
+			a.emit(object{"type": "proposal", "source": pkg, "name": pkg.Workflow.Name})
+			return mcp.SuccessContent("Canvas proposal ready for review."), nil
 		}
 		rows, err := Analyze(raw)
 		if err != nil || len(rows) != 1 || rows[0].Package == nil {
@@ -246,7 +254,7 @@ func serveACP(parent context.Context, in io.Reader, out io.Writer) error {
 		pending[seq] = method
 		send(object{"jsonrpc": "2.0", "id": seq, "method": method, "params": params})
 	}
-	call("initialize", object{"protocolVersion": 1, "clientCapabilities": object{}, "clientInfo": object{"name": "m9m-studio", "version": "0.3.0"}})
+	call("initialize", object{"protocolVersion": 1, "clientCapabilities": object{}, "clientInfo": object{"name": "m9m-studio", "version": "0.4.0"}})
 	client, agent := messages(ctx, in), messages(ctx, stdout)
 	timeout := time.NewTimer(60 * time.Second)
 	defer timeout.Stop()
