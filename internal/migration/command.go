@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"net/url"
 	"os"
+	"path/filepath"
 	"regexp"
 	"strings"
 	"time"
@@ -32,7 +33,7 @@ func (req Request) remote() (any, error) {
 	base := strings.TrimRight(os.Getenv("M9M_PLATFORM_URL"), "/")
 	token := os.Getenv("M9M_PLATFORM_TOKEN")
 	u, err := url.Parse(base)
-	if err != nil || u.Host == "" || u.User != nil || u.RawQuery != "" || u.Fragment != "" || (u.Scheme != "https" && !(u.Scheme == "http" && (u.Hostname() == "127.0.0.1" || u.Hostname() == "::1"))) || token == "" {
+	if err != nil || u.Hostname() == "" || u.User != nil || u.Path != "" || u.RawQuery != "" || u.ForceQuery || u.Fragment != "" || (u.Scheme != "https" && !(u.Scheme == "http" && (u.Hostname() == "127.0.0.1" || u.Hostname() == "::1"))) || token == "" {
 		return nil, errors.New("configure M9M_PLATFORM_URL (HTTPS or loopback) and M9M_PLATFORM_TOKEN")
 	}
 	if !regexp.MustCompile(`^[a-z][a-z0-9-]{0,47}$`).MatchString(req.Slot) {
@@ -53,9 +54,15 @@ func (req Request) remote() (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	request, err := http.NewRequest("POST", base+"/v1/deployments/"+req.Slot+"/"+req.Action, bytes.NewReader(data))
+	// The caller selects an allowlisted action and a slug. Only the operator
+	// supplies the origin, independently of either value and the workflow.
+	endpoint := url.URL{Scheme: u.Scheme, Host: u.Host, Path: "/v1/deployments/" + req.Slot + "/" + req.Action}
+	request, err := http.NewRequest("POST", endpoint.String(), bytes.NewReader(data))
 	if err != nil {
 		return nil, errors.New("invalid Platform URL")
+	}
+	if request.URL.Scheme != u.Scheme || request.URL.Host != u.Host || request.URL.Path != endpoint.Path {
+		return nil, errors.New("unexpected Platform destination")
 	}
 	request.Header.Set("Authorization", "Bearer "+token)
 	request.Header.Set("Content-Type", "application/json")
@@ -95,11 +102,16 @@ func readFile(path string, stdin io.Reader) ([]byte, error) {
 		return nil, errors.New("provide a JSON file")
 	}
 	if path != "-" {
-		f, err := os.Open(path)
+		// Only explicit CLI arguments reach this path. Keep resolution inside
+		// the chosen directory, including when the file is a symlink.
+		f, err := os.OpenInRoot(filepath.Dir(path), filepath.Base(path))
 		if err != nil {
 			return nil, err
 		}
 		defer f.Close()
+		if info, err := f.Stat(); err != nil || !info.Mode().IsRegular() {
+			return nil, errors.New("expected a regular JSON file or - for stdin")
+		}
 		stdin = f
 	}
 	raw, err := io.ReadAll(io.LimitReader(stdin, MaxBytes+1))

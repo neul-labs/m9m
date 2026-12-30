@@ -3,6 +3,8 @@ package migration
 import (
 	"bytes"
 	"encoding/json"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"testing"
 )
@@ -128,5 +130,28 @@ func TestCLIRejectsMismatch(t *testing.T) {
 	cmd.SetIn(bytes.NewReader(bytes.ReplaceAll(raw, []byte("referral"), []byte("other"))))
 	if err := cmd.Execute(); err == nil || !bytes.Contains(buf.Bytes(), []byte(`"mismatch"`)) {
 		t.Fatalf("%v %s", err, buf)
+	}
+}
+
+func TestPlatformOrigin(t *testing.T) {
+	t.Setenv("M9M_PLATFORM_TOKEN", "test")
+	for _, origin := range []string{"http://example.invalid", "https://example.invalid/path", "https://user@example.invalid", "https://example.invalid?key=x", "https://example.invalid#x"} {
+		t.Setenv("M9M_PLATFORM_URL", origin)
+		if _, err := (Request{Action: "status", Slot: "leads"}).execute(); err == nil {
+			t.Fatal(origin)
+		}
+	}
+	s := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/v1/deployments/leads/status" {
+			t.Errorf("unexpected path %q", r.URL.Path)
+		}
+		http.Redirect(w, r, "/other", http.StatusTemporaryRedirect)
+	}))
+	defer s.Close()
+	t.Setenv("M9M_PLATFORM_URL", s.URL)
+	for _, slot := range []string{"../other", "leads", "//other"} {
+		if _, err := (Request{Action: "status", Slot: slot}).execute(); err == nil {
+			t.Fatal("unexpected success")
+		}
 	}
 }
