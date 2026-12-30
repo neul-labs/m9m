@@ -13,6 +13,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"sync"
 	"time"
@@ -160,7 +161,36 @@ func writer(w io.Writer) func(object) {
 	return func(v object) { mu.Lock(); defer mu.Unlock(); _ = json.NewEncoder(w).Encode(v) }
 }
 
+// Accept only the operator's absolute path to the CLI. Never search the
+// workspace, run shell wrappers, or accept an executable from an ACP message.
+func openCodePath(path string) (string, error) {
+	invalid := errors.New("configure the absolute path to opencode or opencode-cli")
+	path = filepath.FromSlash(path)
+	if !filepath.IsAbs(path) || filepath.Clean(path) != path {
+		return "", invalid
+	}
+	name := filepath.Base(path)
+	if runtime.GOOS == "windows" {
+		if strings.HasPrefix(path, `\\`) || !strings.HasSuffix(strings.ToLower(name), ".exe") {
+			return "", invalid
+		}
+		name = strings.TrimSuffix(strings.ToLower(name), ".exe")
+	}
+	if name != "opencode" && name != "opencode-cli" {
+		return "", invalid
+	}
+	exe, err := exec.LookPath(path)
+	if err != nil || exe != path {
+		return "", invalid
+	}
+	return exe, nil
+}
+
 func serveACP(parent context.Context, in io.Reader, out io.Writer) error {
+	exe, err := openCodePath(os.Getenv("M9M_OPENCODE"))
+	if err != nil {
+		return err
+	}
 	ctx, stop := context.WithCancel(parent)
 	defer stop()
 	emit := writer(out)
@@ -171,10 +201,6 @@ func serveACP(parent context.Context, in io.Reader, out io.Writer) error {
 		return err
 	}
 	defer closeServer()
-	exe := os.Getenv("M9M_OPENCODE")
-	if !filepath.IsAbs(exe) {
-		return errors.New("configure an absolute OpenCode executable")
-	}
 	cwd := os.Getenv("M9M_ACP_CWD")
 	if cwd == "" {
 		cwd, err = os.MkdirTemp("", "m9m-studio-")
@@ -186,7 +212,7 @@ func serveACP(parent context.Context, in io.Reader, out io.Writer) error {
 	if !filepath.IsAbs(cwd) {
 		return errors.New("expected an absolute ACP directory")
 	}
-	cmd := exec.CommandContext(ctx, exe, "acp") // #nosec G204 -- operator-selected executable; no model arguments
+	cmd := exec.CommandContext(ctx, exe, "acp") // #nosec G204 G702 -- validated operator CLI path, fixed argument, no shell
 	hideAgentWindow(cmd)
 	cmd.Dir = cwd
 	for _, entry := range os.Environ() {

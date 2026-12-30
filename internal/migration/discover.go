@@ -62,12 +62,12 @@ func discover() ([]Report, error) {
 			return nil, errors.New("cannot reach n8n")
 		}
 		raw, readErr := io.ReadAll(io.LimitReader(resp.Body, int64(left+1)))
-		resp.Body.Close()
+		closeErr := resp.Body.Close()
 		if resp.StatusCode != http.StatusOK {
 			return nil, fmt.Errorf("n8n returned HTTP %d; check the origin, key and read permissions", resp.StatusCode)
 		}
 		left -= len(raw)
-		if readErr != nil || left < 0 {
+		if readErr != nil || closeErr != nil || left < 0 {
 			return nil, errors.New("incomplete n8n inventory; use smaller file exports")
 		}
 		var page struct {

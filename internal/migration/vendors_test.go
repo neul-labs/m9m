@@ -4,6 +4,9 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"os"
+	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -91,6 +94,29 @@ func TestMCPScopes(t *testing.T) {
 	lines := strings.Split(strings.TrimSpace(out.String()), "\n")
 	if len(lines) != 4 || !strings.Contains(lines[0], "2025-06-18") || !strings.Contains(lines[1], "zapier") || !strings.Contains(lines[2], `"isError":true`) || !strings.Contains(lines[3], `"error"`) {
 		t.Fatal(out.String())
+	}
+}
+
+func TestOpenCodePath(t *testing.T) {
+	dir := t.TempDir()
+	name := "opencode-cli"
+	if runtime.GOOS == "windows" {
+		name += ".exe"
+	}
+	good := filepath.Join(dir, name)
+	other := filepath.Join(dir, "other-"+name)
+	for _, file := range []string{good, other} {
+		if err := os.WriteFile(file, []byte("test fixture"), 0700); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if path, err := openCodePath(good); err != nil || path != good {
+		t.Fatalf("expected absolute CLI path: %v", err)
+	}
+	for _, path := range []string{"", name, other, good + " acp", good + ".cmd", filepath.Join(dir, "missing", name)} {
+		if _, err := openCodePath(path); err == nil {
+			t.Errorf("accepted %q", path)
+		}
 	}
 }
 
