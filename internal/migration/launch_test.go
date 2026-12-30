@@ -40,13 +40,15 @@ func TestSourcePagination(t *testing.T) {
 		if r.Method != "GET" || r.URL.Path != "/api/v1/workflows" || r.Header.Get("X-N8N-API-KEY") != "read-only" {
 			t.Error("wrong source request")
 		}
-		if r.URL.Query().Get("cursor") == "" {
-			json.NewEncoder(w).Encode(object{"data": []json.RawMessage{a}, "nextCursor": "a+b&x=2"})
-		} else {
+		page := object{"data": []json.RawMessage{a}, "nextCursor": "a+b&x=2"}
+		if r.URL.Query().Get("cursor") != "" {
 			if r.URL.Query().Get("cursor") != "a+b&x=2" {
 				t.Error("bad cursor")
 			}
-			json.NewEncoder(w).Encode(object{"data": []json.RawMessage{b}})
+			page = object{"data": []json.RawMessage{b}}
+		}
+		if err := json.NewEncoder(w).Encode(page); err != nil {
+			t.Error(err)
 		}
 	}))
 	defer s.Close()
@@ -55,6 +57,35 @@ func TestSourcePagination(t *testing.T) {
 	r, err := discover()
 	if err != nil || len(r) != 2 || r[1].SourceID != "example-qualify" {
 		t.Fatalf("%v %+v", err, r)
+	}
+}
+
+func TestDiscoveryRejectsPartialInventory(t *testing.T) {
+	for _, mode := range []string{"redirect", "repeated cursor", "invalid page"} {
+		t.Run(mode, func(t *testing.T) {
+			s := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				if r.URL.Path != "/api/v1/workflows" {
+					t.Error("followed a redirect")
+					return
+				}
+				switch mode {
+				case "redirect":
+					http.Redirect(w, r, "/different", http.StatusFound)
+				case "repeated cursor":
+					if err := json.NewEncoder(w).Encode(object{"data": []any{}, "nextCursor": "same"}); err != nil {
+						t.Error(err)
+					}
+				default:
+					w.WriteHeader(http.StatusOK)
+				}
+			}))
+			defer s.Close()
+			t.Setenv("M9M_N8N_URL", s.URL)
+			t.Setenv("M9M_N8N_API_KEY", "read-only")
+			if rows, err := discover(); err == nil || rows != nil {
+				t.Fatal("accepted an incomplete inventory")
+			}
+		})
 	}
 }
 
