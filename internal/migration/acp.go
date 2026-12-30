@@ -5,7 +5,6 @@ import (
 	"context"
 	"crypto/rand"
 	"crypto/subtle"
-	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"io"
@@ -30,7 +29,7 @@ type approvals struct {
 	active  bool
 }
 
-func nonce() string { var b [32]byte; rand.Read(b[:]); return hex.EncodeToString(b[:]) }
+func nonce() string { return rand.Text() + rand.Text() }
 func (a *approvals) answer(id string, allow bool) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
