@@ -22,12 +22,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
     `M9M_API_KEY_FILE`.
   - `--metrics-port` now listens on `--host` instead of all interfaces.
 
+- **The HTTP Request node fails on 4xx and 5xx responses**, as in n8n
+  ([#113](https://github.com/neul-labs/m9m/issues/113)). Before, they became normal output
+  items. Set `options.response.response.neverError` to `true` to keep getting an item with
+  the `statusCode`.
+
 ### Added
 - `m9m delete <workflow>` deletes a workflow by ID or name, after a confirmation or with
   `--force` ([#161](https://github.com/neul-labs/m9m/issues/161)).
 - The HTTP Request node uses n8n's `options.timeout`, in milliseconds. Without it, a request
   still ends after 30 seconds ([#112](https://github.com/neul-labs/m9m/issues/112)).
 - Secrets and other settings can be read from files with the `_FILE` convention ([#35](https://github.com/neul-labs/m9m/pull/35)).
+- n8n's Stop and Error node, `n8n-nodes-base.stopAndError` ([#96](https://github.com/neul-labs/m9m/issues/96)).
 - `m9m validate` detects circular connections ([#15](https://github.com/neul-labs/m9m/pull/15)) and reports read and parse errors as JSON with `-o json` ([#16](https://github.com/neul-labs/m9m/pull/16)).
 - The MCP server registers the workflow and execution resource handlers and matches URI templates ([#24](https://github.com/neul-labs/m9m/pull/24)); the MCP node tools' catalog is built from the engine ([#41](https://github.com/neul-labs/m9m/pull/41)).
 - Workflows and executions can be scoped to a workspace (`workspace_id`), with a stable embedding API under `pkg/`.
@@ -55,19 +61,34 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `404` ([#1](https://github.com/neul-labs/m9m/issues/1)).
 - SQLite and PostgreSQL storage create the `raw_data` table that the user store, and other
   key-value features, write to.
+- The MySQL and Postgres nodes return text and exact numbers as strings, not as base64
+  ([#114](https://github.com/neul-labs/m9m/issues/114)).
 - The persistent user store keeps password hashes, finds API keys by prefix, lists a
   user's keys, and no longer takes a read lock twice.
+- Comparing workflow versions notices changed parameter values, credentials, type versions
+  and disabled nodes, and lists the nodes in a stable order ([#155](https://github.com/neul-labs/m9m/issues/155)).
 - The web UI sends its session token on the live-update WebSocket and on the template,
   copilot and performance requests, ends the server session on sign-out, and shows
   sign-up only while the first account is still to be created.
 - The `deploy/` manifests started m9m with a `--mode` flag that does not exist; they now
   run `m9m serve`.
+- Renaming a tag to a name that is already in use no longer changes the stored tag
+  ([#157](https://github.com/neul-labs/m9m/issues/157)).
 - The CLI, the daemon and the MCP server register the same nodes ([#37](https://github.com/neul-labs/m9m/pull/37)).
+- `m9m serve` reads `M9M_PORT` and `M9M_HOST`, and `N8N_PORT` and `N8N_HOST` when those are not set, as the documentation says. `--port` and `--host` still win ([#132](https://github.com/neul-labs/m9m/issues/132)).
 - Records created in the same clock tick no longer share an ID ([#36](https://github.com/neul-labs/m9m/pull/36)).
+- `GET /api/v1/workflows/{id}/versions/compare` compares two versions instead of answering
+  "Version not found" ([#158](https://github.com/neul-labs/m9m/issues/158)).
+- The Postgres, MySQL and SQLite nodes return an error for operations they do not support (`insert`, `update`, `delete` and others) instead of passing the input through as if it had been written, and run `executeQuery` when no operation is given ([#116](https://github.com/neul-labs/m9m/issues/116)).
 - `m9m status` reports the real service state ([#18](https://github.com/neul-labs/m9m/pull/18)).
 - The MCP server reads a final request that has no trailing newline ([#23](https://github.com/neul-labs/m9m/pull/23)).
+- `m9m upgrade` finds the binary for your platform and shows how to check its SHA-256 sum
+  ([#159](https://github.com/neul-labs/m9m/issues/159)).
 - The HTTP Request node sends the body when the method is written in lower case, and with `DELETE` ([#110](https://github.com/neul-labs/m9m/issues/110)).
+- The Redis node runs its operation once for every input item instead of once per execution,
+  sets `pairedItem` to the input item index, and outputs one item per element for `keys` and `lrange` ([#171](https://github.com/neul-labs/m9m/issues/171)).
 - Expressions no longer return another item's value, and `uuid()`, `now()` and other changing values are evaluated every time ([#82](https://github.com/neul-labs/m9m/issues/82)).
+- `toFormat()` formats dates with Luxon's format tokens, such as `dd/MM/yyyy`, instead of ignoring most formats ([#84](https://github.com/neul-labs/m9m/issues/84)).
 
 ### Changed
 - Webhooks reject every request when authentication is enabled but no credential is configured, and workflow Webhook nodes now use their `httpBasicAuth` / `httpHeaderAuth` credential (n8n's `basicAuth` / `headerAuth`) ([#55](https://github.com/neul-labs/m9m/pull/55)).

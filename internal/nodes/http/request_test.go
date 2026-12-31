@@ -5,6 +5,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 	
 	"github.com/neul-labs/m9m/internal/model"
@@ -281,4 +282,90 @@ func TestHTTPRequestNodeSendsBodyForMethod(t *testing.T) {
 
 func TestHTTPRequestNodeImplementsNodeExecutor(t *testing.T) {
 	var _ base.NodeExecutor = (*HTTPRequestNode)(nil)
+}
+
+func TestHTTPRequestNodeResponseStatus(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/missing":
+			http.Error(w, "no such user", http.StatusNotFound)
+		case "/broken":
+			w.WriteHeader(http.StatusInternalServerError)
+		case "/long":
+			w.WriteHeader(http.StatusBadGateway)
+			if _, err := io.WriteString(w, strings.Repeat("é", 150)+"END"); err != nil {
+				t.Errorf("write long body: %v", err)
+			}
+		case "/moved":
+			http.Redirect(w, r, "/ok", http.StatusFound)
+		case "/unchanged":
+			w.WriteHeader(http.StatusNotModified)
+		default:
+			if _, err := io.WriteString(w, "fine"); err != nil {
+				t.Errorf("write body: %v", err)
+			}
+		}
+	}))
+	defer server.Close()
+
+	neverError := func(value interface{}) map[string]interface{} {
+		return map[string]interface{}{
+			"response": map[string]interface{}{
+				"response": map[string]interface{}{"neverError": value},
+			},
+		}
+	}
+
+	tests := []struct {
+		name       string
+		path       string
+		options    map[string]interface{}
+		wantStatus int      // status of the output item, 0 when an error is expected
+		wantError  []string // parts of the error message
+	}{
+		{"200 succeeds", "/ok", nil, 200, nil},
+		{"followed redirect succeeds", "/moved", nil, 200, nil},
+		{"304 succeeds", "/unchanged", nil, 304, nil},
+		{"404 fails", "/missing", nil, 0, []string{"404", "no such user"}},
+		{"500 without a body fails", "/broken", nil, 0, []string{"500"}},
+		{"long body is cut", "/long", nil, 0, []string{"502", strings.Repeat("é", 100) + "..."}},
+		{"404 fails with neverError off", "/missing", neverError(false), 0, []string{"404"}},
+		{"404 passes with neverError", "/missing", neverError(true), 404, nil},
+		{"404 passes with neverError from an expression", "/missing", neverError("={{ $json.ignore }}"), 404, nil},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			params := map[string]interface{}{
+				"url":                   server.URL + tt.path,
+				"allowInternalRequests": true,
+			}
+			if tt.options != nil {
+				params["options"] = tt.options
+			}
+			input := []model.DataItem{{JSON: map[string]interface{}{"ignore": true}}}
+
+			result, err := NewHTTPRequestNode().Execute(input, params)
+			if tt.wantError != nil {
+				if err == nil {
+					t.Fatalf("Expected an error, got %v", result)
+				}
+				for _, part := range tt.wantError {
+					if !strings.Contains(err.Error(), part) {
+						t.Errorf("Expected error to contain %q, got %q", part, err.Error())
+					}
+				}
+				if strings.Contains(err.Error(), "END") {
+					t.Errorf("Expected the body to be cut, got %q", err.Error())
+				}
+				return
+			}
+			if err != nil {
+				t.Fatalf("Expected no error, got %v", err)
+			}
+			if got := result[0].JSON["statusCode"]; got != tt.wantStatus {
+				t.Errorf("Expected statusCode %d, got %v", tt.wantStatus, got)
+			}
+		})
+	}
 }

@@ -8,6 +8,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/neul-labs/m9m/internal/expressions"
 	"github.com/neul-labs/m9m/internal/model"
@@ -25,6 +26,19 @@ var validIdentifierRegex = regexp.MustCompile(`^[a-zA-Z_][a-zA-Z0-9_]*$`)
 
 // maxIdentifierLength prevents excessively long identifiers
 const maxIdentifierLength = 128
+
+// sqlOperationExecuteQuery is the only operation the Postgres, MySQL and SQLite
+// nodes run, and the one they use when a workflow names none.
+const sqlOperationExecuteQuery = "executeQuery"
+
+// checkSQLOperation returns an error for an operation the node does not support,
+// so a workflow fails instead of reporting success without touching the database.
+func checkSQLOperation(nodeName, operation string) error {
+	if operation == "" || operation == sqlOperationExecuteQuery {
+		return nil
+	}
+	return fmt.Errorf("operation %q is not supported yet by the %s node", operation, nodeName)
+}
 
 // validateSQLIdentifier validates a SQL identifier (table/column name) to prevent SQL injection
 func validateSQLIdentifier(identifier string) error {
@@ -61,6 +75,18 @@ func quoteIdentifier(identifier, dbType string) string {
 	default:
 		return `"` + strings.ReplaceAll(identifier, `"`, `""`) + `"`
 	}
+}
+
+// normalizeSQLValue turns a scanned column value into one that is readable as JSON.
+//
+// The drivers return text columns, and exact numbers such as DECIMAL, as []byte, which
+// JSON encodes as base64. Exact numbers become strings, like in n8n, because a float
+// would lose digits. Bytes that aren't text, for example from a BLOB, stay as they are.
+func normalizeSQLValue(value interface{}) interface{} {
+	if raw, ok := value.([]byte); ok && utf8.Valid(raw) {
+		return string(raw)
+	}
+	return value
 }
 
 // SQLConnectorNode provides database connectivity for SQL databases
