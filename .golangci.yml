@@ -1,6 +1,13 @@
 version: "2"
 
 linters:
+  settings:
+    staticcheck:
+      # golangci-lint v1 ran only the staticcheck (SA) and gosimple (S1)
+      # analyzers by default; v2 folds stylecheck and quickfix in as well.
+      checks:
+        - "SA*"
+        - "S1*"
   exclusions:
     # Keep golangci-lint v1's default exclusions (unchecked Close, Setenv,
     # fmt.Fprint* and similar calls) now that CI runs golangci-lint v2.
