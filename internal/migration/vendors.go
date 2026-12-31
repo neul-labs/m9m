@@ -20,7 +20,7 @@ var vendors = map[string]string{
 	"logic-apps":     "Azure Logic Apps workflow definition: Request, Compose, Response and HTTP POST",
 	"node-red":       "Node-RED single flow: HTTP In, payload Change and HTTP Response",
 	"step-functions": "AWS Step Functions ASL: linear Pass parameters and Succeed",
-	"activepieces":   "Activepieces flow: catch webhook and HTTP POST",
+	"activepieces":   "Activepieces flow: catch webhook then HTTP POST or one supported connector action; rebind the destination",
 	"portable":       "m9m.portable/v1: manually normalize other vendors to scalar mappings, optional filter and delivery",
 }
 
@@ -286,6 +286,9 @@ func (r *Report) pieces(trigger object) {
 	conf := obj(action["settings"])
 	input := obj(conf["input"])
 	r.Steps = append(r.Steps, text(action["name"])+" · "+text(conf["actionName"]))
+	if r.pieceDelivery(action, conf, input) {
+		return
+	}
 	body := obj(input["body"])
 	if action["nextAction"] != nil || action["skip"] == true || conf["pieceName"] != "@activepieces/piece-http" || conf["actionName"] != "send_request" ||
 		!strings.EqualFold(text(input["method"]), "post") || !fixedURL(input["url"]) || !only(input, "method", "url", "body", "body_type", "headers", "queryParams", "authType") ||
@@ -295,12 +298,7 @@ func (r *Report) pieces(trigger object) {
 		return
 	}
 	r.Package.Delivery = "post"
-	r.mapValues(obj(body["data"]), func(s string) object {
-		if !strings.HasPrefix(s, "{{trigger.") || !strings.HasSuffix(s, "}}") {
-			return nil
-		}
-		return pathField(strings.TrimSuffix(strings.TrimPrefix(s, "{{trigger."), "}}"))
-	})
+	r.mapValues(obj(body["data"]), pieceField)
 }
 
 var triggerBody = regexp.MustCompile(`^@triggerBody\(\)((?:\??\['[A-Za-z_][A-Za-z0-9_-]*'\])+)$`)

@@ -62,7 +62,7 @@ perform external actions. No request responses are compared.
 | Microsoft Power Automate / Azure Logic Apps | Extract the JSON definition from the export. One Request and one Compose, plain Response or fixed HTTP POST. Replay the body for `@triggerBody()?['name']`. |
 | AWS Step Functions | Amazon States Language JSON with linear `Pass` parameters, `$.path` references, root paths, `End` or `Succeed` |
 | Node-RED | One enabled HTTP POST flow exported as a JSON array. Change sets `msg.payload` to a flat JSON literal or selects a nested payload object, then HTTP Response. Replay the body. |
-| Activepieces | Catch Webhook followed by one HTTP JSON POST with `{{trigger.name}}` mappings |
+| Activepieces | Catch Webhook followed by one HTTP JSON POST or one listed connector action with `{{trigger.name}}` mappings |
 | Other vendors | Manually map captured events to `m9m.portable/v1` as shown below. Native exports require a matching adapter. |
 | Fields | Scalar literals, whole-field references and message interpolation such as `=Hello {{ $json.body.name }}` or `Hello {{1__body__name}}`. Whole-field values retain JSON types. No arbitrary JavaScript. |
 
@@ -101,11 +101,31 @@ This verifies the supplied mapping against independent cases. It cannot prove
 that a manual translation accounts for every original action, retry or branch.
 Do not cut over workflows with unaccounted behavior.
 
+## Experimental connector deliveries
+
+Use `migration_connectors` or send `{"action":"connectors"}` to `m9m-migrate bridge`
+to list the [pinned action contracts](../internal/migration/connectors.json).
+Use the key as `delivery`. End with `m9m.project`, `keep: false`, and only
+the listed text fields. The required fields must resolve to nonblank strings.
+Configure the account and fixed destination IDs separately on Platform.
+Local replay verifies the outgoing payload only. Test real delivery with
+a dedicated account before switching traffic.
+
+For example, `github.issue.create` accepts `title` and optionally `description`.
+The importer recognizes selected n8n GitHub `issue/create` nodes (fixed owner
+and repository), Classic Zap `GitHubAPI/create_issue` steps (fixed `repo`),
+and Activepieces `github_create_issue`. Both n8n and Zap use `body` for
+the description. Dynamic destinations and extra action options need review.
+Activepieces imports support one terminal action with default error handling,
+simple literals or whole trigger references and a matching version if specified.
+Slack requires `sendAsBot: true`. Verify the new account, target, and notification
+behavior explicitly. Package code and vendor credentials stay outside Go.
+
 ## MCP and OpenCode ACP
 
 Start a stdio MCP server using `m9m migrate mcp` or `m9m-migrate mcp`. The
 standalone `mcp-server` also registers the migration tools. For the small
-server the default scope exposes `migration_vendors`, `migration_scan`,
+server the default scope exposes `migration_vendors`, `migration_connectors`, `migration_scan`,
 `migration_convert`, `migration_run` and `migration_verify`. Pass sanitized
 JSON as `export`, never a local file path. `index` is 1-based.
 

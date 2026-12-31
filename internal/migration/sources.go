@@ -157,7 +157,7 @@ func (r *Report) n8n(w object, nodes []any) {
 		if n["parameters"] != nil && params == nil {
 			r.issue(head, "expected a parameters object")
 		}
-		if !emptyOptions(n["credentials"]) && n["type"] != "n8n-nodes-base.slack" && n["type"] != "n8n-nodes-base.googleSheets" && n["type"] != "n8n-nodes-base.discord" {
+		if !emptyOptions(n["credentials"]) && n["type"] != "n8n-nodes-base.slack" && n["type"] != "n8n-nodes-base.googleSheets" && n["type"] != "n8n-nodes-base.discord" && n["type"] != "n8n-nodes-base.github" {
 			r.issue(head, "remove source credentials and bind a destination on Platform")
 		}
 		switch n["type"] {
@@ -222,6 +222,13 @@ func (r *Report) n8n(w object, nodes []any) {
 			}
 		case "n8n-nodes-base.set":
 			r.set(&node, params)
+		case "n8n-nodes-base.github":
+			if next[head] != "" || params["resource"] != "issue" || params["operation"] != "create" ||
+				!only(params, "authentication", "resource", "operation", "owner", "repository", "title", "body", "additionalFields") ||
+				!emptyOptions(params["additionalFields"]) || !fixedID(params["owner"]) || !fixedID(params["repository"]) {
+				r.issue(head, "use a final GitHub create issue with a fixed owner/repository and plain title and body")
+			}
+			r.githubIssue(&node, params, "")
 		case "n8n-nodes-base.googleSheets":
 			columns := obj(params["columns"])
 			if next[head] != "" || params["operation"] != "append" || (params["resource"] != nil && params["resource"] != "sheet") ||
@@ -453,6 +460,13 @@ func (r *Report) zap(nodes object) {
 		} else {
 			data := object{}
 			switch {
+			case app == "GitHubAPI" && action == "create_issue":
+				if children[id] != "" || !only(p, "repo", "title", "body") || !fixedID(p["repo"]) {
+					r.issue(name, "use a final GitHub create issue with a fixed repository and plain title and body")
+				}
+				r.githubIssue(&n, p, trigger)
+				r.add(n)
+				continue
 			case app == "WebHookAPI" && (action == "post" || action == "post_v2"):
 				r.Package.Delivery = "post"
 				if !only(p, "url", "payload_type", "data") || p["payload_type"] != "json" || !fixedURL(p["url"]) {

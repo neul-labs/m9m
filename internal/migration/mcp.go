@@ -20,6 +20,7 @@ type toolSpec struct {
 }
 
 var specs = []toolSpec{
+	{"connectors", "List experimental terminal actions by delivery ID. Map only required fields and optional text fields with keep:false. Platform binds targets and auth separately. Local replay never sends.", "", 0},
 	{"vendors", "List supported workflow export formats and their conversion limits.", "", 0},
 	{"scan", "Assess sanitized JSON exports. Lists blockers and inactive packages. No file paths or URLs.", "export", 0},
 	{"convert", "Convert one workflow from an export, using a 1-based index. Returns an inactive package.", "export index", 0},

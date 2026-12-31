@@ -227,7 +227,11 @@ func (p *Package) Validate() error {
 	if strings.TrimSpace(w.Name) == "" || len(w.Name) > 255 {
 		return errors.New("set a workflow name of up to 255 bytes")
 	}
-	if p.Delivery != "return" && p.Delivery != "post" && p.Delivery != "slack" && p.Delivery != "sheets" && p.Delivery != "discord" {
+	if c, ok := connectors[p.Delivery]; ok {
+		if err := c.validateMapping(w.Nodes[len(w.Nodes)-1].Parameters); err != nil {
+			return err
+		}
+	} else if p.Delivery != "return" && p.Delivery != "post" && p.Delivery != "slack" && p.Delivery != "sheets" && p.Delivery != "discord" {
 		return errors.New("unsupported delivery")
 	}
 	if p.Delivery != "return" && w.Nodes[len(w.Nodes)-1].Type != projection.Type {
@@ -323,6 +327,11 @@ func (p *Package) run(input object, trace *recording) (object, error) {
 	}
 	if p.Delivery == "discord" && (len(res.Data[0].JSON) != 1 || text(res.Data[0].JSON["content"]) == "") {
 		return nil, errors.New("Discord requires one non-empty content field")
+	}
+	if c, ok := connectors[p.Delivery]; ok {
+		if err := c.check(res.Data[0].JSON, false); err != nil {
+			return nil, err
+		}
 	}
 	return res.Data[0].JSON, nil
 }

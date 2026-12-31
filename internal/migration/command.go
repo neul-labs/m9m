@@ -105,6 +105,8 @@ func (req Request) execute() (any, error) {
 	switch req.Action {
 	case "vendors":
 		return vendors, nil
+	case "connectors":
+		return connectors, nil
 	case "discover":
 		return discover()
 	case "scan", "analyze":

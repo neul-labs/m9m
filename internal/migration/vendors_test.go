@@ -68,7 +68,7 @@ func TestBlockedVendors(t *testing.T) {
 }
 
 func TestMCPScopes(t *testing.T) {
-	for access, count := range map[string]int{"": 5, "unknown": 5, "read": 9, "stage": 11, "operate": 14} {
+	for access, count := range map[string]int{"": 6, "unknown": 6, "read": 10, "stage": 12, "operate": 15} {
 		server := mcp.NewServer()
 		RegisterMCP(server, access, nil)
 		list := server.HandleRequest(context.Background(), &mcp.Request{Method: "tools/list"}).Result.(mcp.ListToolsResult)
