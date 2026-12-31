@@ -29,7 +29,7 @@ func newDateTime(vm *goja.Runtime, t time.Time) goja.Value {
 	_ = dt.Set("toFormat", func(call goja.FunctionCall) goja.Value {
 		formatted, err := formatLuxon(t, call.Argument(0).String())
 		if err != nil {
-			panic(vm.NewTypeError(err.Error()))
+			panic(vm.NewTypeError("toFormat " + err.Error()))
 		}
 		return vm.ToValue(formatted)
 	})
