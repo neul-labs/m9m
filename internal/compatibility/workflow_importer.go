@@ -1,6 +1,7 @@
 package compatibility
 
 import (
+	"bytes"
 	"encoding/json"
 	"fmt"
 	"strings"
@@ -71,7 +72,9 @@ type N8nCredentialRef struct {
 }
 
 // UnmarshalJSON accepts either n8n's {"id": ..., "name": ...} object or a bare
-// credential name string.
+// credential name string. A numeric id is kept digit for digit: it is decoded
+// with UseNumber, because decoding into interface{} turns it into a float64 and
+// a large id such as 9007199254740993 would come back as ...992.
 func (c *N8nCredentialRef) UnmarshalJSON(data []byte) error {
 	var name string
 	if err := json.Unmarshal(data, &name); err == nil {
@@ -79,11 +82,14 @@ func (c *N8nCredentialRef) UnmarshalJSON(data []byte) error {
 		return nil
 	}
 
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.UseNumber()
+
 	var obj struct {
 		ID   interface{} `json:"id"`
 		Name string      `json:"name"`
 	}
-	if err := json.Unmarshal(data, &obj); err != nil {
+	if err := decoder.Decode(&obj); err != nil {
 		return err
 	}
 
@@ -92,13 +98,16 @@ func (c *N8nCredentialRef) UnmarshalJSON(data []byte) error {
 }
 
 // credentialIDString renders a credential id from an n8n export. n8n uses
-// strings, but older workflows carry numbers.
+// strings, but older workflows carry numbers, which arrive here as json.Number
+// so their digits survive unchanged.
 func credentialIDString(id interface{}) string {
 	switch v := id.(type) {
 	case nil:
 		return ""
 	case string:
 		return v
+	case json.Number:
+		return v.String()
 	case float64:
 		return fmt.Sprint(v)
 	default:

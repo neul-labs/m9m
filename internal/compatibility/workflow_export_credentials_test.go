@@ -136,6 +136,51 @@ func TestImportKeepsAcceptingStringCredentials(t *testing.T) {
 	assert.Equal(t, map[string]interface{}{"name": "My Slack"}, credentials["slackApi"])
 }
 
+// TestImportExportRoundTripKeepsNumericCredentialID checks that a credential
+// id n8n wrote as an unquoted number keeps its exact digits through an import
+// and export. Decoding the id into interface{} makes it a float64, which cannot
+// hold 9007199254740993, so it used to come back out as 9007199254740992.
+func TestImportExportRoundTripKeepsNumericCredentialID(t *testing.T) {
+	importer := NewN8nWorkflowImporter()
+
+	n8nWorkflow := []byte(`{
+		"id": "numeric-credential-id",
+		"name": "Numeric credential id",
+		"nodes": [{
+			"id": "n1",
+			"name": "Slack",
+			"type": "n8n-nodes-base.slack",
+			"typeVersion": 1,
+			"position": [0, 0],
+			"parameters": {},
+			"credentials": {"slackApi": {"id": 9007199254740993, "name": "My Slack"}}
+		}],
+		"connections": {}
+	}`)
+
+	result, err := importer.ImportWorkflow(n8nWorkflow)
+	require.NoError(t, err)
+	require.Len(t, result.Workflow.Nodes, 1)
+
+	credential, ok := result.Workflow.Nodes[0].Credentials["slackApi"]
+	require.True(t, ok)
+	assert.Equal(t, "9007199254740993", credential.ID)
+	assert.Equal(t, "My Slack", credential.Name)
+
+	exported, err := importer.ExportWorkflow(result.Workflow)
+	require.NoError(t, err)
+
+	var parsed map[string]interface{}
+	require.NoError(t, json.Unmarshal(exported, &parsed))
+
+	nodes := parsed["nodes"].([]interface{})
+	credentials := nodes[0].(map[string]interface{})["credentials"].(map[string]interface{})
+	assert.Equal(t, map[string]interface{}{
+		"id":   "9007199254740993",
+		"name": "My Slack",
+	}, credentials["slackApi"])
+}
+
 // TestImportExportRoundTripKeepsCredentialsAndConnections imports a small n8n
 // workflow, exports it again and checks the credentials and connections come
 // back unchanged.
