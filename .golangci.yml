@@ -1,0 +1,8 @@
+version: "2"
+
+linters:
+  exclusions:
+    # Keep golangci-lint v1's default exclusions (unchecked Close, Setenv,
+    # fmt.Fprint* and similar calls) now that CI runs golangci-lint v2.
+    presets:
+      - std-error-handling
