@@ -686,7 +686,9 @@ func TestBulkhead_RejectsOverCapacity(t *testing.T) {
 
 	// Drain waitErrCh to prevent goroutine leak
 	for i := 0; i < 2; i++ {
-		<-waitErrCh
+		if err := <-waitErrCh; err != nil {
+			t.Logf("queued call returned: %v", err)
+		}
 	}
 }
 
