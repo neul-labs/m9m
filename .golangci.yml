@@ -13,3 +13,12 @@ linters:
     # fmt.Fprint* and similar calls) now that CI runs golangci-lint v2.
     presets:
       - std-error-handling
+    rules:
+      # Deprecations surfaced by the Go module bumps; migrating to
+      # aws-sdk-go-v2 and the newer GCP credential options is separate work.
+      - linters:
+          - staticcheck
+        text: "SA1019: github.com/aws/aws-sdk-go/"
+      - linters:
+          - staticcheck
+        text: "SA1019: google.golang.org/api/option.WithCredentials(File|JSON) is deprecated"
