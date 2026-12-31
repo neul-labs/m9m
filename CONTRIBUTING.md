@@ -69,6 +69,12 @@ go test -run '^$' -bench . -count 10 ./internal/expressions/ ./internal/engine/ 
 benchstat old.txt new.txt
 ```
 
+Both revisions need the same benchmark files. If your branch adds or changes a benchmark, copy its file over right after `git switch main`, so that both sides run the same code:
+
+```bash
+git checkout my-branch -- internal/engine/bench_test.go
+```
+
 ## Documentation
 
 - Update the README or docs site (`documentation/`) when public behavior changes.
