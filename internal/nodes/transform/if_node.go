@@ -73,6 +73,29 @@ func (n *IfNode) Execute(inputData []model.DataItem, nodeParams map[string]inter
 	return trueItems, nil
 }
 
+// ExecuteMultiOutput splits the input into n8n's two IF outputs: items that
+// pass the conditions go to output 0 ("true"), the rest to output 1
+// ("false").
+func (n *IfNode) ExecuteMultiOutput(inputData []model.DataItem, nodeParams map[string]interface{}) ([][]model.DataItem, error) {
+	trueItems, falseItems := []model.DataItem{}, []model.DataItem{}
+	if len(inputData) == 0 {
+		return [][]model.DataItem{trueItems, falseItems}, nil
+	}
+	conditionsArr, ok := nodeParams["conditions"].([]interface{})
+	if !ok {
+		return nil, n.CreateError("conditions must be an array", nil)
+	}
+	combiner := n.GetStringParameter(nodeParams, "combiner", "and")
+	for _, item := range inputData {
+		if EvaluateConditions(item, conditionsArr, combiner) {
+			trueItems = append(trueItems, item)
+		} else {
+			falseItems = append(falseItems, item)
+		}
+	}
+	return [][]model.DataItem{trueItems, falseItems}, nil
+}
+
 // ValidateParameters validates IF node parameters.
 func (n *IfNode) ValidateParameters(params map[string]interface{}) error {
 	if params == nil {

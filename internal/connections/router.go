@@ -70,6 +70,34 @@ func (r *connectionRouterImpl) RouteData(sourceNode string, workflow *model.Work
 	return routedData, nil
 }
 
+// RouteOutputs routes the outputs of a multi-output node: outputs[i] goes
+// only to the nodes connected to output i (connections.Main[i]). Outputs
+// with no connections, and connections with no matching output, carry
+// nothing. A target connected to several outputs receives each of them.
+func RouteOutputs(sourceNode string, workflow *model.Workflow, outputs [][]model.DataItem) (map[string][]model.DataItem, error) {
+	if workflow == nil {
+		return nil, fmt.Errorf("workflow cannot be nil")
+	}
+	routed := make(map[string][]model.DataItem)
+	conns, ok := workflow.Connections[sourceNode]
+	if !ok {
+		return routed, nil
+	}
+	for outputIndex, targets := range conns.Main {
+		if outputIndex >= len(outputs) {
+			break
+		}
+		for _, target := range targets {
+			items := outputs[outputIndex]
+			if len(items) == 0 {
+				continue
+			}
+			routed[target.Node] = append(routed[target.Node], items...)
+		}
+	}
+	return routed, nil
+}
+
 // GetConnections returns the connections for a specific node
 func (r *connectionRouterImpl) GetConnections(nodeName string, workflow *model.Workflow) *model.Connections {
 	if workflow == nil || workflow.Connections == nil {

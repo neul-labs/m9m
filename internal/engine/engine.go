@@ -239,20 +239,42 @@ func (e *workflowEngineImpl) ExecuteWorkflowWithContext(ctx context.Context, wor
 			}
 		}
 
-		// Execute the node, passing the input data and node parameters
-		outputData, err := e.executeNodeWithContext(ctx, executor, inputDataForNode, finalNodeParams)
-		if err != nil {
-			return &ExecutionResult{
-				Data:  nil,
-				Error: fmt.Errorf("error executing node %s: %w", node.Name, err),
-			}, nil // Return as result.Error, not as function error
+		// Execute the node, passing the input data and node parameters.
+		// Multi-output nodes (IF, Switch) send each output only to the
+		// nodes connected to that output index.
+		var outputData []model.DataItem
+		var routedData map[string][]model.DataItem
+		if multi, ok := executor.(base.MultiOutputNodeExecutor); ok {
+			outputs, err := e.executeMultiOutputWithContext(ctx, multi, inputDataForNode, finalNodeParams)
+			if err != nil {
+				return &ExecutionResult{
+					Data:  nil,
+					Error: fmt.Errorf("error executing node %s: %w", node.Name, err),
+				}, nil
+			}
+			for _, out := range outputs {
+				outputData = append(outputData, out...)
+			}
+			nodeResults[nodeName] = outputData
+			routedData, err = connections.RouteOutputs(nodeName, workflow, outputs)
+			if err != nil {
+				return nil, fmt.Errorf("error routing data from node %s: %w", node.Name, err)
+			}
+		} else {
+			outputData, err = e.executeNodeWithContext(ctx, executor, inputDataForNode, finalNodeParams)
+			if err != nil {
+				return &ExecutionResult{
+					Data:  nil,
+					Error: fmt.Errorf("error executing node %s: %w", node.Name, err),
+				}, nil // Return as result.Error, not as function error
+			}
+
+			// Store output data for this node
+			nodeResults[nodeName] = outputData
+
+			// Route data to connected nodes
+			routedData, err = e.connectionRouter.RouteData(nodeName, workflow, outputData)
 		}
-
-		// Store output data for this node
-		nodeResults[nodeName] = outputData
-
-		// Route data to connected nodes
-		routedData, err := e.connectionRouter.RouteData(nodeName, workflow, outputData)
 		if err != nil {
 			return nil, fmt.Errorf("error routing data from node %s: %w", node.Name, err)
 		}
@@ -309,6 +331,32 @@ func (e *workflowEngineImpl) executeNodeWithContext(
 		return nil, ctx.Err()
 	case result := <-resultChan:
 		return result.output, result.err
+	}
+}
+
+func (e *workflowEngineImpl) executeMultiOutputWithContext(
+	ctx context.Context,
+	executor base.MultiOutputNodeExecutor,
+	inputData []model.DataItem,
+	nodeParams map[string]interface{},
+) ([][]model.DataItem, error) {
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	type result struct {
+		outputs [][]model.DataItem
+		err     error
+	}
+	ch := make(chan result, 1)
+	go func() {
+		outputs, err := executor.ExecuteMultiOutput(inputData, nodeParams)
+		ch <- result{outputs: outputs, err: err}
+	}()
+	select {
+	case <-ctx.Done():
+		return nil, ctx.Err()
+	case r := <-ch:
+		return r.outputs, r.err
 	}
 }
 

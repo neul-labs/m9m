@@ -115,6 +115,55 @@ func (s *SwitchNode) Execute(inputData []model.DataItem, nodeParams map[string]i
 	return outputData, nil
 }
 
+// ExecuteMultiOutput routes each item to the output of the rule it matches:
+// rule i is output i. With stopAfterFirstMatch unset, an item goes to every
+// matching output. With fallbackToLast, unmatched items go to an extra
+// output after the rules; otherwise they are dropped.
+func (s *SwitchNode) ExecuteMultiOutput(inputData []model.DataItem, nodeParams map[string]interface{}) ([][]model.DataItem, error) {
+	rules, ok := nodeParams["rules"].([]interface{})
+	if !ok || len(rules) == 0 {
+		return nil, fmt.Errorf("switch rules are required")
+	}
+	stopAfterFirstMatch, _ := nodeParams["stopAfterFirstMatch"].(bool)
+	fallbackToLast, _ := nodeParams["fallbackToLast"].(bool)
+
+	outputs := make([][]model.DataItem, len(rules)+1)
+	for i := range outputs {
+		outputs[i] = []model.DataItem{}
+	}
+	for _, item := range inputData {
+		context := &expressions.ExpressionContext{
+			ActiveNodeName:      "Switch",
+			Mode:                expressions.ModeManual,
+			ConnectionInputData: []model.DataItem{item},
+			Workflow:            &model.Workflow{Name: "Switch Processing"},
+			AdditionalKeys:      &expressions.AdditionalKeys{ExecutionId: "switch-processing"},
+		}
+		matched := false
+		for ruleIndex, rule := range rules {
+			ruleMap, ok := rule.(map[string]interface{})
+			if !ok {
+				continue
+			}
+			matches, err := s.evaluateRule(ruleMap, context)
+			if err != nil {
+				return nil, fmt.Errorf("error evaluating rule %d: %w", ruleIndex, err)
+			}
+			if matches {
+				outputs[ruleIndex] = append(outputs[ruleIndex], item)
+				matched = true
+				if stopAfterFirstMatch {
+					break
+				}
+			}
+		}
+		if !matched && fallbackToLast {
+			outputs[len(rules)] = append(outputs[len(rules)], item)
+		}
+	}
+	return outputs, nil
+}
+
 // evaluateRule evaluates a single switch rule
 func (s *SwitchNode) evaluateRule(rule map[string]interface{}, context *expressions.ExpressionContext) (bool, error) {
 	// Get rule properties
