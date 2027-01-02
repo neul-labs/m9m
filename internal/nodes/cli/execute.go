@@ -12,6 +12,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/neul-labs/m9m/internal/expressions"
 	"github.com/neul-labs/m9m/internal/model"
 	"github.com/neul-labs/m9m/internal/nodes/base"
 	"github.com/neul-labs/m9m/internal/sandbox"
@@ -75,7 +76,8 @@ func validateCommandSafety(command string) error {
 // ExecuteNode executes CLI commands with optional sandboxing
 type ExecuteNode struct {
 	*base.BaseNode
-	factory sandbox.SandboxFactory
+	factory   sandbox.SandboxFactory
+	evaluator *expressions.GojaExpressionEvaluator
 }
 
 // NewExecuteNode creates a new CLI execute node
@@ -86,7 +88,8 @@ func NewExecuteNode() *ExecuteNode {
 			Description: "Execute CLI commands with optional sandboxing",
 			Category:    "cli",
 		}),
-		factory: sandbox.NewFactory(),
+		factory:   sandbox.NewFactory(),
+		evaluator: expressions.NewGojaExpressionEvaluator(expressions.DefaultEvaluatorConfig()),
 	}
 }
 
@@ -160,7 +163,79 @@ func (n *ExecuteNode) ExecuteWithContext(ctx context.Context, inputData []model.
 	return n.executeWithContext(ctx, inputData, nodeParams)
 }
 
+// expressionParams are the parameters evaluated per item.
+var expressionParams = []string{"command", "args", "env", "workDir", "additionalMounts"}
+
 func (n *ExecuteNode) executeWithContext(ctx context.Context, inputData []model.DataItem, nodeParams map[string]interface{}) ([]model.DataItem, error) {
+	usesExpressions := false
+	for _, key := range expressionParams {
+		if base.HasExpression(nodeParams[key]) {
+			usesExpressions = true
+			break
+		}
+	}
+	if !usesExpressions || len(inputData) == 0 {
+		return n.executeOnce(ctx, inputData, nodeParams)
+	}
+
+	// SECURITY: in shell mode the command string is not escaped, so item
+	// data must not be interpolated into it. Item data can still be passed
+	// through args, which are escaped.
+	if n.GetBoolParameter(nodeParams, "shell", false) && base.HasExpression(nodeParams["command"]) {
+		return nil, fmt.Errorf("expressions in command are not allowed when shell is true; pass item data through args instead")
+	}
+
+	// With expressions, run the command once per input item, as n8n does,
+	// with that item's values.
+	var results []model.DataItem
+	for i := range inputData {
+		params := make(map[string]interface{}, len(nodeParams))
+		for k, v := range nodeParams {
+			params[k] = v
+		}
+		exprCtx := base.ItemExpressionContext("CLI Execute", inputData, i)
+		for _, key := range expressionParams {
+			if v, ok := nodeParams[key]; ok {
+				resolved, err := base.ResolveValue(n.evaluator, v, exprCtx)
+				if err != nil {
+					return nil, fmt.Errorf("failed to evaluate %s for item %d: %w", key, i, err)
+				}
+				params[key] = stringifyResolved(resolved)
+			}
+		}
+		out, err := n.executeOnce(ctx, inputData[i:i+1], params)
+		if err != nil {
+			return nil, fmt.Errorf("item %d: %w", i, err)
+		}
+		results = append(results, out...)
+	}
+	return results, nil
+}
+
+// stringifyResolved turns evaluated scalars inside args/env into strings,
+// since commands only take strings (e.g. {{ $json.count }} gives a number).
+func stringifyResolved(v interface{}) interface{} {
+	switch t := v.(type) {
+	case []interface{}:
+		out := make([]interface{}, len(t))
+		for i, item := range t {
+			out[i] = stringifyResolved(item)
+		}
+		return out
+	case map[string]interface{}:
+		out := make(map[string]interface{}, len(t))
+		for k, item := range t {
+			out[k] = stringifyResolved(item)
+		}
+		return out
+	case string, bool, nil:
+		return t
+	default:
+		return fmt.Sprint(t)
+	}
+}
+
+func (n *ExecuteNode) executeOnce(ctx context.Context, inputData []model.DataItem, nodeParams map[string]interface{}) ([]model.DataItem, error) {
 	if err := n.ValidateParameters(nodeParams); err != nil {
 		return nil, err
 	}
