@@ -55,6 +55,7 @@ func RegisterAll(eng engine.WorkflowEngine) {
 	register(trigger.NewWebhookNode(), "n8n-nodes-base.webhook")
 
 	// Timer/Schedule nodes
+	register(timer.NewScheduleTriggerNode(), "n8n-nodes-base.scheduleTrigger")
 	register(timer.NewCronNode(), "n8n-nodes-base.cron")
 
 	// Code execution nodes

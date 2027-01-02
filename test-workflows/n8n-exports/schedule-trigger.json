@@ -1,0 +1,64 @@
+{
+  "name": "Weekday morning digest",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "weeks",
+              "triggerAtDay": [1, 2, 3, 4, 5],
+              "triggerAtHour": 9
+            },
+            {
+              "field": "cronExpression",
+              "expression": "0 */4 * * *"
+            },
+            {
+              "field": "minutes",
+              "minutesInterval": 15
+            },
+            {}
+          ]
+        }
+      },
+      "id": "5f0c2a7e-3b1d-4c8e-9a6f-2d7b1e4c9a10",
+      "name": "Schedule Trigger",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [0, 0]
+    },
+    {
+      "parameters": {},
+      "id": "a8e1d3c4-6f2b-4e7a-8c9d-0b1a2f3e4d5c",
+      "name": "No Operation, do nothing",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [220, 0]
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Schedule Trigger": {
+      "main": [
+        [
+          {
+            "node": "No Operation, do nothing",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "0d6f2a3b-7c1e-4f5a-9b8d-3e2c1a0f9e8d",
+  "meta": {
+    "instanceId": "8c3f1e2d4b5a69788f0e1d2c3b4a59687f0e1d2c3b4a59687f0e1d2c3b4a5968"
+  },
+  "id": "Qm4kT7xWv2LpZr9s",
+  "tags": []
+}

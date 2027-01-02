@@ -183,6 +183,56 @@ Output:
 
 ---
 
+## Schedule Trigger Node
+
+Trigger workflows on a schedule. This is the node current n8n versions export; workflows that use it run unchanged.
+
+### Type
+
+```
+n8n-nodes-base.scheduleTrigger
+```
+
+### Parameters
+
+n8n's shape: `rule.interval` is a list, and the workflow triggers on each entry. Omitted values take n8n's defaults, so an empty entry (`{}`) means every day at midnight.
+
+| `field` | Other keys (default) |
+|---------|----------------------|
+| `seconds` | `secondsInterval` (30) |
+| `minutes` | `minutesInterval` (5) |
+| `hours` | `hoursInterval` (1), `triggerAtMinute` (0) |
+| `days` (default) | `daysInterval` (1), `triggerAtHour` (0), `triggerAtMinute` (0) |
+| `weeks` | `weeksInterval` (1), `triggerAtDay` (`[0]`, Sunday = 0), `triggerAtHour`, `triggerAtMinute` |
+| `months` | `monthsInterval` (1), `triggerAtDayOfMonth` (1), `triggerAtHour`, `triggerAtMinute` |
+| `cronExpression` | `expression`: five fields, or six with seconds first |
+
+Where n8n picks a random second (and, if unset, minute or hour) to spread load, m9m uses 0.
+
+### Example
+
+```json
+{
+  "name": "Schedule Trigger",
+  "type": "n8n-nodes-base.scheduleTrigger",
+  "typeVersion": 1.2,
+  "parameters": {
+    "rule": {
+      "interval": [
+        { "field": "weeks", "triggerAtDay": [1, 2, 3, 4, 5], "triggerAtHour": 9 },
+        { "field": "cronExpression", "expression": "0 */4 * * *" }
+      ]
+    }
+  }
+}
+```
+
+### Output
+
+One item with n8n's keys, in UTC: `timestamp`, `Readable date`, `Readable time`, `Day of week`, `Year`, `Month`, `Day of month`, `Hour`, `Minute`, `Second`, `Timezone`.
+
+---
+
 ## Cron Node
 
 Trigger workflows on a schedule using cron expressions.
@@ -322,4 +372,5 @@ Schedules run in the server's timezone by default. Configure timezone in the sch
 | Node | Type | Trigger |
 |------|------|---------|
 | Webhook | `n8n-nodes-base.webhook` | HTTP request |
+| Schedule Trigger | `n8n-nodes-base.scheduleTrigger` | Time schedule |
 | Cron | `n8n-nodes-base.cron` | Time schedule |
