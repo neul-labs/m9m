@@ -136,7 +136,9 @@ func runExec(cmd *cobra.Command, args []string) {
 	}
 
 	// Execute workflow
+	stopTracing := startTracing()
 	result, err := eng.ExecuteWorkflow(&workflow, dataItems)
+	stopTracing() // Flush before either error path calls os.Exit.
 	if err != nil {
 		outputExecError(fmt.Sprintf("Execution failed: %v", err))
 		os.Exit(1)

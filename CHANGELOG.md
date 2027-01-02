@@ -28,6 +28,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   the `statusCode`.
 
 ### Added
+- Opt in to workflow and node traces with an OTLP endpoint, including AI token counts without prompts or responses ([#25](https://github.com/neul-labs/m9m/issues/25)).
 - `m9m delete <workflow>` deletes a workflow by ID or name, after a confirmation or with
   `--force` ([#161](https://github.com/neul-labs/m9m/issues/161)).
 - The HTTP Request node uses n8n's `options.timeout`, in milliseconds. Without it, a request

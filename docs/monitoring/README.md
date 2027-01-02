@@ -122,35 +122,31 @@ scrape_configs:
 
 ## OpenTelemetry Tracing
 
-### Trace Configuration
-```yaml
-monitoring:
-  tracing:
-    endpoint: "http://jaeger:14268/api/traces"
-    service_name: "m9m"
-    sampling_rate: 1.0
-    exporter_type: "jaeger"  # or "otlp"
-```
+Tracing is off by default. To try it locally, start Jaeger with its OTLP gRPC receiver and UI bound to loopback.
 
-### Environment Variables
 ```bash
-M9M_TRACING_ENDPOINT=http://jaeger:14268/api/traces
-M9M_TRACING_SERVICE_NAME=m9m
-M9M_TRACING_SAMPLING_RATE=1.0
+docker run --rm -p 127.0.0.1:4317:4317 -p 127.0.0.1:16686:16686 \
+  -e COLLECTOR_OTLP_ENABLED=true jaegertracing/all-in-one:1.62
 ```
 
-### Trace Structure
+In another terminal, set these variables before starting the process that executes workflows.
+
+```bash
+export OTEL_EXPORTER_OTLP_ENDPOINT=http://127.0.0.1:4317
+export OTEL_SERVICE_NAME=m9m
+export OTEL_TRACES_SAMPLER=always_on
+m9m serve
 ```
-Workflow Execution Span
-├── Node: HTTP Request Span
-│   ├── HTTP Client Request Span
-│   └── Credential Resolution Span
-├── Node: Database Query Span
-│   ├── Database Connection Span
-│   └── Query Execution Span
-└── Node: Data Transformation Span
-    └── Expression Evaluation Span
-```
+
+Execute a workflow and look up the service at http://127.0.0.1:16686.
+The same environment works for `m9m exec`. For `m9m run`, start the workspace
+daemon with these variables because it executes the workflow. Restart an existing
+daemon to pick up new settings.
+
+Each workflow span has a child per executed node with its type, name, output
+item count and error status. OpenAI and Anthropic nodes report the provider,
+chat operation, model and available token counts. Neither prompts nor responses
+are captured. The OTLP endpoint replaces the legacy Jaeger HTTP exporter.
 
 ### Custom Instrumentation
 ```go
