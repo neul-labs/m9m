@@ -1,0 +1,12 @@
+{
+  "zaps": [{
+    "title":"Lead notification",
+    "nodes":{
+      "1":{"id":1,"parent_id":null,"type_of":"read","selected_api":"WebHookAPI","action":"hook_v2","params":{}},
+      "2":{"id":2,"parent_id":1,"type_of":"write","selected_api":"WebHookAPI","action":"post","params":{
+        "url":"https://example.invalid/old-destination","payload_type":"json",
+        "data":{"contact":"{{1__name}}","source":"referral"}
+      }}
+    }
+  }]
+}

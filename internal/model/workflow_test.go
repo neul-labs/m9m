@@ -92,7 +92,7 @@ func TestFromFileAndToFile(t *testing.T) {
 	}
 
 	// Write to file
-	filename := "/tmp/test-workflow.json"
+	filename := t.TempDir() + "/test-workflow.json"
 	err := workflow.ToFile(filename)
 	if err != nil {
 		t.Fatalf("Failed to write workflow to file: %v", err)

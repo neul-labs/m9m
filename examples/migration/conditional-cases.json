@@ -1,0 +1,4 @@
+[
+  {"input":{"name":"Jo","score":75},"expected":{"message":"Contact Jo (75)"}},
+  {"input":{"name":"Kai","score":74},"expected":{"message":"Follow up with Kai later"}}
+]

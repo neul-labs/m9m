@@ -23,6 +23,7 @@ import (
 	"github.com/neul-labs/m9m/internal/mcp"
 	"github.com/neul-labs/m9m/internal/mcp/tools"
 	"github.com/neul-labs/m9m/internal/mcp/transport"
+	"github.com/neul-labs/m9m/internal/migration"
 	"github.com/neul-labs/m9m/internal/nodes"
 	"github.com/neul-labs/m9m/internal/plugins"
 	"github.com/neul-labs/m9m/internal/scheduler"
@@ -141,6 +142,7 @@ func main() {
 
 	// Register all tools with MCP server
 	toolRegistry.RegisterAll(server)
+	migration.RegisterMCP(server, os.Getenv("M9M_MCP_ACCESS"), nil)
 
 	// Register the workflow/execution resources advertised to MCP clients
 	tools.RegisterWorkflowResources(server, store)
