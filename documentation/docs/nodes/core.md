@@ -174,3 +174,53 @@ n8n-nodes-base.stopAndError
 ### Output
 
 None. The execution fails with the error text. Without input items the node does nothing.
+
+## TOTP Node
+
+The TOTP node generates the one-time password that a login with two-factor authentication asks for.
+
+### Type
+
+```
+n8n-nodes-base.totp
+```
+
+### Parameters
+
+| Parameter | Type | Required | Default | Description |
+|-----------|------|----------|---------|-------------|
+| `operation` | string | No | `generateSecret` | n8n's name for generating a code |
+| `options.algorithm` | string | No | `SHA1` | `SHA1`, `SHA256` or `SHA512` |
+| `options.digits` | number | No | `6` | Length of the code |
+| `options.period` | number | No | `30` | Seconds that a code is valid |
+
+The `totpApi` credential supplies the `secret`, in base32.
+
+### Example
+
+```json
+{
+  "id": "totp-1",
+  "name": "Login Code",
+  "type": "n8n-nodes-base.totp",
+  "position": [450, 300],
+  "parameters": {
+    "operation": "generateSecret"
+  }
+}
+```
+
+### Output
+
+One item for each input item:
+
+```json
+[
+  {
+    "json": {
+      "token": "123456",
+      "secondsRemaining": 17
+    }
+  }
+]
+```
