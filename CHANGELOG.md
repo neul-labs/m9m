@@ -52,6 +52,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   only delete their own API keys; API key hashes are no longer returned by the API.
 
 ### Fixed
+- n8n export writes credentials as `{id, name}` and no longer adds `outputIndex` to connections ([#152](https://github.com/neul-labs/m9m/issues/152)).
 - `m9m get` finds a workflow by its name, as documented ([#161](https://github.com/neul-labs/m9m/issues/161)).
 - The credential store reads `M9M_ENCRYPTION_KEY` (and `M9M_ENCRYPTION_KEY_FILE`), as the docs say.
   `N8N_ENCRYPTION_KEY` still works; setting both to different values is an error
