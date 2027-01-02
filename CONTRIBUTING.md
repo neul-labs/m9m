@@ -48,6 +48,33 @@ Smaller, well-described PRs are merged faster than large multi-purpose ones.
 - Add tests for new behavior when there's a reasonable place to put them.
 - Update tests that the change breaks rather than deleting them; if behavior is genuinely deprecated, document why in the PR.
 
+## Benchmarks
+
+The expression evaluator and the workflow engine have Go benchmarks:
+
+```bash
+go test -run '^$' -bench . ./internal/expressions/ ./internal/engine/
+```
+
+To compare a change with `main`, run them several times on each side and pass both files to [`benchstat`](https://pkg.go.dev/golang.org/x/perf/cmd/benchstat):
+
+```bash
+go install golang.org/x/perf/cmd/benchstat@latest
+
+git switch main
+go test -run '^$' -bench . -count 10 ./internal/expressions/ ./internal/engine/ > old.txt
+git switch my-branch
+go test -run '^$' -bench . -count 10 ./internal/expressions/ ./internal/engine/ > new.txt
+
+benchstat old.txt new.txt
+```
+
+Both revisions need the same benchmark files. If your branch adds or changes a benchmark, copy its file over right after `git switch main`, so that both sides run the same code:
+
+```bash
+git checkout my-branch -- internal/engine/bench_test.go
+```
+
 ## Documentation
 
 - Update the README or docs site (`documentation/`) when public behavior changes.
