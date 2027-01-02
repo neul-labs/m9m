@@ -34,6 +34,9 @@ func (s *WorkflowScheduler) SetStorage(store storage.WorkflowStorage) {
 // Start initializes and starts the scheduler
 func (s *WorkflowScheduler) Start() error {
 	log.Println("Starting workflow scheduler...")
+	if s.storage == nil {
+		log.Println("WARNING: scheduler has no workflow storage (SetStorage was not called); scheduled runs will fail")
+	}
 
 	go s.metricsCollector()
 	go s.cleanupRoutine()
