@@ -363,3 +363,24 @@ func TestTagUpdateRequest_Validate(t *testing.T) {
 		})
 	}
 }
+
+func TestTagManager_UpdateTag_RejectedNameKeepsTag(t *testing.T) {
+	m := newTestTagManager()
+	createTestTag(t, m, "prod", "#FF0000")
+	dev := createTestTag(t, m, "dev", "#00FF00")
+	before := *dev
+
+	_, err := m.UpdateTag(dev.ID, &TagUpdateRequest{Name: "prod", Color: "#0000FF"})
+	require.ErrorIs(t, err, ErrTagNameExists)
+
+	got, err := m.GetTag(dev.ID)
+	require.NoError(t, err)
+	assert.Equal(t, before, *got)
+
+	// A name that is free is still saved.
+	updated, err := m.UpdateTag(dev.ID, &TagUpdateRequest{Name: "staging"})
+	require.NoError(t, err)
+	got, err = m.GetTagByName("staging")
+	require.NoError(t, err)
+	assert.Equal(t, updated, got)
+}

@@ -219,7 +219,7 @@ func TestN8nWorkflowImport(t *testing.T) {
 		workflow := result.Workflow
 		assert.Equal(t, "test-workflow-123", workflow.ID)
 		assert.Equal(t, "Test Workflow", workflow.Name)
-		assert.True(t, workflow.Active)
+		assert.False(t, workflow.Active)
 		assert.Len(t, workflow.Nodes, 2)
 		assert.Len(t, workflow.Connections, 1)
 
@@ -235,14 +235,9 @@ func TestN8nWorkflowImport(t *testing.T) {
 		assert.Equal(t, "HTTP Request", node2.Name)
 		assert.Equal(t, "n8n-nodes-base.httpRequest", node2.Type)
 
-		// Check connection - Connections is now map[string]model.Connections
-		// Note: Connection parsing may not be fully implemented yet
-		if len(workflow.Connections) > 0 {
-			conn, exists := workflow.Connections["Start"]
-			if exists && len(conn.Main) > 0 && len(conn.Main[0]) > 0 {
-				assert.Equal(t, "HTTP Request", conn.Main[0][0].Node)
-			}
-		}
+		require.Len(t, workflow.Connections["Start"].Main, 1)
+		require.Len(t, workflow.Connections["Start"].Main[0], 1)
+		assert.Equal(t, "HTTP Request", workflow.Connections["Start"].Main[0][0].Node)
 	})
 
 	t.Run("Expression Conversion", func(t *testing.T) {

@@ -14,6 +14,10 @@ all: build
 build:
 	go build -o ${BINARY_NAME} ${MAIN_PKG}
 
+.PHONY: build-migrate
+build-migrate:
+	go build -trimpath -o m9m-migrate$(shell go env GOEXE) ./cmd/m9m-migrate
+
 # Build the MCP server
 .PHONY: build-mcp
 build-mcp:

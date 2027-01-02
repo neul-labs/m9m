@@ -16,6 +16,8 @@ curl -fsSL https://raw.githubusercontent.com/neul-labs/m9m/main/install.sh | bas
 m9m demo
 ```
 
+**Moving from n8n or Zapier?** [Assess exports, replay sample inputs and test a release](docs/migration-releases.md). The migration preview checks supported actions, conditions and dependencies before deployment.
+
 ---
 
 ## Table of contents

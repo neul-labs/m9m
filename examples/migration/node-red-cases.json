@@ -1,0 +1,4 @@
+[
+  {"input":{"lead":{"contact":"Jo","source":"referral"}},"expected":{"contact":"Jo","source":"referral"}},
+  {"input":{"lead":{"contact":"Sam","source":"referral"}},"expected":{"contact":"Sam","source":"referral"}}
+]

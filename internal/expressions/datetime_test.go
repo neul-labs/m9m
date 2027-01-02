@@ -19,6 +19,7 @@ func TestDateTimeExpressions(t *testing.T) {
 		{"{{ DateTime.fromISO('2024-03-05T14:07:09.123Z').toMillis() }}", 1709647629123},
 		{"{{ DateTime.fromISO('2024-03-05').toFormat('yyyy-MM-dd') }}", "2024-03-05"},
 		{"{{ DateTime.fromISO('2024-03-05T14:07').toFormat('yyyy-MM-dd HH:mm:ss') }}", "2024-03-05 14:07:00"},
+		{"{{ DateTime.fromISO('2024-03-05T14:07:09Z').toFormat('dd/MM/yyyy') }}", "05/03/2024"},
 		{"{{ DateTime.fromISO('2024-03-05') < DateTime.now() }}", true},
 		{"{{ JSON.stringify({at: DateTime.fromISO('2024-03-05T14:07:09Z')}) }}", `{"at":"2024-03-05T14:07:09.000Z"}`},
 		{"{{ formatDate(DateTime.fromISO('2024-03-05'), 'yyyy') }}", "2024"},

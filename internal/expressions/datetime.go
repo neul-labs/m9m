@@ -27,15 +27,11 @@ func newDateTime(vm *goja.Runtime, t time.Time) goja.Value {
 		return vm.ToValue(t.UnixMilli())
 	})
 	_ = dt.Set("toFormat", func(call goja.FunctionCall) goja.Value {
-		// Simple format mapping (could be extended)
-		switch call.Argument(0).String() {
-		case "yyyy-MM-dd":
-			return vm.ToValue(t.Format("2006-01-02"))
-		case "yyyy-MM-dd HH:mm:ss":
-			return vm.ToValue(t.Format("2006-01-02 15:04:05"))
-		default:
-			return vm.ToValue(t.Format(time.RFC3339))
+		formatted, err := formatLuxon(t, call.Argument(0).String())
+		if err != nil {
+			panic(vm.NewTypeError(err.Error()))
 		}
+		return vm.ToValue(formatted)
 	})
 
 	return dt

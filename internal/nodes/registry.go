@@ -18,6 +18,7 @@ import (
 	httpnode "github.com/neul-labs/m9m/internal/nodes/http"
 	"github.com/neul-labs/m9m/internal/nodes/messaging"
 	"github.com/neul-labs/m9m/internal/nodes/productivity"
+	"github.com/neul-labs/m9m/internal/nodes/projection"
 	"github.com/neul-labs/m9m/internal/nodes/timer"
 	"github.com/neul-labs/m9m/internal/nodes/transform"
 	"github.com/neul-labs/m9m/internal/nodes/trigger"
@@ -37,6 +38,7 @@ func RegisterAll(eng engine.WorkflowEngine) {
 
 	// Transform nodes
 	register(transform.NewSetNode(), "n8n-nodes-base.set")
+	register(projection.New(), projection.Type)
 	register(transform.NewFilterNode(), "n8n-nodes-base.filter")
 	register(transform.NewCodeNode(), "n8n-nodes-base.code")
 	register(transform.NewMergeNode(), "n8n-nodes-base.merge")
@@ -103,6 +105,7 @@ func RegisterAll(eng engine.WorkflowEngine) {
 	// Additional core nodes
 	register(core.NewNoOpNode(), "n8n-nodes-base.noOp")
 	register(core.NewWaitNode(), "n8n-nodes-base.wait")
+	register(core.NewStopAndErrorNode(), "n8n-nodes-base.stopAndError")
 	eng.RegisterNodeExecutor("n8n-nodes-base.executeWorkflow", core.NewExecuteWorkflowNode(
 		&core.EngineAdapter{
 			ExecuteFn: func(wf *model.Workflow, input []model.DataItem) ([]model.DataItem, error) {
