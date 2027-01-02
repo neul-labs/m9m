@@ -27,10 +27,13 @@ go build -o mcp-server ./cmd/mcp-server
 
 ### Configuring Claude Code
 
-Add the MCP server to your Claude Code configuration:
+Register the server with the `claude mcp add` command (everything after `--` is the server command):
 
-**macOS/Linux**: `~/.claude/claude_desktop_config.json`
-**Windows**: `%APPDATA%\Claude\claude_desktop_config.json`
+```bash
+claude mcp add m9m -- /absolute/path/to/mcp-server --data /path/to/data/directory
+```
+
+This stores the server in `~/.claude.json` for the current project. Add `--scope user` to use it in all your projects, or `--scope project` to write it to a `.mcp.json` file in the project root that you can commit. A `.mcp.json` file looks like this:
 
 ```json
 {
@@ -43,7 +46,7 @@ Add the MCP server to your Claude Code configuration:
 }
 ```
 
-Restart Claude Code to load the MCP server.
+Claude Code does not read `claude_desktop_config.json`; that file belongs to the Claude Desktop app. See the [Claude Code MCP docs](https://code.claude.com/docs/en/mcp).
 
 ## Server Modes
 
@@ -371,7 +374,7 @@ create tickets. Parameters: title (required), description (optional).
 
 ### MCP Server Not Connecting
 
-1. Verify the path in `claude_desktop_config.json` is absolute
+1. Verify the server path you gave `claude mcp add` (or put in `.mcp.json`) is absolute
 2. Ensure the binary has execute permissions: `chmod +x mcp-server`
 3. Check logs: `./mcp-server 2>&1 | head -20`
 
