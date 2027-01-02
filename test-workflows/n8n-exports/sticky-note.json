@@ -1,0 +1,58 @@
+{
+  "name": "Greeting with a note",
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "0b7d6c1e-2f3a-4b5c-8d9e-1a2b3c4d5e6f",
+      "name": "Start",
+      "type": "n8n-nodes-base.start",
+      "typeVersion": 1,
+      "position": [0, 0]
+    },
+    {
+      "parameters": {},
+      "id": "6e5d4c3b-2a19-4f8e-9d7c-6b5a4f3e2d1c",
+      "name": "No Operation, do nothing",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [220, 0]
+    },
+    {
+      "parameters": {
+        "content": "## Greeting\nThis workflow passes its input through.",
+        "height": 240,
+        "width": 320,
+        "color": 4
+      },
+      "id": "9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d",
+      "name": "Sticky Note",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [-60, -260]
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Start": {
+      "main": [
+        [
+          {
+            "node": "No Operation, do nothing",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "3c2b1a09-8f7e-4d6c-b5a4-93e2d1c0b9a8",
+  "meta": {
+    "instanceId": "8c3f1e2d4b5a69788f0e1d2c3b4a59687f0e1d2c3b4a59687f0e1d2c3b4a5968"
+  },
+  "id": "Xr7pQ2mKv9LtZs4w",
+  "tags": []
+}

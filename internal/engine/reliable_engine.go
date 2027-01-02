@@ -195,6 +195,7 @@ func (e *ReliableWorkflowEngine) ExecuteWorkflowWithContext(
 	if err != nil {
 		return nil, fmt.Errorf("failed to determine execution order: %w", err)
 	}
+	executionOrder = withoutAnnotationNodes(workflow, executionOrder)
 
 	// Execute nodes
 	nodeResults := make(map[string][]model.DataItem)

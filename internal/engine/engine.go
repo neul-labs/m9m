@@ -176,6 +176,7 @@ func (e *workflowEngineImpl) ExecuteWorkflowWithContext(ctx context.Context, wor
 	if err != nil {
 		return nil, fmt.Errorf("failed to determine execution order: %w", err)
 	}
+	executionOrder = withoutAnnotationNodes(workflow, executionOrder)
 
 	// Execute nodes in order
 	nodeResults := make(map[string][]model.DataItem)
