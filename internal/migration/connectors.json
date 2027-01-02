@@ -1,0 +1,14 @@
+{
+  "github.issue.create": {"piece":"github","version":"0.12.6","action":"github_create_issue","label":"GitHub · Create issue","fields":["title"],"optional":["description"],"target":["repository"],"auth":"oauth"},
+  "linear.issue.create": {"piece":"linear","version":"0.9.8","action":"linear_create_issue","label":"Linear · Create issue","fields":["title"],"optional":["description"],"target":["team_id"],"auth":"secret"},
+  "trello.card.create": {"piece":"trello","version":"0.10.0","action":"create_card","label":"Trello · Create card","fields":["name"],"optional":["description"],"target":["board_id","list_id"],"auth":"basic"},
+  "todoist.task.create": {"piece":"todoist","version":"0.6.19","action":"todoist_create_task","label":"Todoist · Create task","fields":["content"],"optional":["description"],"target":["project_id"],"auth":"oauth"},
+  "telegram.message.send": {"piece":"telegram-bot","version":"0.9.8","action":"send_text_message","label":"Telegram · Send text","fields":["message"],"target":["chat_id"],"auth":"secret"},
+  "asana.task.create": {"piece":"asana","version":"0.8.6","action":"create_task","label":"Asana · Create task","fields":["name"],"optional":["notes"],"target":["workspace","project"],"auth":"oauth"},
+  "gitlab.issue.create": {"piece":"gitlab","version":"0.4.11","action":"create_issue","label":"GitLab · Create issue","fields":["title"],"optional":["description"],"target":["projectId"],"auth":"oauth"},
+  "clickup.comment.create": {"piece":"clickup","version":"0.11.0","action":"create_task_comments","label":"ClickUp · Comment on task","fields":["comment"],"target":["workspace_id","space_id","list_id","task_id"],"auth":"oauth"},
+  "notion.comment.create": {"piece":"notion","version":"0.10.2","action":"notion_add_comment","label":"Notion · Add comment","fields":["comment_text"],"target":["page_id"],"auth":"oauth"},
+  "slack.message.send": {"piece":"slack","version":"0.24.8","action":"send_channel_message","label":"Slack · Send bot message","fields":["text"],"target":["channel"],"auth":"oauth"},
+  "discord.message.send": {"piece":"discord","version":"0.9.5","action":"discord_send_message","label":"Discord · Send bot message","fields":["content"],"target":["channel_id"],"auth":"secret"},
+  "airtable.comment.create": {"piece":"airtable","version":"0.11.2","action":"add_comment_to_record_ai","label":"Airtable · Add comment","fields":["text"],"target":["base_id","table_id_or_name","record_id"],"auth":"secret"}
+}

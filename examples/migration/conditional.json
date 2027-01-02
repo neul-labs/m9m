@@ -1,0 +1,14 @@
+{
+  "name": "Qualify leads",
+  "id": "example-qualify",
+  "nodes": [
+    {"name":"Lead","type":"n8n-nodes-base.webhook","parameters":{"httpMethod":"POST","path":"leads"}},
+    {"name":"Qualified?","type":"n8n-nodes-base.if","typeVersion":2.2,"parameters":{"conditions":{"options":{"caseSensitive":true,"typeValidation":"strict","version":2},"combinator":"and","conditions":[{"leftValue":"={{ $json.score }}","operator":{"type":"number","operation":"gte"},"rightValue":75}]}}},
+    {"name":"Sales","type":"n8n-nodes-base.set","typeVersion":3.4,"parameters":{"assignments":{"assignments":[{"name":"message","value":"=Contact {{ $json.name }} ({{ $json.score }})","type":"string"}]}}},
+    {"name":"Nurture","type":"n8n-nodes-base.set","typeVersion":3.4,"parameters":{"assignments":{"assignments":[{"name":"message","value":"=Follow up with {{ $json.name }} later","type":"string"}]}}}
+  ],
+  "connections":{
+    "Lead":{"main":[[{"node":"Qualified?","type":"main","index":0}]]},
+    "Qualified?":{"main":[[{"node":"Sales","type":"main","index":0}],[{"node":"Nurture","type":"main","index":0}]]}
+  }
+}

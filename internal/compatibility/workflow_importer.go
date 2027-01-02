@@ -122,7 +122,7 @@ func (importer *N8nWorkflowImporter) ImportWorkflow(n8nJson []byte) (*ImportResu
 		ID:          importer.convertWorkflowID(n8nWorkflow.ID),
 		Name:        n8nWorkflow.Name,
 		Description: importer.extractDescription(n8nWorkflow),
-		Active:      n8nWorkflow.Active,
+		Active:      false,
 		Nodes:       []model.Node{},
 		Connections: make(map[string]model.Connections),
 		CreatedAt:   time.Now(),
@@ -133,13 +133,18 @@ func (importer *N8nWorkflowImporter) ImportWorkflow(n8nJson []byte) (*ImportResu
 	}
 
 	// Convert nodes
-	nodeIdMap := make(map[string]string) // n8n ID -> n8n-go ID mapping
+	nodeIdMap := make(map[string]string) // n8n connections reference node names
 	for _, n8nNode := range n8nWorkflow.Nodes {
 		convertedNode, issues := importer.convertNode(n8nNode)
 		if convertedNode != nil {
 			workflow.Nodes = append(workflow.Nodes, *convertedNode)
-			nodeIdMap[n8nNode.ID] = convertedNode.ID
-			result.Statistics.ConvertedNodes++
+			nodeIdMap[n8nNode.Name] = convertedNode.ID
+			if _, known := importer.nodeRegistry[n8nNode.Type]; known {
+				result.Statistics.ConvertedNodes++
+			} else {
+				result.MissingNodes = append(result.MissingNodes, n8nNode.Type)
+				result.Statistics.SkippedNodes++
+			}
 		} else {
 			result.Statistics.SkippedNodes++
 		}
@@ -212,7 +217,7 @@ func (importer *N8nWorkflowImporter) convertNode(n8nNode N8nNodeData) (*model.No
 		ID:          n8nNode.ID,
 		Name:        n8nNode.Name,
 		Type:        n8nNode.Type,
-		TypeVersion: int(n8nNode.TypeVersion),
+		TypeVersion: n8nNode.TypeVersion,
 		Position:    importer.convertPosition(n8nNode.Position),
 		Parameters:  convertedParams,
 		Disabled:    disabled,

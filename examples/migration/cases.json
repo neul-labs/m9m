@@ -1,0 +1,4 @@
+[
+  {"input":{"name":"Jo","private":"discard"},"expected":{"contact":"Jo","source":"referral"}},
+  {"input":{"name":"Kai"},"expected":{"contact":"Kai","source":"referral"}}
+]

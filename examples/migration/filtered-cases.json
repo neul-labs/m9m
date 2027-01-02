@@ -1,0 +1,4 @@
+[
+  {"input":{"name":"Jo","team":"Sales"},"expected":{"text":"New lead: Jo"}},
+  {"input":{"name":"Kai","team":"Support"},"skip":true}
+]

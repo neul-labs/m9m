@@ -1,0 +1,6 @@
+[
+  {"id":"tab1","type":"tab","label":"Node-RED lead"},
+  {"id":"start","type":"http in","z":"tab1","method":"post","url":"/leads","wires":[["map"]]},
+  {"id":"map","type":"change","z":"tab1","rules":[{"t":"set","pt":"msg","p":"payload","tot":"msg","to":"payload.lead"}],"wires":[["end"]]},
+  {"id":"end","type":"http response","z":"tab1","headers":{},"wires":[]}
+]

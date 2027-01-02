@@ -1,0 +1,17 @@
+[
+  {"name":"Lead via Make","flow":[
+    {"id":1,"module":"gateway:CustomWebHook","version":1,"mapper":{}},
+    {"id":2,"module":"util:SetVariables","version":1,"mapper":{"scope":"roundtrip","variables":[{"name":"contact","value":"{{1.name}}"},{"name":"source","value":"referral"}]}}
+  ]},
+  {"type":"Microsoft.Flow/flows","properties":{"displayName":"Power Automate lead","definition":{
+    "triggers":{"manual":{"type":"Request","kind":"Button","inputs":{"schema":{}}}},
+    "actions":{"Compose":{"type":"Compose","runAfter":{},"inputs":{"contact":"@triggerBody()?['name']","source":"referral"}}}
+  }}},
+  {"name":"Logic Apps lead","definition":{
+    "triggers":{"request":{"type":"Request","kind":"Http","inputs":{"schema":{}}}},
+    "actions":{"Response":{"type":"Response","inputs":{"statusCode":200,"body":{"contact":"@triggerBody()['name']","source":"referral"}}}}
+  }},
+  {"name":"State machine lead","StartAt":"Map","States":{"Map":{"Type":"Pass","Parameters":{"contact.$":"$.name","source":"referral"},"End":true}}},
+  {"displayName":"Activepieces lead","trigger":{"name":"trigger","type":"PIECE_TRIGGER","settings":{"pieceName":"@activepieces/piece-webhook","triggerName":"catch_webhook","input":{}},"nextAction":{"name":"step_1","type":"PIECE","settings":{"pieceName":"@activepieces/piece-http","actionName":"send_request","input":{"method":"POST","url":"https://example.invalid/legacy","body_type":"json","body":{"data":{"contact":"{{trigger.name}}","source":"referral"}}}}}}},
+  {"format":"m9m.portable/v1","name":"Mapped vendor lead","vendor":"Example","fields":{"contact":{"path":"name"},"source":{"literal":"referral"}}}
+]

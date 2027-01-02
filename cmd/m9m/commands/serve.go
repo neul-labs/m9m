@@ -68,7 +68,10 @@ Examples:
   m9m serve --host 0.0.0.0       Listen on all interfaces (sign-in required)
   m9m serve --no-auth            Local only: no sign-in (loopback hosts only)
   m9m serve --dev                Start in development mode
-  m9m serve --db ./data/m9m.db   Use specific database`,
+  m9m serve --db ./data/m9m.db   Use specific database
+
+Without --port and --host, the server reads M9M_PORT and M9M_HOST, then n8n's
+N8N_PORT and N8N_HOST.`,
 	Run: runServe,
 }
 
@@ -106,11 +109,52 @@ func servePostgresURL() (string, error) {
 	return config.SecretFromEnv("M9M_DB_POSTGRES_URL")
 }
 
+// resolveServeAddr returns the address to listen on. For each of host and port it
+// uses the flag if it was given, then the M9M_ variable, then n8n's variable, and
+// last the flag's default. An empty variable counts as unset.
+func resolveServeAddr(flags *pflag.FlagSet) (host string, port int, err error) {
+	if host, err = flags.GetString("host"); err != nil {
+		return "", 0, err
+	}
+	if port, err = flags.GetInt("port"); err != nil {
+		return "", 0, err
+	}
+
+	if !flags.Changed("host") {
+		if _, value := firstEnv("M9M_HOST", "N8N_HOST"); value != "" {
+			host = value
+		}
+	}
+	if !flags.Changed("port") {
+		if name, value := firstEnv("M9M_PORT", "N8N_PORT"); value != "" {
+			port, err = strconv.Atoi(value)
+			if err != nil || port < 1 || port > 65535 {
+				return "", 0, fmt.Errorf("invalid %s %q: must be a number from 1 to 65535", name, value)
+			}
+		}
+	}
+	return host, port, nil
+}
+
+// firstEnv returns the first of the named environment variables that is not empty.
+func firstEnv(names ...string) (name, value string) {
+	for _, name := range names {
+		if value := os.Getenv(name); value != "" {
+			return name, value
+		}
+	}
+	return "", ""
+}
+
 func runServe(cmd *cobra.Command, args []string) {
 	logger := log.New(os.Stderr, "[m9m] ", log.LstdFlags)
 
 	logger.Printf("Starting m9m server v%s", version)
 
+	var err error
+	if serveHost, servePort, err = resolveServeAddr(cmd.Flags()); err != nil {
+		logger.Fatal(err)
+	}
 	if err := checkServeAuth(serveHost, serveNoAuth); err != nil {
 		logger.Fatal(err)
 	}

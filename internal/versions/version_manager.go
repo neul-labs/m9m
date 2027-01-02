@@ -3,6 +3,8 @@ package versions
 import (
 	"fmt"
 	"log"
+	"reflect"
+	"sort"
 	"time"
 
 	"github.com/neul-labs/m9m/internal/ids"
@@ -229,26 +231,29 @@ func (m *VersionManager) calculateChanges(oldWorkflow, newWorkflow *model.Workfl
 	}
 
 	// Check for added nodes
-	for name := range newNodes {
+	for _, name := range sortedNames(newNodes) {
 		if _, exists := oldNodes[name]; !exists {
 			changes = append(changes, fmt.Sprintf("Added node: %s", name))
 		}
 	}
 
 	// Check for removed nodes
-	for name := range oldNodes {
+	for _, name := range sortedNames(oldNodes) {
 		if _, exists := newNodes[name]; !exists {
 			changes = append(changes, fmt.Sprintf("Removed node: %s", name))
 		}
 	}
 
 	// Check for modified nodes
-	for name, newNode := range newNodes {
+	for _, name := range sortedNames(newNodes) {
 		if oldNode, exists := oldNodes[name]; exists {
+			newNode := newNodes[name]
 			if oldNode.Type != newNode.Type {
 				changes = append(changes, fmt.Sprintf("Changed node type: %s", name))
 			}
-			// Could do deeper parameter comparison here
+			if nodeConfigChanged(oldNode, newNode) {
+				changes = append(changes, fmt.Sprintf("Modified node: %s", name))
+			}
 		}
 	}
 
@@ -288,23 +293,24 @@ func (m *VersionManager) compareWorkflows(oldWorkflow, newWorkflow *model.Workfl
 	}
 
 	// Find added nodes
-	for name := range newNodes {
+	for _, name := range sortedNames(newNodes) {
 		if _, exists := oldNodes[name]; !exists {
 			changes.NodesAdded = append(changes.NodesAdded, name)
 		}
 	}
 
 	// Find removed nodes
-	for name := range oldNodes {
+	for _, name := range sortedNames(oldNodes) {
 		if _, exists := newNodes[name]; !exists {
 			changes.NodesRemoved = append(changes.NodesRemoved, name)
 		}
 	}
 
 	// Find modified nodes
-	for name, newNode := range newNodes {
+	for _, name := range sortedNames(newNodes) {
 		if oldNode, exists := oldNodes[name]; exists {
-			if oldNode.Type != newNode.Type || !compareParameters(oldNode.Parameters, newNode.Parameters) {
+			newNode := newNodes[name]
+			if oldNode.Type != newNode.Type || nodeConfigChanged(oldNode, newNode) {
 				changes.NodesModified = append(changes.NodesModified, name)
 			}
 		}
@@ -330,18 +336,40 @@ func (m *VersionManager) compareWorkflows(oldWorkflow, newWorkflow *model.Workfl
 	return changes
 }
 
-// compareParameters compares node parameters (simplified)
+// sortedNames returns the node names in a stable order.
+func sortedNames(nodes map[string]*model.Node) []string {
+	names := make([]string, 0, len(nodes))
+	for name := range nodes {
+		names = append(names, name)
+	}
+	sort.Strings(names)
+	return names
+}
+
+// nodeConfigChanged reports whether a node of the same name runs differently now.
+// The node type is checked separately, and its position doesn't matter.
+func nodeConfigChanged(old, new *model.Node) bool {
+	return !compareParameters(old.Parameters, new.Parameters) ||
+		isDisabled(old) != isDisabled(new) ||
+		old.TypeVersion != new.TypeVersion ||
+		!sameCredentials(old.Credentials, new.Credentials)
+}
+
+func isDisabled(node *model.Node) bool {
+	return node.Disabled != nil && *node.Disabled
+}
+
+func sameCredentials(old, new map[string]model.Credential) bool {
+	if len(old) == 0 && len(new) == 0 {
+		return true
+	}
+	return reflect.DeepEqual(old, new)
+}
+
+// compareParameters reports whether two nodes have the same parameters and values
 func compareParameters(old, new map[string]interface{}) bool {
-	if len(old) != len(new) {
-		return false
+	if len(old) == 0 && len(new) == 0 {
+		return true
 	}
-
-	for key := range old {
-		if _, exists := new[key]; !exists {
-			return false
-		}
-		// Deep comparison would go here
-	}
-
-	return true
+	return reflect.DeepEqual(old, new)
 }

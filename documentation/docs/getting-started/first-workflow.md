@@ -193,7 +193,9 @@ The posted body is available as `$json` in downstream nodes.
 
 ## Step 5 — add error handling
 
-Insert a filter to short-circuit on non-2xx responses:
+The HTTP Request node fails on 4xx and 5xx responses. To handle them yourself, set
+`options.response.response.neverError` to `true` on that node, then insert a filter to
+short-circuit on non-2xx responses:
 
 ```json
 {

@@ -82,3 +82,4 @@ packages/m9m-cli/nodejs/lib/*.so
 packages/m9m-cli/nodejs/lib/*.dylib
 packages/m9m-cli/nodejs/lib/*.dll
 packages/m9m-cli/nodejs/package-lock.json
+/m9m-migrate

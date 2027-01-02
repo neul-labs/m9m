@@ -1,6 +1,7 @@
 package database
 
 import (
+	"strings"
 	"testing"
 	
 	"github.com/neul-labs/m9m/internal/model"
@@ -98,4 +99,45 @@ func TestSQLiteNodeExecuteWithEmptyInput(t *testing.T) {
 
 func TestSQLiteNodeImplementsNodeExecutor(t *testing.T) {
 	var _ base.NodeExecutor = (*SQLiteNode)(nil)
+}
+
+func TestSQLiteNodeOperation(t *testing.T) {
+	inputData := []model.DataItem{{JSON: map[string]interface{}{"name": "test"}}}
+
+	for name, operation := range map[string]interface{}{"missing": nil, "empty": "", "executeQuery": "executeQuery"} {
+		t.Run(name, func(t *testing.T) {
+			params := map[string]interface{}{"filename": ":memory:", "query": "SELECT 1 AS one"}
+			if operation != nil {
+				params["operation"] = operation
+			}
+
+			node := NewSQLiteNode()
+			if err := node.ValidateParameters(params); err != nil {
+				t.Fatalf("Unexpected validation error: %v", err)
+			}
+			result, err := node.Execute(inputData, params)
+			if err != nil {
+				t.Fatalf("Unexpected error: %v", err)
+			}
+			rows, ok := result[0].JSON["rows"].([]map[string]interface{})
+			if !ok || len(rows) != 1 || rows[0]["one"] != int64(1) {
+				t.Errorf("Expected the query result, got %v", result[0].JSON)
+			}
+		})
+	}
+
+	for _, operation := range []string{"insert", "update", "delete", "upsert"} {
+		t.Run(operation, func(t *testing.T) {
+			params := map[string]interface{}{"filename": ":memory:", "query": "SELECT 1", "operation": operation}
+			want := `operation "` + operation + `" is not supported yet by the SQLite node`
+
+			node := NewSQLiteNode()
+			if err := node.ValidateParameters(params); err == nil || !strings.Contains(err.Error(), want) {
+				t.Errorf("Expected validation error containing %q, got %v", want, err)
+			}
+			if _, err := node.Execute(inputData, params); err == nil || !strings.Contains(err.Error(), want) {
+				t.Errorf("Expected error containing %q, got %v", want, err)
+			}
+		})
+	}
 }

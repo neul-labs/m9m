@@ -86,7 +86,7 @@ func (r *Registry) RegisterAll(server *mcp.Server) {
 
 	for name, tool := range r.tools {
 		t := tool // capture for closure
-		server.RegisterTool(name, func(ctx context.Context, args map[string]interface{}) (*mcp.CallToolResult, error) {
+		server.RegisterDefinition(mcp.Tool{Name: name, Description: t.Description(), InputSchema: t.InputSchema()}, func(ctx context.Context, args map[string]interface{}) (*mcp.CallToolResult, error) {
 			return t.Execute(ctx, args)
 		})
 	}

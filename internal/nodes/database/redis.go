@@ -45,12 +45,33 @@ func NewRedisNodeWithClient(client RedisHTTPClient) *RedisNode {
 	return n
 }
 
-// Execute runs the configured Redis operation.
+// Execute runs the configured Redis operation once for every input item, like n8n.
+// With no input items it runs once.
 func (n *RedisNode) Execute(inputData []model.DataItem, nodeParams map[string]interface{}) ([]model.DataItem, error) {
 	baseURL := n.GetStringParameter(nodeParams, "baseUrl", "http://localhost:6380")
 	baseURL = strings.TrimRight(baseURL, "/")
 	operation := n.GetStringParameter(nodeParams, "operation", "get")
 
+	itemCount := len(inputData)
+	if itemCount == 0 {
+		itemCount = 1
+	}
+
+	var results []model.DataItem
+	for i := 0; i < itemCount; i++ {
+		items, err := n.executeOperation(baseURL, operation, nodeParams)
+		if err != nil {
+			return nil, err
+		}
+		for _, item := range splitListResult(operation, items) {
+			item.PairedItem = i
+			results = append(results, item)
+		}
+	}
+	return results, nil
+}
+
+func (n *RedisNode) executeOperation(baseURL, operation string, nodeParams map[string]interface{}) ([]model.DataItem, error) {
 	switch operation {
 	case "get":
 		return n.doCommand(baseURL, nodeParams, "GET", "key")
@@ -77,6 +98,29 @@ func (n *RedisNode) Execute(inputData []model.DataItem, nodeParams map[string]in
 	default:
 		return nil, n.CreateError(fmt.Sprintf("unsupported operation: %s", operation), nil)
 	}
+}
+
+// splitListResult turns the array returned by a list-style operation (keys, lrange)
+// into one item per element. Other results are returned unchanged.
+func splitListResult(operation string, items []model.DataItem) []model.DataItem {
+	if operation != "keys" && operation != "lrange" {
+		return items
+	}
+	var out []model.DataItem
+	for _, item := range items {
+		list, ok := item.JSON["result"].([]interface{})
+		if !ok {
+			out = append(out, item)
+			continue
+		}
+		for _, element := range list {
+			out = append(out, model.DataItem{JSON: map[string]interface{}{
+				"result":     element,
+				"statusCode": item.JSON["statusCode"],
+			}})
+		}
+	}
+	return out
 }
 
 func (n *RedisNode) doCommand(baseURL string, params map[string]interface{}, cmd, keyParam string) ([]model.DataItem, error) {
