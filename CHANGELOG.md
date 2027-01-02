@@ -72,6 +72,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The web UI sends its session token on the live-update WebSocket and on the template,
   copilot and performance requests, ends the server session on sign-out, and shows
   sign-up only while the first account is still to be created.
+- Comparing workflow versions notices connections that point to another node or output, and
+  no longer reports the settings as changed every time ([#156](https://github.com/neul-labs/m9m/issues/156)).
 - The `deploy/` manifests started m9m with a `--mode` flag that does not exist; they now
   run `m9m serve`.
 - Renaming a tag to a name that is already in use no longer changes the stored tag
