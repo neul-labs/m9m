@@ -171,8 +171,10 @@ type routeRegistrar interface {
 // buildServeHandler assembles the server's routes. With a nil authManager
 // (--no-auth) the API is open; otherwise every /api/ path except sign-in,
 // first-user registration and webhook triggers needs a token or API key.
-// The web UI must be registered last because it catches every other path.
-func buildServeHandler(apiServer *api.APIServer, authManager *auth.AuthManager, webUI routeRegistrar) http.Handler {
+// Webhook triggers (/webhook/..., /webhook-test/...) check each webhook's own
+// authentication. The web UI must be registered last because it catches
+// every other path.
+func buildServeHandler(apiServer *api.APIServer, authManager *auth.AuthManager, webhookRoutes, webUI routeRegistrar) http.Handler {
 	router := mux.NewRouter()
 
 	if authManager != nil {
@@ -185,6 +187,10 @@ func buildServeHandler(apiServer *api.APIServer, authManager *auth.AuthManager, 
 	}
 
 	apiServer.RegisterRoutes(router)
+
+	if webhookRoutes != nil {
+		webhookRoutes.RegisterRoutes(router)
+	}
 
 	if webUI != nil {
 		webUI.RegisterRoutes(router)

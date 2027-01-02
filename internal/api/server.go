@@ -2,6 +2,7 @@ package api
 
 import (
 	"context"
+	"log"
 	"net/http"
 	"os"
 	"strings"
@@ -9,6 +10,7 @@ import (
 
 	"github.com/gorilla/websocket"
 	"github.com/neul-labs/m9m/internal/engine"
+	"github.com/neul-labs/m9m/internal/model"
 	"github.com/neul-labs/m9m/internal/queue"
 	"github.com/neul-labs/m9m/internal/scheduler"
 	"github.com/neul-labs/m9m/internal/storage"
@@ -55,6 +57,15 @@ type APIServer struct {
 
 	executionMu      sync.RWMutex
 	executionCancels map[string]context.CancelFunc
+
+	webhooks WorkflowWebhookRegistrar
+}
+
+// WorkflowWebhookRegistrar keeps a workflow's webhook triggers in step with
+// its active state. *webhooks.WebhookManager satisfies it.
+type WorkflowWebhookRegistrar interface {
+	RegisterWorkflowWebhooks(workflow *model.Workflow, isTest bool) error
+	UnregisterWorkflowWebhooks(workflowID string) error
 }
 
 // NewAPIServer creates a new API server instance
@@ -102,6 +113,31 @@ func NewAPIServerWithConfig(eng engine.WorkflowEngine, scheduler *scheduler.Work
 	}
 
 	return server
+}
+
+// SetWebhookManager makes workflow activation, update, deactivation and
+// deletion register or remove the workflow's webhook triggers.
+func (s *APIServer) SetWebhookManager(m WorkflowWebhookRegistrar) {
+	s.webhooks = m
+}
+
+// syncWorkflowWebhooks re-registers the webhook triggers of workflow id: they
+// are removed, then added again if the workflow is active. Failures are
+// logged; they do not fail the API request that triggered the sync.
+func (s *APIServer) syncWorkflowWebhooks(id string) {
+	if s.webhooks == nil {
+		return
+	}
+	if err := s.webhooks.UnregisterWorkflowWebhooks(id); err != nil {
+		log.Printf("Failed to remove webhooks for workflow %s: %v", id, err)
+	}
+	workflow, err := s.storage.GetWorkflow(id)
+	if err != nil || workflow == nil || !workflow.Active {
+		return
+	}
+	if err := s.webhooks.RegisterWorkflowWebhooks(workflow, false); err != nil {
+		log.Printf("Failed to register webhooks for workflow %s: %v", id, err)
+	}
 }
 
 // SetJobQueue sets the job queue for async execution
