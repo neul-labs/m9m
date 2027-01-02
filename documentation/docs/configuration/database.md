@@ -118,18 +118,13 @@ GRANT ALL PRIVILEGES ON DATABASE m9m TO m9m;
 ## Environment Variables
 
 ```bash
-# SQLite
-export M9M_DB_TYPE=sqlite
-export M9M_DB_PATH=./data/m9m.db
-
 # PostgreSQL
-export M9M_DB_TYPE=postgres
-export M9M_POSTGRES_HOST=localhost
-export M9M_POSTGRES_PORT=5432
-export M9M_POSTGRES_DATABASE=m9m
-export M9M_POSTGRES_USER=m9m
-export M9M_POSTGRES_PASSWORD=secret
+export M9M_DB_POSTGRES_URL="postgres://m9m:secret@localhost:5432/m9m"
+m9m serve
 ```
+
+`M9M_DB_POSTGRES_URL_FILE` names a file that holds the URL instead. SQLite has no
+variable; pass the path as a flag: `m9m serve --db ./data/m9m.db`.
 
 ## Schema Management
 

@@ -127,12 +127,12 @@ execution:
 | `linear` | Constant delay between retries |
 | `exponential` | Doubling delay (1s, 2s, 4s, ...) |
 
-## Environment Variables
+## Command-Line Flags
+
+`m9m serve` takes its queue settings from flags, not from environment variables:
 
 ```bash
-export M9M_QUEUE_TYPE=sqlite
-export M9M_QUEUE_PATH=./data/queue.db
-export M9M_MAX_WORKERS=8
+m9m serve --queue sqlite --queue-db ./data/queue.db --workers 8
 ```
 
 ## Job Lifecycle
