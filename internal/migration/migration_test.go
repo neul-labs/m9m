@@ -133,6 +133,30 @@ func TestCLIRejectsMismatch(t *testing.T) {
 	}
 }
 
+func TestAccountBridgeUsesReviewedPlatform(t *testing.T) {
+	t.Setenv("M9M_PLATFORM_TOKEN", "operator")
+	s := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/v1/accounts" || r.Method != http.MethodPost || r.Header.Get("Authorization") != "Bearer operator" {
+			t.Error("unexpected account request")
+		}
+		_, _ = w.Write([]byte(`{"accounts":[]}`))
+	}))
+	defer s.Close()
+	t.Setenv("M9M_PLATFORM_URL", s.URL)
+	result, err := (Request{Action: "accounts", Input: object{"op": "list"}}).execute()
+	if err != nil || result.(object)["origin"] != s.URL {
+		t.Fatal("expected the reviewed origin", err)
+	}
+	save := Request{Action: "accounts", Input: object{"op": "save", "origin": "https://other.invalid", "secret": "synthetic"}}
+	if _, err := save.execute(); err == nil {
+		t.Fatal("expected a changed Platform to require another review")
+	}
+	save.Input["origin"] = s.URL
+	if _, err := save.execute(); err != nil {
+		t.Fatal(err)
+	}
+}
+
 func TestPlatformOrigin(t *testing.T) {
 	t.Setenv("M9M_PLATFORM_TOKEN", "test")
 	for _, origin := range []string{"http://example.invalid", "https://example.invalid/path", "https://user@example.invalid", "https://example.invalid?key=x", "https://example.invalid#x"} {

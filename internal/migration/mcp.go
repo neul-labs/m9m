@@ -20,7 +20,7 @@ type toolSpec struct {
 }
 
 var specs = []toolSpec{
-	{"connectors", "List experimental terminal actions by delivery ID. Map only required fields and optional text fields with keep:false. Platform binds targets and auth separately. Local replay never sends.", "", 0},
+	{"connectors", "List curated deliveries. Pass piece (e.g. gmail) for all actions/triggers: [operation,label,props,auth or trigger type]. Props: [key,type,required,label]. Use ap:piece:version:operation as delivery or pieceTrigger. Map declared inputs with keep:false; arrays/objects as JSON text. Local replay never sends.", "", 0},
 	{"vendors", "List supported workflow export formats and their conversion limits.", "", 0},
 	{"scan", "Assess sanitized JSON exports. Lists blockers and inactive packages. No file paths or URLs.", "export", 0},
 	{"convert", "Convert one workflow from an export, using a 1-based index. Returns an inactive package.", "export index", 0},
@@ -61,6 +61,10 @@ func RegisterMCP(server *mcp.Server, access string, approve authorizeTool) {
 			fields[k] = schemas[k]
 		}
 		allowed := keys
+		if spec.action == "connectors" {
+			fields["piece"] = object{"type": "string", "description": "Optional Activepieces ID such as gmail, github or google-sheets"}
+			allowed = []string{"piece"}
+		}
 		if spec.action == "traces" {
 			fields["before"] = object{"type": "integer", "minimum": 0, "description": "Optional next cursor from a previous page"}
 			allowed = append(slices.Clone(keys), "before")

@@ -286,7 +286,7 @@ func (r *Report) pieces(trigger object) {
 	conf := obj(action["settings"])
 	input := obj(conf["input"])
 	r.Steps = append(r.Steps, text(action["name"])+" · "+text(conf["actionName"]))
-	if r.pieceDelivery(action, conf, input) {
+	if r.pieceDelivery(action, conf, input) || r.catalogAction(action, conf, input) {
 		return
 	}
 	body := obj(input["body"])

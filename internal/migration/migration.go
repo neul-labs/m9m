@@ -46,6 +46,7 @@ type Package struct {
 	Version         int            `json:"version"`
 	Source          string         `json:"source"`
 	Delivery        string         `json:"delivery"`
+	PieceTrigger    string         `json:"pieceTrigger,omitempty"`
 	Workflow        model.Workflow `json:"workflow"`
 	Decision        *Decision      `json:"decision,omitempty"`
 	IntervalMinutes int            `json:"intervalMinutes,omitempty"`
@@ -204,6 +205,14 @@ func (p *Package) Validate() error {
 		return errors.New("invalid migration package")
 	}
 	w := p.Workflow
+	if p.PieceTrigger != "" {
+		if p.IntervalMinutes != 0 {
+			return errors.New("piece triggers cannot also be scheduled")
+		}
+		if _, err := operation(p.PieceTrigger, true); err != nil {
+			return err
+		}
+	}
 	if p.IntervalMinutes < 0 || p.IntervalMinutes > 1440 {
 		return errors.New("invalid schedule interval")
 	}
@@ -227,7 +236,15 @@ func (p *Package) Validate() error {
 	if strings.TrimSpace(w.Name) == "" || len(w.Name) > 255 {
 		return errors.New("set a workflow name of up to 255 bytes")
 	}
-	if c, ok := connectors[p.Delivery]; ok {
+	if strings.HasPrefix(p.Delivery, "ap:") {
+		params := w.Nodes[len(w.Nodes)-1].Parameters
+		if params["keep"] != false {
+			return errors.New("map only declared piece inputs")
+		}
+		if _, err := piecePayload(p.Delivery, obj(params["fields"]), true); err != nil {
+			return err
+		}
+	} else if c, ok := connectors[p.Delivery]; ok {
 		if err := c.validateMapping(w.Nodes[len(w.Nodes)-1].Parameters); err != nil {
 			return err
 		}
@@ -332,6 +349,9 @@ func (p *Package) run(input object, trace *recording) (object, error) {
 		if err := c.check(res.Data[0].JSON, false); err != nil {
 			return nil, err
 		}
+	}
+	if strings.HasPrefix(p.Delivery, "ap:") {
+		return piecePayload(p.Delivery, res.Data[0].JSON, false)
 	}
 	return res.Data[0].JSON, nil
 }

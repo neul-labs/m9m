@@ -76,6 +76,9 @@ func TestMCPScopes(t *testing.T) {
 			t.Fatal(access, list)
 		}
 		for _, tool := range list.Tools {
+			if tool.Name == "migration_accounts" {
+				t.Fatal("account management must stay outside MCP")
+			}
 			if tool.Description == "" || tool.InputSchema["additionalProperties"] != false {
 				t.Fatal(tool)
 			}

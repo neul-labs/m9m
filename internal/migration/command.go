@@ -27,6 +27,7 @@ type Request struct {
 	Revision *int            `json:"revision,omitempty"`
 	Before   int64           `json:"before,omitempty"`
 	Key      string          `json:"key,omitempty"`
+	Piece    string          `json:"piece,omitempty"`
 	Outcome  string          `json:"outcome,omitempty"`
 }
 
@@ -38,10 +39,21 @@ func (req Request) remote() (any, error) {
 	if err != nil || token == "" {
 		return nil, errors.New("configure M9M_PLATFORM_URL (HTTPS or loopback) and M9M_PLATFORM_TOKEN")
 	}
-	if req.Action != "targets" && !regexp.MustCompile(`^[a-z][a-z0-9-]{0,47}$`).MatchString(req.Slot) {
+	if req.Action != "targets" && req.Action != "accounts" && !regexp.MustCompile(`^[a-z][a-z0-9-]{0,47}$`).MatchString(req.Slot) {
 		return nil, errors.New("use a lowercase deployment name, e.g. leads")
 	}
 	body := object{"release": req.Release}
+	if req.Action == "accounts" {
+		// This control-plane request is intentionally absent from MCP. The
+		// operator selects a server independently of the workflow or account.
+		body = req.Input
+		if body == nil || text(body["op"]) == "" {
+			return nil, errors.New("choose an account operation")
+		}
+		if text(body["op"]) != "list" && text(body["origin"]) != u.Scheme+"://"+u.Host {
+			return nil, errors.New("Platform changed; reload connected accounts")
+		}
+	}
 	if req.Action == "traces" {
 		body["before"] = req.Before
 	}
@@ -74,6 +86,8 @@ func (req Request) remote() (any, error) {
 	endpoint := url.URL{Scheme: u.Scheme, Host: u.Host, Path: "/v1/deployments/" + req.Slot + "/" + req.Action}
 	if req.Action == "targets" {
 		endpoint.Path = "/v1/deployments"
+	} else if req.Action == "accounts" {
+		endpoint.Path = "/v1/accounts"
 	}
 	request, err := http.NewRequest("POST", endpoint.String(), bytes.NewReader(data))
 	if err != nil {
@@ -106,6 +120,9 @@ func (req Request) execute() (any, error) {
 	case "vendors":
 		return vendors, nil
 	case "connectors":
+		if req.Piece != "" {
+			return lookupPiece(req.Piece)
+		}
 		return connectors, nil
 	case "discover":
 		return discover()
@@ -128,7 +145,7 @@ func (req Request) execute() (any, error) {
 		return req.Package, nil
 	case "inspect", "execute":
 		return req.Package.inspect(req.Input, req.Action == "inspect")
-	case "apply", "status", "promote", "rollback", "pause", "rehearse", "targets", "traces", "definition", "reconcile":
+	case "apply", "status", "promote", "rollback", "pause", "rehearse", "targets", "traces", "definition", "reconcile", "accounts":
 		return req.remote()
 	default:
 		return nil, errors.New("unknown migration action")

@@ -121,6 +121,40 @@ simple literals or whole trigger references and a matching version if specified.
 Slack requires `sendAsBot: true`. Verify the new account, target, and notification
 behavior explicitly. Package code and vendor credentials stay outside Go.
 
+### Versioned Activepieces operations
+
+Pass `{"piece":"gmail"}` to `migration_connectors` (or use the `connectors`
+bridge request). The bundled snapshot includes 780 packages. Each operation
+is `[id, label, fields, requiresAuthFlagOrTriggerType]`. Each field is
+`[key, type, requiredFlag, label]`. Use `ap:<id>:<version>:<operation>` for
+`delivery` or `pieceTrigger`, for example `ap:gmail:0.19.13:send_email`.
+Versioned actions require a terminal projection with `keep:false`. Map only
+declared properties. Supply JSON text for arrays and objects, numbers for
+NUMBER, and booleans for CHECKBOX. For no inputs, map `m9mEmpty` to literal
+`true`; the resulting payload is `{}`. Bind account material outside the workflow.
+
+Replay checks payload shape. Verify provider-specific IDs, permissions, dynamic
+fields and availability separately. A `pieceTrigger` identifies an operator-bound forwarded
+event source. It cannot be combined with an interval. The engine does not
+register webhooks, poll providers or execute downloaded packages. Connector
+delivery depends on the configured Platform adapter or a self-hosted flow.
+Catalog operations are experimental. Complex imports still require review.
+
+Maintainers: `node scripts/piece-catalog.mjs <scratch-directory>` refreshes
+`internal/migration/pieces.ndjson` from the public Activepieces API. Review
+changes alongside the Studio index, package pins and compatibility tests.
+The snapshot contains operation metadata only.
+
+### Managed accounts
+
+Use **Connections → Connected accounts** in Studio with an operator-configured
+Platform. The desktop `accounts` bridge uses the configured Platform origin and
+operator token. Changes require the origin returned by the account list. MCP
+and ACP do not expose account management. Keep credentials out of workflows,
+cases and prompts. OAuth grants require fresh provider consent. Pause a live
+deployment before replacing its account and stage the workflow again after
+linking a new account. Rehearsal suppresses token refresh and delivery.
+
 ## MCP and OpenCode ACP
 
 Start a stdio MCP server using `m9m migrate mcp` or `m9m-migrate mcp`. The
