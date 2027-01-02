@@ -554,7 +554,7 @@ func (importer *N8nWorkflowImporter) ExportWorkflow(workflow *model.Workflow) ([
 			ID:          node.ID,
 			Name:        node.Name,
 			Type:        node.Type,
-			TypeVersion: float64(node.TypeVersion),
+			TypeVersion: node.TypeVersion,
 			Position:    []float64{float64(node.Position[0]), float64(node.Position[1])},
 			Parameters:  node.Parameters,
 			Credentials: credMap,
