@@ -115,9 +115,16 @@ func formatToken(t time.Time, token string) (string, error) {
 	}
 
 	if unsupportedTokens.MatchString(token) {
-		return "", fmt.Errorf("toFormat does not support the token %q; put text in single quotes", token)
+		return "", unsupportedTokenError(token)
 	}
 	return token, nil
+}
+
+// unsupportedTokenError is the error for a Luxon token that depends on a locale
+// or on time zone names. Formatting fails on it, so that the result is never
+// wrong. The caller names the function that was given the format.
+func unsupportedTokenError(token string) error {
+	return fmt.Errorf("does not support the token %q; put text in single quotes", token)
 }
 
 // narrowOffset returns the UTC offset without padding, such as +5 or +5:30.

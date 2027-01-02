@@ -27,6 +27,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   items. Set `options.response.response.neverError` to `true` to keep getting an item with
   the `statusCode`.
 
+- **`formatDate()` and `dateFormat()` refuse a format token they cannot format**, instead of
+  copying it into the result ([#189](https://github.com/neul-labs/m9m/issues/189)). A literal
+  letter that is a Luxon token now needs single quotes: `yyyy-MM-dd'T'HH:mm:ss`, not
+  `yyyy-MM-ddTHH:mm:ss`.
+
 ### Added
 - `m9m delete <workflow>` deletes a workflow by ID or name, after a confirmation or with
   `--force` ([#161](https://github.com/neul-labs/m9m/issues/161)).
@@ -52,6 +57,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   only delete their own API keys; API key hashes are no longer returned by the API.
 
 ### Fixed
+- `formatDate()` and `dateFormat()` take the same Luxon format tokens as `toFormat()`, so
+  `MMM dd, yyyy` gives `Mar 05, 2024` instead of `03M 05, 2024`
+  ([#189](https://github.com/neul-labs/m9m/issues/189)).
 - `m9m get` finds a workflow by its name, as documented ([#161](https://github.com/neul-labs/m9m/issues/161)).
 - The credential store reads `M9M_ENCRYPTION_KEY` (and `M9M_ENCRYPTION_KEY_FILE`), as the docs say.
   `N8N_ENCRYPTION_KEY` still works; setting both to different values is an error

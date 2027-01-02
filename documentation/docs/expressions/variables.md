@@ -158,6 +158,16 @@ Midnight at the start of the current day, in the same time zone as `$now`:
 
 An expression fails if its format uses a token that depends on a locale or on time zone names, such as `D`, `t`, `T`, `f`, `z` or `ZZZZ`.
 
+`formatDate()` formats a date or a timestamp with the same tokens, and `dateFormat()` is an alias of it:
+
+```javascript
+{{ formatDate('2024-03-05T14:07:09Z', 'MMM dd, yyyy') }}  // "Mar 05, 2024"
+{{ formatDate(now(), 'yyyy-MM-dd HH:mm:ss') }}             // "2024-03-05 14:07:09"
+{{ dateFormat(now(), 'EEEE, d MMMM') }}                    // "Tuesday, 5 March"
+```
+
+Because the format is read as Luxon tokens, a letter that is also a token has to be quoted, as in `toFormat()`. A workflow that formatted a date with `yyyy-MM-ddTHH:mm:ss` got `2024-03-05T14:07:09` before, because only `yyyy`, `MM`, `dd`, `HH`, `mm` and `ss` were replaced and the `T` was copied through. That same format now fails on the token `T`, and `yyyy-MM-dd'T'HH:mm:ss` gives the same result as before. The same applies to a format such as `MMM dd, yyyy`, which used to come back as `03M 05, 2024` and now gives `Mar 05, 2024`.
+
 ## Workflow Variables
 
 ### $workflow

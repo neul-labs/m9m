@@ -6,7 +6,6 @@ import (
 	"math/rand"
 	"reflect"
 	"sort"
-	"strings"
 	"time"
 
 	"github.com/dop251/goja"
@@ -862,10 +861,10 @@ func (d *DateExtensions) formatDate(vm *goja.Runtime) func(call goja.FunctionCal
 			t = v
 		case float64:
 			// JavaScript timestamp (milliseconds)
-			t = time.Unix(int64(v)/1000, 0)
+			t = time.UnixMilli(int64(v))
 		case int64:
 			// JavaScript timestamp (milliseconds) as int64
-			t = time.Unix(v/1000, 0)
+			t = time.UnixMilli(v)
 		case string:
 			var err error
 			t, err = time.Parse(time.RFC3339, v)
@@ -876,9 +875,12 @@ func (d *DateExtensions) formatDate(vm *goja.Runtime) func(call goja.FunctionCal
 			panic(vm.ToValue("First argument must be a date or timestamp"))
 		}
 
-		// Convert common date format patterns
-		goFormat := d.convertDateFormat(format)
-		return vm.ToValue(t.Format(goFormat))
+		// formatDate takes the same Luxon format tokens as toFormat.
+		formatted, err := formatLuxon(t, format)
+		if err != nil {
+			panic(vm.NewTypeError("formatDate " + err.Error()))
+		}
+		return vm.ToValue(formatted)
 	}
 }
 
@@ -1019,25 +1021,6 @@ func (d *DateExtensions) addMinutes(vm *goja.Runtime) func(call goja.FunctionCal
 		newTime := t.Add(time.Duration(minutes) * time.Minute)
 		return vm.ToValue(newTime.Unix() * 1000)
 	}
-}
-
-func (d *DateExtensions) convertDateFormat(format string) string {
-	// Convert common date format patterns to Go format
-	replacements := map[string]string{
-		"yyyy": "2006",
-		"MM":   "01",
-		"dd":   "02",
-		"HH":   "15",
-		"mm":   "04",
-		"ss":   "05",
-	}
-
-	result := format
-	for old, new := range replacements {
-		result = strings.ReplaceAll(result, old, new)
-	}
-
-	return result
 }
 
 func (d *DateExtensions) GetFunctionHelp(name string) *FunctionHelp {
