@@ -85,6 +85,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `m9m upgrade` finds the binary for your platform and shows how to check its SHA-256 sum
   ([#159](https://github.com/neul-labs/m9m/issues/159)).
 - The HTTP Request node sends the body when the method is written in lower case, and with `DELETE` ([#110](https://github.com/neul-labs/m9m/issues/110)).
+- The HTTP Request node closes each response and ends its timeout before the next item. Before, both
+  stayed open until the last item was done ([#111](https://github.com/neul-labs/m9m/issues/111)).
 - The Redis node runs its operation once for every input item instead of once per execution,
   sets `pairedItem` to the input item index, and outputs one item per element for `keys` and `lrange` ([#171](https://github.com/neul-labs/m9m/issues/171)).
 - Expressions no longer return another item's value, and `uuid()`, `now()` and other changing values are evaluated every time ([#82](https://github.com/neul-labs/m9m/issues/82)).
